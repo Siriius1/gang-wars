@@ -14,7 +14,9 @@ export type Strings = {
   eliminated: string;
   wins: (gang: string) => string;
   draw: string;
-  hint: string;
+  selected: (count: number) => string;
+  /** Linhas da dica de controles. */
+  hint: string[];
 };
 
 export const STRINGS: Record<Lang, Strings> = {
@@ -26,7 +28,12 @@ export const STRINGS: Record<Lang, Strings> = {
     eliminated: "eliminada",
     wins: (gang) => `A gangue ${gang} venceu!`,
     draw: "Empate: ninguém sobrou",
-    hint: "WASD ou setas: mover a câmera · roda do mouse: zoom · H: voltar para a base",
+    selected: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
+    hint: [
+      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos · Esc: nenhum",
+      "Botão direito: andar ou atacar (também no minimapa)",
+      "WASD ou setas: câmera · roda: zoom · H: voltar para a base",
+    ],
   },
   en: {
     gangs: { green: "Green", gray: "Gray", purple: "Purple", red: "Red" },
@@ -36,7 +43,12 @@ export const STRINGS: Record<Lang, Strings> = {
     eliminated: "eliminated",
     wins: (gang) => `The ${gang} gang wins!`,
     draw: "Draw: nobody is left",
-    hint: "WASD or arrows: move camera · mouse wheel: zoom · H: back to base",
+    selected: (n) => `${n} selected`,
+    hint: [
+      "Drag: select · Shift: add · Ctrl+A: all · Esc: none",
+      "Right click: move or attack (also on the minimap)",
+      "WASD or arrows: camera · wheel: zoom · H: back to base",
+    ],
   },
 };
 

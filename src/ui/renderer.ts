@@ -5,13 +5,14 @@
 
 import { GANG_IDS } from "../sim/config";
 import type { Octagon } from "../sim/map";
-import type { Base, GangId, Unit, World } from "../sim/types";
+import type { Base, GangId, Unit, Vec, World } from "../sim/types";
 import { PUNCH_STEPS, type Animations } from "./animation";
 import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effects } from "./effects";
 import type { Strings } from "./i18n";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
+import type { MarkerView } from "./selection";
 import { createFloorPattern, drawBase, drawRubble, drawUnit } from "./sprites";
 
 export type Frame = {
@@ -24,12 +25,19 @@ export type Frame = {
   effects: Effects;
   player: GangId;
   text: Strings;
+  /** Bonecos do jogador selecionados. */
+  selected: ReadonlySet<number>;
+  /** Retângulo de seleção sendo arrastado, no mundo. */
+  box: { a: Vec; b: Vec } | null;
+  markers: MarkerView[];
   showHint: boolean;
 };
 
 /** Abaixo deste zoom, os bonecos viram bolinhas (mais leve e mais legível). */
 const DETAIL_ZOOM = 0.45;
 const FONT = "600 13px system-ui, sans-serif";
+/** Cor de tudo que é do jogador na interface: seleção, destaque no painel. */
+const HIGHLIGHT = "#ffd23f";
 
 export function createRenderer(ctx: CanvasRenderingContext2D) {
   const floor = createFloorPattern(ctx);
@@ -45,12 +53,16 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     ctx.translate(-camera.x, -camera.y);
 
     drawPlatform(ctx, world, floor);
+    drawSelectionRings(ctx, frame);
     drawActors(ctx, frame);
     drawEffects(ctx, frame);
+    drawMarkers(ctx, frame);
     drawHealthBars(ctx, frame);
+    if (frame.box) drawBox(ctx, frame.box, camera.zoom);
     ctx.restore();
 
     drawHud(ctx, frame);
+    drawSelectionCount(ctx, frame);
     drawMinimap(ctx, frame);
     if (frame.showHint) drawHint(ctx, frame);
     if (world.finished) drawWinner(ctx, frame);
@@ -222,6 +234,83 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
   }
 }
 
+// ----------------------------------------------------- seleção e ordens
+
+/** Anel no chão, embaixo de cada boneco selecionado (desenhado antes deles). */
+function drawSelectionRings(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { world, camera, alpha, animations, selected } = frame;
+  if (selected.size === 0) return;
+  const detailed = camera.zoom >= DETAIL_ZOOM;
+  // De longe, o anel contorna a bolinha; de perto, fica nos pés.
+  const r = detailed ? 13 : Math.max(9, 2.5 / camera.zoom) + 3 / camera.zoom;
+  ctx.strokeStyle = HIGHLIGHT;
+  ctx.lineWidth = Math.max(1.6, 1.6 / camera.zoom);
+  ctx.beginPath();
+  for (const id of selected) {
+    const unit = world.units.get(id);
+    if (!unit) continue;
+    const p = animations.positionOf(id, unit, alpha);
+    const y = detailed ? p.y + 7 : p.y;
+    const ry = detailed ? r * 0.5 : r;
+    ctx.moveTo(p.x + r, y);
+    ctx.ellipse(p.x, y, r, ry, 0, 0, Math.PI * 2);
+  }
+  ctx.stroke();
+}
+
+function drawMarkers(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const zoom = frame.camera.zoom;
+  const width = Math.max(2, 2 / zoom);
+  for (const m of frame.markers) {
+    ctx.globalAlpha = 1 - m.progress;
+    ctx.lineWidth = width;
+    if (m.kind === "move") {
+      // Anel que se fecha no ponto de destino.
+      const r = (26 - 18 * m.progress) / Math.min(1, zoom);
+      ctx.strokeStyle = HIGHLIGHT;
+      ctx.beginPath();
+      ctx.ellipse(m.x, m.y, r, r * 0.55, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // Quatro cantos vermelhos que apertam em volta do alvo.
+      const r = (m.size / 2) * 1.2 + 10 * (1 - m.progress) + 4 / zoom;
+      const arm = Math.max(6, r * 0.45);
+      ctx.strokeStyle = "#ff4d4d";
+      ctx.beginPath();
+      for (const [sx, sy] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as const) {
+        const cx = m.x + sx * r;
+        const cy = m.y + sy * r;
+        ctx.moveTo(cx - sx * arm, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy - sy * arm);
+      }
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawBox(
+  ctx: CanvasRenderingContext2D,
+  box: { a: Vec; b: Vec },
+  zoom: number,
+): void {
+  const x = Math.min(box.a.x, box.b.x);
+  const y = Math.min(box.a.y, box.b.y);
+  const w = Math.abs(box.a.x - box.b.x);
+  const h = Math.abs(box.a.y - box.b.y);
+  ctx.fillStyle = "rgba(255,210,63,0.1)";
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = HIGHLIGHT;
+  ctx.lineWidth = 1.5 / zoom;
+  ctx.strokeRect(x, y, w, h);
+}
+
 // ------------------------------------------------------------ efeitos
 
 function drawEffects(ctx: CanvasRenderingContext2D, frame: Frame): void {
@@ -315,7 +404,8 @@ function drawHealthBars(ctx: CanvasRenderingContext2D, frame: Frame): void {
   // A barra mantém um tamanho legível mesmo com pouco zoom.
   const scale = Math.max(1, 0.6 / camera.zoom);
   for (const unit of world.units.values()) {
-    if (unit.hp >= unit.maxHp) continue;
+    // Vida cheia não mostra barra, a não ser em quem está selecionado.
+    if (unit.hp >= unit.maxHp && !frame.selected.has(unit.id)) continue;
     const p = animations.positionOf(unit.id, unit, alpha);
     bar(
       ctx,
@@ -386,7 +476,7 @@ function drawHud(ctx: CanvasRenderingContext2D, frame: Frame): void {
     ctx.arc(x + 18, y, 7, 0, Math.PI * 2);
     ctx.fill();
     if (gang === player) {
-      ctx.strokeStyle = "#ffd23f";
+      ctx.strokeStyle = HIGHLIGHT;
       ctx.lineWidth = 2;
       ctx.stroke();
     }
@@ -463,12 +553,36 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.restore();
 }
 
+/** Quantos bonecos estão selecionados, embaixo do painel. */
+function drawSelectionCount(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  if (frame.selected.size === 0) return;
+  const y = 16 + 16 + 34 * GANG_IDS.length + 10;
+  const label = frame.text.selected(frame.selected.size);
+  ctx.font = FONT;
+  const width = ctx.measureText(label).width + 24;
+  ctx.fillStyle = "rgba(14,15,19,0.82)";
+  ctx.beginPath();
+  ctx.roundRect(16, y, width, 28, 8);
+  ctx.fill();
+  ctx.fillStyle = HIGHLIGHT;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, 28, y + 14);
+}
+
 function drawHint(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.font = FONT;
   ctx.textAlign = "left";
   ctx.textBaseline = "bottom";
   ctx.fillStyle = "rgba(236,238,242,0.75)";
-  ctx.fillText(frame.text.hint, 16, frame.view.height - 16);
+  const lines = frame.text.hint;
+  lines.forEach((line, i) => {
+    ctx.fillText(
+      line,
+      16,
+      frame.view.height - 16 - (lines.length - 1 - i) * 20,
+    );
+  });
 }
 
 function drawWinner(ctx: CanvasRenderingContext2D, frame: Frame): void {
