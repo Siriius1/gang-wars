@@ -6,7 +6,10 @@
 export type Random = {
   /** Número em [0, 1). */
   next(): number;
-  /** Inteiro em [min, max], incluindo as duas pontas. */
+  /**
+   * Inteiro em [min, max], incluindo as duas pontas.
+   * Lança RangeError se min ou max não forem inteiros ou se min > max.
+   */
   int(min: number, max: number): number;
 };
 
@@ -24,6 +27,14 @@ export function createRandom(seed: number): Random {
   return {
     next,
     int(min, max) {
+      // Falhar alto: um intervalo errado aqui vira um bug silencioso de jogo
+      // (por exemplo, nunca sortear a última gangue).
+      if (!Number.isInteger(min) || !Number.isInteger(max)) {
+        throw new RangeError(`int(${min}, ${max}): limites devem ser inteiros`);
+      }
+      if (min > max) {
+        throw new RangeError(`int(${min}, ${max}): min maior que max`);
+      }
       return min + Math.floor(next() * (max - min + 1));
     },
   };
