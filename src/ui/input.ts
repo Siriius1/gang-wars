@@ -1,7 +1,7 @@
 // Controles da câmera: teclado (WASD e setas), mouse na borda da tela, roda
 // para zoom, botão do meio para arrastar e clique no minimapa. Os eventos só
 // anotam o que aconteceu; update() aplica tudo uma vez por quadro.
-// A seleção de bonecos e as ordens chegam na entrega 4.
+// Seleção e ordens ficam no orderInput.ts.
 
 import { clampCamera, panBy, zoomAt, type Camera, type View } from "./camera";
 import { minimapToWorld } from "./minimap";
@@ -41,6 +41,8 @@ export function createCameraInput(
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
+    // Atalhos com Ctrl (como Ctrl+A, selecionar todos) não mexem na câmera.
+    if (e.ctrlKey || e.metaKey) return;
     const key = e.key.toLowerCase();
     if (key === "h") goHome = true;
     keys.add(key);
