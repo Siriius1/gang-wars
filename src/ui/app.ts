@@ -155,9 +155,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
     if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey)
       setPaused(!paused);
   });
-  // Trocou de aba no meio da partida: pausa, para ninguém apanhar sozinho.
+  // Trocou de aba no meio da partida: pausa, para o jogador não apanhar
+  // sozinho nem perder a briga que estava assistindo. O fundo do menu segue.
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && match.mode === "play") setPaused(true);
+    if (document.hidden) setPaused(true);
   });
 
   if (params.has("watch")) play("watch");
