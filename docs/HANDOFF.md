@@ -1,0 +1,86 @@
+# Passagem de bastão: de onde viemos e por onde começar
+
+Nota escrita em 19/12/2026, no fim de uma conversa com o Leo que começou no projeto `colonia-formigas`. Resume tudo o que foi falado sobre o Gang Wars, para o próximo Claude continuar sem perder contexto. Atualize ou apague quando deixar de valer.
+
+## Como a ideia surgiu
+
+O Leo lembrou de um jogo de Flash antigo, de sites como Click Jogos e Ojogos, com quatro gangues coloridas brigando numa plataforma grande. Os bonecos eram selecionados em massa e mandados atacar, como no Age of Empires, e era todos contra todos. Não conseguimos identificar o jogo (uma busca na web não achou nada que batesse). Decidimos fazer **um jogo nosso inspirado na ideia**, com nome, visual e mapa próprios.
+
+O que o Leo lembra do original, e que vale para o nosso:
+
+- 4 gangues: **Verde, Cinza, Roxa e Vermelha**.
+- Verde: menos vida e nasce mais rápido. Cinza: mais vida que o Verde e nasce um pouco mais devagar. Roxa: mais que o Cinza e mais devagar. Vermelha: a que tem mais vida e demora mais para nascer.
+- As gangues diferem **só** em vida e tempo de nascer (no nosso jogo o dano também acompanha; veja abaixo).
+- O jogador **escolhe a gangue** no começo.
+- Os bonecos não caem da plataforma: eles **morrem** em combate.
+- **Vence quem elimina os bonecos dos outros.**
+- Projeto **só do Leo** (o Luiz participa só do `colonia-formigas`).
+
+## Decisões tomadas com o Leo
+
+### 1. Eliminação: base com vida (opção A)
+
+Cada gangue tem uma **base** que cria bonecos sozinha. A base tem vida e pode ser atacada; destruída, **para de criar bonecos**. Uma gangue é eliminada quando não sobra nenhum boneco dela. Vence a última gangue com bonecos vivos.
+
+Descartada: (B) um número limitado de reforços por gangue.
+
+### 2. Equilíbrio: o dano acompanha a vida e o tempo de nascer
+
+Se todos tivessem o mesmo dano, o Verde ganharia sempre: muitos bonecos batendo ao mesmo tempo vencem poucos fortes (lei quadrática de Lanchester). Para equilibrar, **vida e dano crescem na mesma proporção do tempo de nascer**. Assim, cada segundo de produção vale o mesmo em vida e em dano para todas as gangues, e a força de cada exército (proporcional a quantidade² × vida × dano) fica igual.
+
+Números iniciais sugeridos (ponto de partida, não definitivos):
+
+| Gangue   | Nasce a cada | Vida | Dano por segundo |
+| -------- | ------------ | ---- | ---------------- |
+| Verde    | 1,5 s        | 40   | 6                |
+| Cinza    | 3,0 s        | 80   | 12               |
+| Roxa     | 4,5 s        | 120  | 18               |
+| Vermelha | 6,0 s        | 160  | 24               |
+
+Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em quem já morreu, a base. Por isso o equilíbrio final vem de um **teste automático em que as IAs jogam milhares de partidas entre si, sem tela**, mostrando a taxa de vitória de cada gangue. A meta é ficar perto de 25% para cada. Todos os números ficam num arquivo de configuração.
+
+### 3. Nome
+
+**Gang Wars** (Guerra de Gangues em inglês). Pasta: `C:\Estudos\gang-wars`.
+
+## Primeira versão (o mínimo jogável)
+
+- Mapa: uma plataforma retangular com as 4 bases nos cantos, sem obstáculos (pathfinding fica para depois).
+- Bonecos nascem sozinhos no ritmo de cada gangue, com um limite por gangue para não pesar.
+- Controles:
+  - arrastar o mouse seleciona vários bonecos;
+  - botão direito no chão move, e num inimigo (boneco ou base) ataca;
+  - quem está parado ataca sozinho quem chegar perto.
+- Combate corpo a corpo, com barra de vida nos bonecos e nas bases.
+- IA simples para as 3 rivais: junta bonecos, escolhe um alvo (o mais fraco ou o mais perto), ataca e recua se estiver perdendo. As IAs também brigam entre si.
+- Telas: escolha da gangue, partida e vitória ou derrota.
+
+## Entregas, em ordem (PRs pequenos)
+
+1. **Base do projeto:** `git init`, Vite + TS + Canvas, ESLint (com a regra que separa motor e tela), Prettier, Vitest, CI, README, `.gitignore` e modelo de PR. Usar `C:\Estudos\colonia-formigas` como referência. Criar o repositório no GitHub (`Siriius1/gang-wars`) só com autorização.
+2. **Motor:** mundo, gangues, bases, nascimento, movimento e combate, com testes.
+3. **Tela:** mapa, bonecos com as cores das gangues, barras de vida e loop de passo fixo.
+4. **Seleção em massa e ordens com o mouse.**
+5. **IA das gangues rivais.**
+6. **Telas de escolha da gangue e de fim de partida.**
+7. **Equilíbrio:** o teste das IAs jogando entre si, para ajustar os números.
+8. **Publicar no GitHub Pages**, para qualquer um jogar no navegador (bom para o portfólio).
+
+## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
+
+- Textos da tela em português ou inglês?
+- Tamanho do mapa e limite de bonecos por gangue.
+- Vida da base e se ela se defende sozinha.
+- Só corpo a corpo, ou alguma gangue ataca de longe? Por enquanto, todas corpo a corpo.
+- Visual dos bonecos (o Leo gosta de capricho visual; no projeto das formigas pediu para melhorar o desenho várias vezes).
+
+## Próximo passo
+
+Começar pela **entrega 1 (base do projeto)**, depois que o Leo autorizar. Proponha antes o que vai criar.
+
+## Dicas de ambiente (aprendidas no projeto das formigas)
+
+- Windows, com VS Code. Os terminais disponíveis são PowerShell e Git Bash. O Node instalado é recente (o projeto das formigas pede 22 ou mais).
+- Se o `npm test` falhar com `Cannot read properties of undefined (reading 'config')`, o terminal está em `c:\...` com a letra minúscula. Rode a partir de `C:\...` com a letra maiúscula. Não é erro no código.
+- Para conferir a tela sem o Leo, funcionou abrir o Chrome headless (`C:\Program Files\Google\Chrome\Application\chrome.exe`) com `--remote-debugging-port` e controlá-lo pelo protocolo DevTools (CDP) num script Node: clicar, arrastar com `Input.dispatchMouseEvent` e tirar prints com `Page.captureScreenshot`, inclusive ampliados (`clip` com `scale`) e simulando telas com zoom (`Emulation.setDeviceMetricsOverride` com `deviceScaleFactor`). Feche o Chrome e o servidor que você abrir.
+- Canvas: use `devicePixelRatio` para ficar nítido em telas com zoom do Windows, converta a posição do mouse com `getBoundingClientRect` (o canvas pode aparecer encolhido) e desenhe uma vez numa imagem guardada aquilo que se repete (sprites).
