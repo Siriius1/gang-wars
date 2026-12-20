@@ -2,7 +2,12 @@
 // no teste de equilíbrio (milhares de partidas com sementes diferentes).
 
 import { createAi, updateAi } from "./ai";
-import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
+import {
+  DEFAULT_CONFIG,
+  GANG_IDS,
+  type Difficulty,
+  type GameConfig,
+} from "./config";
 import type { GangId, World } from "./types";
 import { STEPS_PER_SECOND, createWorld, step } from "./world";
 
@@ -18,9 +23,10 @@ export function playMatch(
   seed: number,
   maxSeconds = 3600,
   config: GameConfig = DEFAULT_CONFIG,
+  difficulty: Difficulty = "normal",
 ): MatchResult {
   const world = createWorld(seed, config);
-  const ais = GANG_IDS.map((gang) => createAi(world, gang));
+  const ais = GANG_IDS.map((gang) => createAi(world, gang, difficulty));
   const maxSteps = maxSeconds * STEPS_PER_SECOND;
   while (!world.finished && world.tick < maxSteps) {
     for (const ai of ais) updateAi(world, ai);
