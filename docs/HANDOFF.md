@@ -46,14 +46,14 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 ### 4. Respostas do Leo (19/12/2026)
 
 - **Idioma da tela:** português e inglês, e o jogador escolhe.
-- **Mapa:** tamanho **G** (cerca de 5.400 × 5.400 px do mundo, umas 13 telas). Formato sugerido: octógono, que é convexo e não precisa de pathfinding (a confirmar com o Leo).
+- **Mapa:** tamanho **G** (cerca de 5.400 × 5.400 px do mundo, umas 13 telas). Formato: **octógono** (confirmado). É convexo, então não precisa de pathfinding.
 - **Limite de bonecos:** nenhum, por enquanto.
 - **Base:** vida alta, para aguentar um bom tempo de ataque, e **1 arqueiro** que a defende atirando de longe.
 - **Combate:** só corpo a corpo e de curta distância, a murros (troca de socos). O arqueiro da base é a única exceção.
 
 ## Primeira versão (o mínimo jogável)
 
-- Mapa: uma plataforma convexa de tamanho G (octógono sugerido) com as 4 bases perto dos cantos, sem obstáculos (pathfinding fica para depois).
+- Mapa: uma plataforma convexa de tamanho G (octógono) com as 4 bases perto dos cantos, sem obstáculos (pathfinding fica para depois).
 - Bonecos nascem sozinhos no ritmo de cada gangue, com um limite por gangue para não pesar (decidido: sem limite por enquanto).
 - Controles:
   - arrastar o mouse seleciona vários bonecos;
@@ -76,13 +76,19 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
-- Formato do mapa: octógono (sugerido) ou outro. Cruz e Ilhas exigem pathfinding.
 - Números do arqueiro da base (alcance, dano, se pode morrer).
 - Visual dos bonecos (o Leo gosta de capricho visual; no projeto das formigas pediu para melhorar o desenho várias vezes).
 
 ## Próximo passo
 
-Entrega 1 (base do projeto) em andamento na branch `feat/project-setup`. Depois, a entrega 2 (motor).
+Entrega 1 (base do projeto) concluída (PR #1). Entrega 2 (motor) na branch `feat/engine`. Depois, a entrega 3 (tela).
+
+O que o motor já decidiu e a tela precisa saber:
+
+- Estado em `src/sim/types.ts`. A tela lê `world.units`, `world.bases` e `world.events` (flechas, socos e mortes, para animar) e chama `step(world)` 60 vezes por segundo.
+- Ordens em `src/sim/commands.ts`: `moveUnits` e `attack`.
+- Os bonecos contornam as bases pela quina mais curta. As bases são os únicos obstáculos, então isso basta, sem pathfinding.
+- Desempenho medido: 2.000 bonecos levam de 3,5 a 6 ms por passo.
 
 ## Dicas de ambiente (aprendidas no projeto das formigas)
 
