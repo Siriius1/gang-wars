@@ -31,7 +31,7 @@ export const STRINGS: Record<Lang, Strings> = {
     selected: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
     hint: [
       "Arrastar: selecionar · Shift: somar · Ctrl+A: todos · Esc: nenhum",
-      "Botão direito: andar ou atacar (também no minimapa)",
+      "Botão direito: andar ou atacar (também no minimapa) · F + clique: atacar andando",
       "WASD ou setas: câmera · roda: zoom · H: voltar para a base",
     ],
   },
@@ -46,7 +46,7 @@ export const STRINGS: Record<Lang, Strings> = {
     selected: (n) => `${n} selected`,
     hint: [
       "Drag: select · Shift: add · Ctrl+A: all · Esc: none",
-      "Right click: move or attack (also on the minimap)",
+      "Right click: move or attack (also on the minimap) · F + click: attack-move",
       "WASD or arrows: camera · wheel: zoom · H: back to base",
     ],
   },

@@ -4,6 +4,7 @@ import { addUnit, createWorld, step } from "../sim/world";
 import {
   MARKER_SECONDS,
   Markers,
+  attackMoveCommand,
   command,
   pruneSelection,
   targetAt,
@@ -115,6 +116,23 @@ describe("ordens", () => {
     for (let i = 0; i < 70; i++) step(world);
     expect(unit.x).toBeCloseTo(C + 80);
     expect(unit.order.kind).toBe("idle");
+  });
+});
+
+describe("atacar andando (F + clique)", () => {
+  it("no chão vira atacar andando; num inimigo, ataque", () => {
+    const world = emptyWorld();
+    const unit = addUnit(world, "green", C, C);
+    const enemy = addUnit(world, "red", C + 300, C);
+    expect(attackMoveCommand(world, "green", [unit.id], C + 100, C, 4)).toEqual(
+      { kind: "attackMove", at: { x: C + 100, y: C } },
+    );
+    expect(unit.order.kind).toBe("attackMove");
+    attackMoveCommand(world, "green", [unit.id], enemy.x, enemy.y, 4);
+    expect(unit.order).toEqual({
+      kind: "attack",
+      target: { kind: "unit", id: enemy.id },
+    });
   });
 });
 

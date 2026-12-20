@@ -23,7 +23,8 @@ export type Frame = {
   alpha: number;
   animations: Animations;
   effects: Effects;
-  player: GangId;
+  /** Gangue do jogador, ou null quando ele só assiste (?watch). */
+  player: GangId | null;
   text: Strings;
   /** Bonecos do jogador selecionados. */
   selected: ReadonlySet<number>;
@@ -264,10 +265,10 @@ function drawMarkers(ctx: CanvasRenderingContext2D, frame: Frame): void {
   for (const m of frame.markers) {
     ctx.globalAlpha = 1 - m.progress;
     ctx.lineWidth = width;
-    if (m.kind === "move") {
-      // Anel que se fecha no ponto de destino.
+    if (m.kind !== "attack") {
+      // Anel que se fecha no ponto de destino (vermelho no atacar andando).
       const r = (26 - 18 * m.progress) / Math.min(1, zoom);
-      ctx.strokeStyle = HIGHLIGHT;
+      ctx.strokeStyle = m.kind === "move" ? HIGHLIGHT : "#ff4d4d";
       ctx.beginPath();
       ctx.ellipse(m.x, m.y, r, r * 0.55, 0, 0, Math.PI * 2);
       ctx.stroke();

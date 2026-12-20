@@ -2,7 +2,7 @@
 // mundo. A conversão de pixels da tela para o mundo fica com quem chama, então
 // estas funções podem ser testadas sem navegador.
 
-import { attack, moveUnits } from "../sim/commands";
+import { attack, attackMove, moveUnits } from "../sim/commands";
 import { clampToMap } from "../sim/map";
 import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
 
@@ -77,7 +77,9 @@ export function targetAt(
 }
 
 export type Command =
-  { kind: "move"; at: Vec } | { kind: "attack"; target: TargetRef };
+  | { kind: "move"; at: Vec }
+  | { kind: "attackMove"; at: Vec }
+  | { kind: "attack"; target: TargetRef };
 
 /**
  * Ordem do botão direito: atacar se houver inimigo sob o cursor, senão andar
@@ -91,9 +93,7 @@ export function command(
   y: number,
   slack: number,
 ): Command | undefined {
-  const ids = [...selected].filter(
-    (id) => world.units.get(id)?.gang === player,
-  );
+  const ids = ownIds(world, player, selected);
   if (ids.length === 0) return undefined;
 
   const target = targetAt(world, player, x, y, slack);
@@ -108,6 +108,40 @@ export function command(
   };
 }
 
+/**
+ * "Atacar andando" (F + clique): os bonecos vão até o ponto, mas brigam com
+ * quem encontrarem no caminho. Com um inimigo sob o cursor, vira ataque.
+ */
+export function attackMoveCommand(
+  world: World,
+  player: GangId,
+  selected: Iterable<number>,
+  x: number,
+  y: number,
+  slack: number,
+): Command | undefined {
+  const ids = ownIds(world, player, selected);
+  if (ids.length === 0) return undefined;
+  const target = targetAt(world, player, x, y, slack);
+  if (target) {
+    attack(world, ids, target);
+    return { kind: "attack", target };
+  }
+  attackMove(world, ids, x, y);
+  return {
+    kind: "attackMove",
+    at: clampToMap(world.map, x, y, world.config.unit.radius),
+  };
+}
+
+function ownIds(
+  world: World,
+  player: GangId,
+  selected: Iterable<number>,
+): number[] {
+  return [...selected].filter((id) => world.units.get(id)?.gang === player);
+}
+
 /** Tira da seleção quem morreu. */
 export function pruneSelection(world: World, selected: Set<number>): void {
   for (const id of selected) if (!world.units.has(id)) selected.delete(id);
@@ -119,7 +153,7 @@ export function pruneSelection(world: World, selected: Set<number>): void {
 export const MARKER_SECONDS = 0.7;
 
 export type MarkerView = {
-  kind: "move" | "attack";
+  kind: "move" | "attackMove" | "attack";
   x: number;
   y: number;
   /** Tamanho do alvo, para o marcador de ataque contornar a base inteira. */
@@ -144,8 +178,8 @@ export class Markers {
     const views: MarkerView[] = [];
     for (const { command, born } of this.items) {
       const progress = (now - born) / MARKER_SECONDS;
-      if (command.kind === "move") {
-        views.push({ kind: "move", ...command.at, size: 0, progress });
+      if (command.kind !== "attack") {
+        views.push({ kind: command.kind, ...command.at, size: 0, progress });
         continue;
       }
       const target = command.target;

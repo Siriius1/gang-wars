@@ -1,10 +1,11 @@
 import "./style.css";
 
+import { createAi, updateAi } from "../sim/ai";
+import { GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import { createWorld, step } from "../sim/world";
 import { Animations } from "./animation";
 import { screenToWorld, type Camera, type View } from "./camera";
-import { runDemo } from "./demo";
 import { Effects } from "./effects";
 import { STRINGS, detectLang } from "./i18n";
 import { createCameraInput } from "./input";
@@ -14,6 +15,7 @@ import { createOrderInput, type OrderAction } from "./orderInput";
 import { createRenderer } from "./renderer";
 import {
   Markers,
+  attackMoveCommand,
   command,
   pruneSelection,
   targetAt,
@@ -22,7 +24,8 @@ import {
 } from "./selection";
 
 // Junta motor e tela: cria o mundo, roda o loop de passo fixo e desenha.
-// Endereço aceita ?seed=123 (repetir uma partida), ?lang=en e ?demo.
+// Endereço aceita ?seed=123 (repetir uma partida), ?lang=en e ?watch (a gangue
+// do jogador também vira IA e o jogador só assiste).
 
 export function startApp(canvas: HTMLCanvasElement): void {
   const context = canvas.getContext("2d");
@@ -36,11 +39,14 @@ export function startApp(canvas: HTMLCanvasElement): void {
       ? seedParam
       : Math.floor(Math.random() * 1_000_000) + 1;
   const text = STRINGS[detectLang(params.get("lang"), navigator.language)];
-  const demo = params.has("demo");
+  const watch = params.has("watch");
   // A escolha da gangue chega na entrega 6.
   const player: GangId = "green";
 
   const world = createWorld(seed);
+  const ais = GANG_IDS.filter((gang) => watch || gang !== player).map((gang) =>
+    createAi(world, gang),
+  );
   const animations = new Animations();
   const effects = new Effects();
   const draw = createRenderer(ctx);
@@ -85,6 +91,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   const slack = (): number => 6 / camera.zoom;
 
   const apply = (action: OrderAction): void => {
+    if (watch) return;
     switch (action.kind) {
       case "box":
         if (!action.additive) selected.clear();
@@ -121,6 +128,19 @@ export function startApp(canvas: HTMLCanvasElement): void {
         }
         return;
       }
+      case "attackMove": {
+        if (world.finished) return;
+        const done = attackMoveCommand(
+          world,
+          player,
+          selected,
+          action.at.x,
+          action.at.y,
+          slack(),
+        );
+        if (done) markers.add(done, clock);
+        return;
+      }
       case "all":
         for (const unit of world.units.values())
           if (unit.gang === player) selected.add(unit.id);
@@ -133,7 +153,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   startLoop({
     step() {
-      if (demo) runDemo(world, player);
+      for (const ai of ais) updateAi(world, ai);
       animations.beforeStep(world);
       step(world);
       effects.addFromEvents(
@@ -152,8 +172,9 @@ export function startApp(canvas: HTMLCanvasElement): void {
       const p = orders.pointer();
       const aiming =
         selected.size > 0 &&
-        p !== null &&
-        targetAt(world, player, p.x, p.y, slack()) !== undefined;
+        (orders.armed() ||
+          (p !== null &&
+            targetAt(world, player, p.x, p.y, slack()) !== undefined));
       const wanted = aiming ? "crosshair" : "default";
       if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
 
@@ -166,13 +187,13 @@ export function startApp(canvas: HTMLCanvasElement): void {
         alpha,
         animations,
         effects,
-        player,
+        player: watch ? null : player,
         text,
         selected,
         box: orders.box(),
         markers: markers.list(world, clock),
         // A dica some depois que o jogador mexeu na câmera e deu uma ordem.
-        showHint: !(input.used() && commanded),
+        showHint: !watch && !(input.used() && commanded),
       });
     },
   });
