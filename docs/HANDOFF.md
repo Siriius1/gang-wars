@@ -81,7 +81,14 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entrega 1 (base do projeto) concluída (PR #1). Entrega 2 (motor) na branch `feat/engine`. Depois, a entrega 3 (tela).
+Entrega 1 (base do projeto) concluída (PR #1). Entrega 2 (motor) na branch `feat/engine` e entrega 3 (tela) na branch `feat/screen`, que parte da `feat/engine`. As duas ainda não foram enviadas: o Leo vai mandar as duas juntas para o Sirius revisar. Próxima: entrega 4 (seleção em massa e ordens com o mouse).
+
+Sobre a tela:
+
+- Endereço aceita `?seed=123` (repetir partida), `?lang=en` e `?demo`. O `?demo` faz as gangues correrem para o centro de tempos em tempos e é provisório: sai quando a IA (entrega 5) chegar.
+- Câmera: WASD/setas, mouse na borda, roda (zoom no cursor), botão do meio arrasta, clique no minimapa, H volta para a base.
+- Abaixo de zoom 0,45, os bonecos viram bolinhas (mais leve e legível de longe).
+- O botão direito do mouse já está reservado (menu de contexto desligado) para as ordens da entrega 4.
 
 O que o motor já decidiu e a tela precisa saber:
 
