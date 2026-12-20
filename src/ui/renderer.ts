@@ -1,7 +1,8 @@
 // Desenha um quadro. Só lê o estado do jogo; não muda nada.
 // Ordem: fundo, plataforma, bases e bonecos (de cima para baixo da tela, para
 // quem está mais embaixo aparecer na frente), efeitos, barras de vida e, por
-// fim, o painel e o minimapa, que não seguem a câmera.
+// fim, o painel e o minimapa, que não seguem a câmera. Vitória, derrota e
+// menus ficam no menu.ts, em HTML por cima do canvas.
 
 import { GANG_IDS } from "../sim/config";
 import type { Octagon } from "../sim/map";
@@ -26,6 +27,8 @@ export type Frame = {
   /** Gangue do jogador, ou null quando ele só assiste (?watch). */
   player: GangId | null;
   text: Strings;
+  /** Painel, minimapa e contagem de seleção (o fundo do menu não mostra). */
+  hud: boolean;
   /** Bonecos do jogador selecionados. */
   selected: ReadonlySet<number>;
   /** Retângulo de seleção sendo arrastado, no mundo. */
@@ -62,11 +65,11 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     if (frame.box) drawBox(ctx, frame.box, camera.zoom);
     ctx.restore();
 
+    if (!frame.hud) return;
     drawHud(ctx, frame);
     drawSelectionCount(ctx, frame);
     drawMinimap(ctx, frame);
     if (frame.showHint) drawHint(ctx, frame);
-    if (world.finished) drawWinner(ctx, frame);
   };
 }
 
@@ -584,21 +587,6 @@ function drawHint(ctx: CanvasRenderingContext2D, frame: Frame): void {
       frame.view.height - 16 - (lines.length - 1 - i) * 20,
     );
   });
-}
-
-function drawWinner(ctx: CanvasRenderingContext2D, frame: Frame): void {
-  const { world, view, text } = frame;
-  ctx.fillStyle = "rgba(8,9,12,0.6)";
-  ctx.fillRect(0, 0, view.width, view.height);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "800 44px system-ui, sans-serif";
-  ctx.fillStyle = world.winner ? GANG_STYLE[world.winner].main : "#eceef2";
-  ctx.fillText(
-    world.winner ? text.wins(text.gangs[world.winner]) : text.draw,
-    view.width / 2,
-    view.height / 2,
-  );
 }
 
 /** #rrggbb com transparência. */

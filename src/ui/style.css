@@ -11,3 +11,274 @@ body {
   width: 100vw;
   height: 100vh;
 }
+
+/* ------------------------------------------------ telas sobre o jogo */
+
+.screens {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font-family: system-ui, sans-serif;
+  color: #eceef2;
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: rgba(8, 9, 12, 0.55);
+  pointer-events: auto;
+}
+
+.panel {
+  width: min(880px, 100%);
+  padding: 28px 32px;
+  border-radius: 16px;
+  background: rgba(16, 17, 22, 0.92);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+
+.panel.small {
+  width: min(460px, 100%);
+  text-align: center;
+}
+
+.panel h1 {
+  margin: 0;
+  font-size: 52px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #ffd23f;
+  text-shadow: 0 4px 0 #6b4f00;
+}
+
+.panel h2 {
+  margin: 0 0 14px;
+  font-size: 20px;
+}
+
+.panel.end h2 {
+  font-size: 34px;
+}
+
+.panel.end.victory h2 {
+  color: #ffd23f;
+}
+
+.panel.end.defeat h2 {
+  color: #ff6b6b;
+}
+
+.tagline,
+.detail {
+  margin: 4px 0 18px;
+  color: #a4aab5;
+}
+
+.end .detail {
+  margin: 0 0 8px;
+}
+
+.gangs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+@media (max-width: 720px) {
+  .gangs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible {
+  outline: 3px solid #ffd23f;
+  outline-offset: 2px;
+}
+
+.gang-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 12px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #1d2029;
+  text-align: center;
+  transition:
+    transform 0.12s,
+    border-color 0.12s;
+}
+
+.gang-card:hover {
+  transform: translateY(-2px);
+}
+
+.gang-card[aria-pressed="true"] {
+  border-color: var(--gang);
+  background: color-mix(in srgb, var(--gang) 16%, #1d2029);
+}
+
+.gang-card strong {
+  font-size: 17px;
+  color: var(--gang);
+}
+
+.gang-info {
+  min-height: 2.6em;
+  font-size: 12.5px;
+  color: #a4aab5;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+  width: 100%;
+  font-size: 12px;
+}
+
+.stat-label {
+  text-align: left;
+  color: #a4aab5;
+}
+
+.stat-value {
+  text-align: right;
+}
+
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--gang);
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px 32px;
+  margin-bottom: 24px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 13px;
+  color: #a4aab5;
+}
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #1d2029;
+}
+
+.segmented button {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+}
+
+.segmented button[aria-pressed="true"] {
+  background: #ffd23f;
+  color: #1a1400;
+  font-weight: 700;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.small .actions {
+  flex-direction: column;
+}
+
+.primary,
+.secondary {
+  padding: 12px 26px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.primary {
+  border: 0;
+  background: #ffd23f;
+  color: #1a1400;
+}
+
+.primary:hover {
+  background: #ffdd66;
+}
+
+.secondary {
+  border: 1px solid #3a3f4b;
+  background: #1d2029;
+}
+
+.secondary:hover {
+  background: #262a35;
+}
+
+.ranking {
+  width: 100%;
+  margin: 12px 0 20px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.ranking th,
+.ranking td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid #262a35;
+}
+
+.ranking th {
+  font-weight: 600;
+  color: #a4aab5;
+}
+
+.ranking .num {
+  text-align: right;
+}
+
+.ranking tr.mine td {
+  color: #ffd23f;
+}
+
+.dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+}

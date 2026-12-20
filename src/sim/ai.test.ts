@@ -173,6 +173,39 @@ describe("IA", () => {
   });
 });
 
+describe("dificuldade", () => {
+  /** Vermelha forte; Cinza e Roxa com a mesma força e à mesma distância dela. */
+  function choice(difficulty: "easy" | "hard", player: GangId): GangId | null {
+    const world = quietWorld();
+    const { gray, green, purple, red } = world.bases;
+    squad(world, "red", 15, red.x - 200, red.y + 200);
+    // A Verde fica forte, para não ser a escolha.
+    squad(world, "green", 30, green.x + 200, green.y - 300);
+    squad(world, "gray", 3, gray.x - 200, gray.y - 200);
+    squad(world, "purple", 2, purple.x + 200, purple.y + 200);
+    const ai = createAi(world, "red", difficulty, player);
+    run(world, [ai], 3);
+    return ai.target;
+  }
+
+  it("no difícil a IA prefere atacar o jogador; no fácil, evita", () => {
+    expect(choice("hard", "purple")).toBe("purple");
+    expect(choice("hard", "gray")).toBe("gray");
+    expect(choice("easy", "purple")).toBe("gray");
+    expect(choice("easy", "gray")).toBe("purple");
+  });
+
+  it("o nível muda só a IA: o mundo é o mesmo", () => {
+    const world = quietWorld();
+    const easy = createAi(world, "red", "easy");
+    const hard = createAi(world, "red", "hard");
+    expect(easy.settings.thinkInterval).toBeGreaterThan(
+      hard.settings.thinkInterval,
+    );
+    expect(world.config).toEqual(quietWorld().config);
+  });
+});
+
 describe("partida só com IAs", () => {
   it("termina com um vencedor e se repete igual com a mesma semente", () => {
     const first = playMatch(6, 1200);

@@ -3,7 +3,7 @@
 // e não na tela, porque o teste de equilíbrio (entrega 7) roda milhares de
 // partidas só com IAs, sem tela.
 //
-// A cada decisão (1 por segundo), a IA olha o mapa e escolhe, nesta ordem:
+// A cada decisão (no nível normal, 1 por segundo), a IA olha o mapa e escolhe, nesta ordem:
 // 1. defender: inimigo perto da base;
 // 2. recuar: a briga da linha de frente está perdida;
 // 3. atacar: manda os reforços para o alvo;
@@ -11,14 +11,25 @@
 //    bastante, escolhe um alvo e passa a atacar.
 
 import { attackMove, moveUnits } from "./commands";
-import { GANG_IDS } from "./config";
+import {
+  GANG_IDS,
+  type AiLevel,
+  type Difficulty,
+  type GameConfig,
+} from "./config";
 import type { GangId, Unit, Vec, World } from "./types";
 import { secondsToSteps } from "./world";
 
 export type AiMode = "gather" | "attack" | "retreat";
 
+export type AiSettings = GameConfig["ai"] & AiLevel;
+
 export type Ai = {
   gang: GangId;
+  /** Números desta IA: a parte comum mais a do nível escolhido. */
+  settings: AiSettings;
+  /** A gangue do jogador humano, se houver (o nível muda o foco nela). */
+  player: GangId | null;
   mode: AiMode;
   /** Gangue que está sendo atacada. */
   target: GangId | null;
@@ -26,10 +37,18 @@ export type Ai = {
   attackRatio: number;
 };
 
-export function createAi(world: World, gang: GangId): Ai {
-  const { attackRatioMin, attackRatioMax } = world.config.ai;
+export function createAi(
+  world: World,
+  gang: GangId,
+  difficulty: Difficulty = "normal",
+  player: GangId | null = null,
+): Ai {
+  const settings = { ...world.config.ai, ...world.config.aiLevels[difficulty] };
+  const { attackRatioMin, attackRatioMax } = settings;
   return {
     gang,
+    settings,
+    player,
     mode: "gather",
     target: null,
     attackRatio:
@@ -40,7 +59,7 @@ export function createAi(world: World, gang: GangId): Ai {
 /** Chamar antes de cada step(). Só decide de tempos em tempos. */
 export function updateAi(world: World, ai: Ai): void {
   if (world.finished || world.eliminated.includes(ai.gang)) return;
-  const interval = secondsToSteps(world.config.ai.thinkInterval);
+  const interval = secondsToSteps(ai.settings.thinkInterval);
   // Cada gangue decide num passo diferente, para não pesar tudo de uma vez.
   const offset = Math.floor(
     (GANG_IDS.indexOf(ai.gang) * interval) / GANG_IDS.length,
@@ -67,7 +86,7 @@ export function power(world: World, units: readonly Unit[]): number {
 function think(world: World, ai: Ai): void {
   const mine = unitsOf(world, ai.gang);
   if (mine.length === 0) return;
-  const rally = rallyPoint(world, ai.gang, mine);
+  const rally = rallyPoint(world, ai, mine);
 
   if (defend(world, ai, mine)) return;
 
@@ -82,19 +101,19 @@ function think(world: World, ai: Ai): void {
       );
       if (advancing.length) attackMove(world, ids(advancing), rally.x, rally.y);
     } else {
-      if (losingBattle(world, ai.gang, mine)) {
+      if (losingBattle(world, ai, mine)) {
         ai.mode = "retreat";
         moveUnits(world, ids(mine), rally.x, rally.y);
         return;
       }
-      pressAttack(world, ai.target, mine, rally);
+      pressAttack(world, ai, ai.target, mine, rally);
       return;
     }
   }
 
   if (ai.mode === "retreat") {
     const c = centroid(mine);
-    if (distance(c, rally) > world.config.ai.defenseRadius / 2) {
+    if (distance(c, rally) > ai.settings.defenseRadius / 2) {
       // Quem chegou ou parou no caminho volta a andar para casa.
       const stopped = mine.filter((u) => u.order.kind === "idle");
       if (stopped.length) moveUnits(world, ids(stopped), rally.x, rally.y);
@@ -113,7 +132,7 @@ function think(world: World, ai: Ai): void {
 function defend(world: World, ai: Ai, mine: Unit[]): boolean {
   const base = world.bases[ai.gang];
   if (base.destroyed) return false;
-  const { defenseRadius } = world.config.ai;
+  const { defenseRadius } = ai.settings;
   const threats = [...world.units.values()].filter(
     (u) => u.gang !== ai.gang && distance(u, base) <= defenseRadius,
   );
@@ -136,15 +155,15 @@ function defend(world: World, ai: Ai, mine: Unit[]): boolean {
 }
 
 /** A linha de frente está apanhando de uma força bem maior? */
-function losingBattle(world: World, gang: GangId, mine: Unit[]): boolean {
+function losingBattle(world: World, ai: Ai, mine: Unit[]): boolean {
   const front = mine.filter(
     (u) => u.order.kind === "attackMove" || u.order.kind === "attack",
   );
   if (front.length === 0) return false;
-  const { battleRadius, retreatRatio } = world.config.ai;
+  const { battleRadius, retreatRatio } = ai.settings;
   const c = centroid(front);
   const enemies = [...world.units.values()].filter(
-    (u) => u.gang !== gang && distance(u, c) <= battleRadius,
+    (u) => u.gang !== ai.gang && distance(u, c) <= battleRadius,
   );
   return power(world, enemies) > power(world, front) * retreatRatio;
 }
@@ -156,11 +175,12 @@ function losingBattle(world: World, gang: GangId, mine: Unit[]): boolean {
  */
 function pressAttack(
   world: World,
+  ai: Ai,
   target: GangId,
   mine: Unit[],
   rally: Vec,
 ): void {
-  const { defenseRadius, reinforceBatch } = world.config.ai;
+  const { defenseRadius, reinforceBatch } = ai.settings;
   const atHome = (u: Unit): boolean => distance(u, rally) <= defenseRadius;
   const reserves = mine.filter((u) => u.order.kind === "idle" && atHome(u));
   const sendReserves = reserves.length >= reinforceBatch;
@@ -189,7 +209,7 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
   if (loose.length) moveUnits(world, ids(loose), rally.x, rally.y);
 
   const ours = power(world, mine);
-  if (ours < minimumArmy(world, ai.gang)) return;
+  if (ours < minimumArmy(world, ai)) return;
 
   const home = homeOf(world, ai.gang, mine);
   let best: { gang: GangId; power: number; score: number } | undefined;
@@ -199,13 +219,14 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
     const theirPower = power(world, theirs);
     const where = homeOf(world, gang, theirs);
     // Prefere quem está fraco e perto.
-    const score =
+    let score =
       ours / (theirPower + 1) / (0.5 + distance(home, where) / world.map.size);
+    if (gang === ai.player) score *= ai.settings.playerFocus;
     if (!best || score > best.score) best = { gang, power: theirPower, score };
   }
   if (!best) return;
 
-  const { fullArmy } = world.config.ai;
+  const { fullArmy } = ai.settings;
   const full = mine.length >= world.config.unit.maxPerGang * fullArmy;
   if (ours < best.power * ai.attackRatio && !full) return;
 
@@ -220,9 +241,9 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
 // --------------------------------------------------------------- apoio
 
 /** A força de minArmySeconds de produção da própria gangue. */
-function minimumArmy(world: World, gang: GangId): number {
-  const stats = world.config.gangs[gang];
-  const count = world.config.ai.minArmySeconds / stats.spawnInterval;
+function minimumArmy(world: World, ai: Ai): number {
+  const stats = world.config.gangs[ai.gang];
+  const count = ai.settings.minArmySeconds / stats.spawnInterval;
   return count * stats.hp * (count * stats.dps);
 }
 
@@ -236,11 +257,11 @@ function homeOf(world: World, gang: GangId, units: readonly Unit[]): Vec {
   return base.destroyed && units.length ? centroid(units) : base;
 }
 
-function rallyPoint(world: World, gang: GangId, mine: readonly Unit[]): Vec {
-  const base = world.bases[gang];
+function rallyPoint(world: World, ai: Ai, mine: readonly Unit[]): Vec {
+  const base = world.bases[ai.gang];
   if (base.destroyed) return centroid(mine);
   const { center } = world.map;
-  const f = world.config.ai.rallyFraction;
+  const f = ai.settings.rallyFraction;
   return {
     x: base.x + (center - base.x) * f,
     y: base.y + (center - base.y) * f,

@@ -82,7 +82,17 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entrega 1 (base do projeto) concluída (PR #1). As entregas 2 a 5 estão em branches empilhadas, cada uma partindo da anterior: `feat/engine` (motor), `feat/screen` (tela), `feat/selection` (seleção, ordens e limite de 100) e `feat/ai` (IA). As três primeiras já foram enviadas ao GitHub (20/12/2026), sem PR ainda. Próxima: entrega 6 (telas de escolha da gangue, do idioma e da dificuldade, e fim de partida).
+Entrega 1 (base do projeto) concluída (PR #1). As entregas 2 a 6 estão em branches empilhadas, cada uma partindo da anterior: `feat/engine` (motor), `feat/screen` (tela), `feat/selection` (seleção, ordens e limite de 100), `feat/ai` (IA) e `feat/menus` (menus e fim de partida). As quatro primeiras já estão no GitHub, sem PR ainda. Próxima: entrega 7 (equilíbrio).
+
+Sobre os menus (entrega 6):
+
+- Menus em HTML/CSS por cima do canvas (`src/ui/menu.ts`), não desenhados no canvas: botões, foco e teclado vêm prontos. Textos entram com `textContent`, nunca `innerHTML`.
+- Menu inicial: escolha da gangue (cartões com o boneco desenhado pelo mesmo código do jogo e barras de nascer, vida e soco), dificuldade, idioma, Jogar e Assistir as IAs. Atrás do menu roda uma partida só de IAs, com o mapa inteiro na tela (modo `showcase`).
+- As escolhas ficam no `localStorage` (`src/ui/settings.ts`), conferidas campo a campo ao ler. `?lang` no endereço ainda força o idioma; `?watch` pula o menu.
+- P pausa (e trocar de aba pausa sozinho). Na pausa: Continuar ou Sair para o menu.
+- Fim: vitória, derrota ou resultado (quem assistiu), com tempo e tabela (classificação, nasceram, morreram). Se o jogador cai antes do fim, pode continuar assistindo.
+- Dificuldade (`aiLevels` em `config.ts`): muda só o comportamento da IA (tempo de reação, ousadia, tamanho do grupo de reforço, teimosia para recuar e foco no jogador). No difícil a IA prefere atacar o jogador; no fácil, evita.
+- `src/ui/match.ts` junta tudo de uma partida na tela; o app cria uma nova a cada Jogar e descarta a anterior com `dispose()`.
 
 Sobre a IA (entrega 5):
 
