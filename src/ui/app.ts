@@ -1,55 +1,22 @@
 import "./style.css";
 
-import { createAi, updateAi } from "../sim/ai";
-import { GANG_IDS } from "../sim/config";
-import type { GangId } from "../sim/types";
-import { createWorld, step } from "../sim/world";
-import { Animations } from "./animation";
-import { screenToWorld, type Camera, type View } from "./camera";
-import { Effects } from "./effects";
+import { STEPS_PER_SECOND } from "../sim/world";
+import type { View } from "./camera";
 import { STRINGS, detectLang } from "./i18n";
-import { createCameraInput } from "./input";
 import { startLoop } from "./loop";
-import { minimapToWorld } from "./minimap";
-import { createOrderInput, type OrderAction } from "./orderInput";
+import { createMatch, ranking, type Match, type MatchMode } from "./match";
+import { createScreens, type EndInfo } from "./menu";
 import { createRenderer } from "./renderer";
-import {
-  Markers,
-  attackMoveCommand,
-  command,
-  pruneSelection,
-  targetAt,
-  unitAt,
-  unitsInBox,
-} from "./selection";
+import { loadPrefs, savePrefs, type Prefs } from "./settings";
 
-// Junta motor e tela: cria o mundo, roda o loop de passo fixo e desenha.
-// Endereço aceita ?seed=123 (repetir uma partida), ?lang=en e ?watch (a gangue
-// do jogador também vira IA e o jogador só assiste).
+// Liga tudo: o loop, a partida atual e as telas de menu, pausa e fim.
+// Endereço aceita ?seed=123 (repetir uma partida), ?lang=en (forçar idioma)
+// e ?watch (pular o menu e assistir às quatro IAs).
 
 export function startApp(canvas: HTMLCanvasElement): void {
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas 2D indisponível neste navegador");
-  const ctx = context;
-
-  const params = new URLSearchParams(window.location.search);
-  const seedParam = Number(params.get("seed"));
-  const seed =
-    Number.isInteger(seedParam) && seedParam > 0
-      ? seedParam
-      : Math.floor(Math.random() * 1_000_000) + 1;
-  const text = STRINGS[detectLang(params.get("lang"), navigator.language)];
-  const watch = params.has("watch");
-  // A escolha da gangue chega na entrega 6.
-  const player: GangId = "green";
-
-  const world = createWorld(seed);
-  const ais = GANG_IDS.filter((gang) => watch || gang !== player).map((gang) =>
-    createAi(world, gang),
-  );
-  const animations = new Animations();
-  const effects = new Effects();
-  const draw = createRenderer(ctx);
+  const draw = createRenderer(context);
 
   const view: View = { width: 1, height: 1 };
   let dpr = 1;
@@ -64,137 +31,154 @@ export function startApp(canvas: HTMLCanvasElement): void {
   resize();
   window.addEventListener("resize", resize);
 
-  // Começa olhando para a própria base, um pouco puxado para o centro.
-  const home = (): Camera => {
-    const base = world.bases[player];
-    return {
-      x: base.x + (world.map.center - base.x) * 0.15,
-      y: base.y + (world.map.center - base.y) * 0.15,
-      zoom: 1,
-    };
+  const params = new URLSearchParams(window.location.search);
+  const storage = safeStorage();
+  let prefs: Prefs = loadPrefs(storage, detectLang(null, navigator.language));
+  const forced = params.get("lang");
+  if (forced === "pt" || forced === "en") prefs.lang = forced;
+
+  const seedParam = Number(params.get("seed"));
+  const newSeed = (): number =>
+    Number.isInteger(seedParam) && seedParam > 0
+      ? seedParam
+      : Math.floor(Math.random() * 1_000_000) + 1;
+
+  const root = document.createElement("div");
+  root.className = "screens";
+  document.body.append(root);
+  const screens = createScreens(root);
+
+  let match: Match;
+  let paused = false;
+  /** Já mostrou a derrota (o jogador pode seguir assistindo). */
+  let defeatShown = false;
+  /** Já mostrou o resultado final. */
+  let endShown = false;
+
+  const begin = (mode: MatchMode): void => {
+    match?.dispose();
+    match = createMatch(canvas, draw, {
+      // O fundo do menu ignora ?seed: cada visita mostra uma briga diferente.
+      seed:
+        mode === "showcase" ? Math.floor(Math.random() * 1e6) + 1 : newSeed(),
+      mode,
+      player: prefs.gang,
+      difficulty: prefs.difficulty,
+      text: STRINGS[prefs.lang],
+    });
+    paused = false;
+    defeatShown = false;
+    endShown = false;
   };
-  let camera = home();
-  const input = createCameraInput(canvas, world.map.size, home);
-  const orders = createOrderInput(canvas, {
-    toWorld: (sx, sy) => screenToWorld(camera, view, sx, sy),
-    minimap: (sx, sy) => minimapToWorld(view, world.map.size, sx, sy),
-  });
 
-  const selected = new Set<number>();
-  const markers = new Markers();
-  let clock = 0;
-  let cursor = "";
-  let commanded = false;
+  const openMenu = (): void => {
+    begin("showcase");
+    screens.showMenu(prefs, {
+      onChange(next) {
+        prefs = next;
+        savePrefs(storage, prefs);
+      },
+      onPlay: () => play("play"),
+      onWatch: () => play("watch"),
+    });
+  };
 
-  // Folga do clique em pixels de tela, convertida para o mundo: com pouco
-  // zoom, acertar um boneco continua tão fácil quanto de perto.
-  const slack = (): number => 6 / camera.zoom;
+  const play = (mode: "play" | "watch"): void => {
+    begin(mode);
+    screens.hide();
+  };
 
-  const apply = (action: OrderAction): void => {
-    if (watch) return;
-    switch (action.kind) {
-      case "box":
-        if (!action.additive) selected.clear();
-        for (const id of unitsInBox(world, player, action.a, action.b))
-          selected.add(id);
-        return;
-      case "click": {
-        const unit = unitAt(
-          world,
-          action.at.x,
-          action.at.y,
-          slack(),
-          (u) => u.gang === player,
-        );
-        if (!action.additive) selected.clear();
-        if (!unit) return;
-        if (action.additive && selected.has(unit.id)) selected.delete(unit.id);
-        else selected.add(unit.id);
-        return;
-      }
-      case "command": {
-        if (world.finished) return;
-        const done = command(
-          world,
-          player,
-          selected,
-          action.at.x,
-          action.at.y,
-          slack(),
-        );
-        if (done) {
-          markers.add(done, clock);
-          commanded = true;
-        }
-        return;
-      }
-      case "attackMove": {
-        if (world.finished) return;
-        const done = attackMoveCommand(
-          world,
-          player,
-          selected,
-          action.at.x,
-          action.at.y,
-          slack(),
-        );
-        if (done) markers.add(done, clock);
-        return;
-      }
-      case "all":
-        for (const unit of world.units.values())
-          if (unit.gang === player) selected.add(unit.id);
-        return;
-      case "clear":
-        selected.clear();
-        return;
+  const showEnd = (kind: EndInfo["kind"], canKeepWatching: boolean): void => {
+    const { world } = match;
+    screens.showEnd(
+      {
+        kind,
+        winner: world.winner,
+        player: match.mode === "play" ? match.player : null,
+        seconds: world.tick / STEPS_PER_SECOND,
+        ranking: ranking(world),
+        born: match.stats.born,
+        lost: match.stats.lost,
+        canKeepWatching,
+      },
+      STRINGS[prefs.lang],
+      {
+        onKeepWatching: () => screens.hide(),
+        onPlayAgain: () => play(match.mode === "watch" ? "watch" : "play"),
+        onMenu: openMenu,
+      },
+    );
+  };
+
+  /** Confere, a cada quadro, se a partida acabou para o jogador. */
+  const checkEnd = (): void => {
+    const { world, mode } = match;
+    if (mode === "showcase") {
+      // O fundo do menu recomeça sozinho quando alguém vence.
+      if (world.finished) begin("showcase");
+      return;
+    }
+    if (world.finished && !endShown) {
+      endShown = true;
+      const kind =
+        mode === "watch"
+          ? "result"
+          : world.winner === match.player
+            ? "victory"
+            : "defeat";
+      showEnd(kind, false);
+      return;
+    }
+    if (
+      mode === "play" &&
+      !defeatShown &&
+      !world.finished &&
+      world.eliminated.includes(match.player)
+    ) {
+      defeatShown = true;
+      showEnd("defeat", true);
     }
   };
 
+  const setPaused = (value: boolean): void => {
+    if (match.mode === "showcase" || match.world.finished) return;
+    if (value === paused) return;
+    // Não pausa por cima da tela de fim.
+    if (value && screens.visible()) return;
+    paused = value;
+    if (paused)
+      screens.showPause(STRINGS[prefs.lang], () => setPaused(false), openMenu);
+    else screens.hide();
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey)
+      setPaused(!paused);
+  });
+  // Trocou de aba no meio da partida: pausa, para ninguém apanhar sozinho.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden && match.mode === "play") setPaused(true);
+  });
+
+  if (params.has("watch")) play("watch");
+  else openMenu();
+
   startLoop({
     step() {
-      for (const ai of ais) updateAi(world, ai);
-      animations.beforeStep(world);
-      step(world);
-      effects.addFromEvents(
-        world,
-        (id) => animations.units.get(id)?.facing ?? 0,
-      );
-      animations.afterStep(world);
+      if (!paused) match.step();
     },
     frame(alpha, seconds) {
-      clock += seconds;
-      camera = input.update(camera, view, seconds);
-      for (const action of orders.take()) apply(action);
-      pruneSelection(world, selected);
-
-      // Mira sobre um inimigo quando há bonecos para mandar atacar.
-      const p = orders.pointer();
-      const aiming =
-        selected.size > 0 &&
-        (orders.armed() ||
-          (p !== null &&
-            targetAt(world, player, p.x, p.y, slack()) !== undefined));
-      const wanted = aiming ? "crosshair" : "default";
-      if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
-
-      effects.trackTargets(world);
-      draw({
-        world,
-        camera,
-        view,
-        dpr,
-        alpha,
-        animations,
-        effects,
-        player: watch ? null : player,
-        text,
-        selected,
-        box: orders.box(),
-        markers: markers.list(world, clock),
-        // A dica some depois que o jogador mexeu na câmera e deu uma ordem.
-        showHint: !watch && !(input.used() && commanded),
-      });
+      match.frame(paused ? 1 : alpha, seconds, view, dpr);
+      checkEnd();
     },
   });
+}
+
+/** localStorage pode não existir (ou dar erro) em navegação privada. */
+function safeStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
 }
