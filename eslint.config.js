@@ -26,7 +26,24 @@ export default tseslint.config(
           ],
         },
       ],
-      "no-restricted-globals": ["error", "document", "window"],
+      // globalThis e self também ficam de fora: com eles daria para chegar em
+      // document e window por outro caminho (globalThis.document).
+      "no-restricted-globals": [
+        "error",
+        "document",
+        "window",
+        "self",
+        "globalThis",
+      ],
+      // import() dinâmico escaparia da regra de imports acima, que só olha os
+      // imports estáticos. O motor não precisa carregar nada sob demanda.
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "ImportExpression",
+          message: "O motor (src/sim) não usa import() dinâmico.",
+        },
+      ],
       // Aleatoriedade só pela semente (src/sim/random.ts), para as partidas
       // serem reproduzíveis.
       "no-restricted-properties": [
