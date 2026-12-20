@@ -120,6 +120,48 @@ describe("IA", () => {
     expect(alive.every((u) => u.order.kind === "move")).toBe(true);
   });
 
+  it("com o alvo eliminado, quem ia para lá volta a se juntar", () => {
+    const world = quietWorld();
+    const red = squad(world, "red", 6, C, C);
+    // As outras gangues fortes e longe, para não virarem alvo na hora.
+    squad(
+      world,
+      "gray",
+      30,
+      world.bases.gray.x - 200,
+      world.bases.gray.y - 200,
+    );
+    squad(
+      world,
+      "purple",
+      30,
+      world.bases.purple.x + 200,
+      world.bases.purple.y + 200,
+    );
+    const ai = createAi(world, "red");
+    ai.mode = "attack";
+    ai.target = "green";
+    const green = world.bases.green;
+    attackMove(
+      world,
+      red.map((u) => u.id),
+      green.x,
+      green.y,
+    );
+    world.eliminated.push("green");
+    run(world, [ai], 1.1);
+    expect(ai.mode).toBe("gather");
+    const base = world.bases.red;
+    for (const unit of red) {
+      expect(unit.order.kind).toBe("attackMove");
+      if (unit.order.kind !== "attackMove") continue;
+      // Destino perto da própria base, não mais na base verde.
+      expect(
+        Math.hypot(unit.order.x - base.x, unit.order.y - base.y),
+      ).toBeLessThan(700);
+    }
+  });
+
   it("defende a base quando chega inimigo perto", () => {
     const world = quietWorld();
     const base = world.bases.red;
