@@ -2,7 +2,7 @@
 // de cada boneco; quem executa é o step(), no passo seguinte.
 
 import { clampToMap } from "./map";
-import type { GangId, TargetRef, Unit, World } from "./types";
+import type { GangId, Order, TargetRef, Unit, Vec, World } from "./types";
 
 /**
  * Manda os bonecos andarem até (x, y). Eles se espalham numa formação em
@@ -13,6 +13,29 @@ export function moveUnits(
   ids: readonly number[],
   x: number,
   y: number,
+): void {
+  formation(world, ids, x, y, (p) => ({ kind: "move", x: p.x, y: p.y }));
+}
+
+/**
+ * Como moveUnits, mas os bonecos brigam com quem encontrarem pelo caminho
+ * ("atacar andando"). É a ordem que a IA usa para avançar com o exército.
+ */
+export function attackMove(
+  world: World,
+  ids: readonly number[],
+  x: number,
+  y: number,
+): void {
+  formation(world, ids, x, y, (p) => ({ kind: "attackMove", x: p.x, y: p.y }));
+}
+
+function formation(
+  world: World,
+  ids: readonly number[],
+  x: number,
+  y: number,
+  order: (p: Vec) => Order,
 ): void {
   const units = liveUnits(world, ids);
   if (units.length === 0) return;
@@ -30,7 +53,7 @@ export function moveUnits(
       y + (row - (rows - 1) / 2) * spacing,
       radius,
     );
-    unit.order = { kind: "move", x: p.x, y: p.y };
+    unit.order = order(p);
   });
 }
 

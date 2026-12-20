@@ -19,7 +19,9 @@ export type Order =
   /** Anda até o ponto e ignora inimigos no caminho. */
   | { kind: "move"; x: number; y: number }
   /** Persegue o alvo e soca até ele morrer. */
-  | { kind: "attack"; target: TargetRef };
+  | { kind: "attack"; target: TargetRef }
+  /** Anda até o ponto, mas briga com quem encontrar no caminho. */
+  | { kind: "attackMove"; x: number; y: number };
 
 export type Unit = {
   id: number;

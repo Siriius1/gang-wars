@@ -203,6 +203,15 @@ function actUnit(world: World, unit: Unit, enemies: GangGrids): void {
       return;
     }
 
+    case "attackMove": {
+      // Sem coleira: quem está avançando não volta para trás por causa dela.
+      const target = findNearbyEnemy(world, unit, enemies, false);
+      if (target) engage(world, unit, target);
+      else if (moveToward(world, unit, order.x, order.y, stepDistance(world)))
+        becomeIdle(unit);
+      return;
+    }
+
     case "idle": {
       const target = findNearbyEnemy(world, unit, enemies);
       if (target) engage(world, unit, target);
@@ -257,9 +266,13 @@ function findNearbyEnemy(
   world: World,
   unit: Unit,
   enemies: GangGrids,
+  leashed = true,
 ): Target | undefined {
   const { aggroRange, leashRange, radius } = world.config.unit;
-  if (Math.hypot(unit.x - unit.anchor.x, unit.y - unit.anchor.y) > leashRange)
+  if (
+    leashed &&
+    Math.hypot(unit.x - unit.anchor.x, unit.y - unit.anchor.y) > leashRange
+  )
     return undefined;
 
   let best: Target | undefined;
