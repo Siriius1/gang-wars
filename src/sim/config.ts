@@ -28,6 +28,8 @@ export type GameConfig = {
   };
   gangs: Record<GangId, GangStats>;
   unit: {
+    /** Bonecos vivos por gangue, no máximo. Cheio, a base espera alguém morrer. */
+    maxPerGang: number;
     radius: number;
     /** Pixels por segundo. */
     speed: number;
@@ -65,6 +67,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     red: { spawnInterval: 6, hp: 160, dps: 24, startingUnits: 2 },
   },
   unit: {
+    maxPerGang: 100,
     radius: 8,
     speed: 80,
     aggroRange: 150,

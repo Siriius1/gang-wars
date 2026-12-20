@@ -52,8 +52,11 @@ export function createWorld(
   };
 
   for (const gang of GANG_IDS) {
-    for (let i = 0; i < config.gangs[gang].startingUnits; i++)
-      spawnUnit(world, gang);
+    const starting = Math.min(
+      config.gangs[gang].startingUnits,
+      config.unit.maxPerGang,
+    );
+    for (let i = 0; i < starting; i++) spawnUnit(world, gang);
   }
   return world;
 }
@@ -104,17 +107,29 @@ export function step(world: World): void {
 // ---------------------------------------------------------------- nascimento
 
 function spawnUnits(world: World): void {
+  const alive = countByGang(world);
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
     if (base.destroyed) continue;
-    base.spawnCooldown--;
-    if (base.spawnCooldown <= 0) {
+    if (base.spawnCooldown > 0) base.spawnCooldown--;
+    // Com a gangue no limite, o próximo boneco fica pronto esperando uma vaga:
+    // nasce no passo em que alguém morrer, sem recomeçar a contagem.
+    if (
+      base.spawnCooldown === 0 &&
+      alive[gang] < world.config.unit.maxPerGang
+    ) {
       spawnUnit(world, gang);
       base.spawnCooldown = secondsToSteps(
         world.config.gangs[gang].spawnInterval,
       );
     }
   }
+}
+
+function countByGang(world: World): Record<GangId, number> {
+  const alive = { green: 0, gray: 0, purple: 0, red: 0 };
+  for (const unit of world.units.values()) if (unit.hp > 0) alive[unit.gang]++;
+  return alive;
 }
 
 /** Nasce na frente da base (do lado do centro do mapa), num ponto sorteado. */

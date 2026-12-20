@@ -53,6 +53,29 @@ describe("nascimento", () => {
     run(world, 180); // 6 s
     expect(GANG_IDS.map((g) => count(world, g))).toEqual([4, 2, 1, 1]);
   });
+
+  it("para no limite de bonecos e volta a nascer quando um morre", () => {
+    const config = emptyConfig();
+    config.unit.maxPerGang = 3;
+    const world = createWorld(1, config);
+    run(world, 90 * 6); // tempo de nascer 6 verdes
+    expect(count(world, "green")).toBe(3);
+
+    const victim = [...world.units.values()].find((u) => u.gang === "green");
+    if (!victim) throw new Error("sem verde");
+    victim.hp = 0;
+    run(world, 1);
+    // A vaga abriu e o boneco que estava esperando nasce no mesmo passo.
+    expect(count(world, "green")).toBe(3);
+    expect(world.units.has(victim.id)).toBe(false);
+  });
+
+  it("os bonecos iniciais respeitam o limite", () => {
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.unit.maxPerGang = 5;
+    const world = createWorld(1, config);
+    expect(GANG_IDS.map((g) => count(world, g))).toEqual([5, 4, 3, 2]);
+  });
 });
 
 describe("soco", () => {
