@@ -1,0 +1,78 @@
+// O formato do estado do jogo. É o contrato entre o motor e a tela: a tela só
+// lê estes dados; para mudar algo, chama as funções do motor.
+
+import type { GameConfig } from "./config";
+import type { Octagon } from "./map";
+import type { Random } from "./random";
+
+export type GangId = "green" | "gray" | "purple" | "red";
+
+export type Vec = { x: number; y: number };
+
+/** Para quem uma ordem de ataque aponta: um boneco ou a base de uma gangue. */
+export type TargetRef =
+  { kind: "unit"; id: number } | { kind: "base"; gang: GangId };
+
+export type Order =
+  /** Parado: soca sozinho quem chegar perto, sem se afastar muito do lugar. */
+  | { kind: "idle" }
+  /** Anda até o ponto e ignora inimigos no caminho. */
+  | { kind: "move"; x: number; y: number }
+  /** Persegue o alvo e soca até ele morrer. */
+  | { kind: "attack"; target: TargetRef };
+
+export type Unit = {
+  id: number;
+  gang: GangId;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  order: Order;
+  /** Onde o boneco ficou parado. Ele não persegue ninguém para longe daqui. */
+  anchor: Vec;
+  /** Passos que faltam para poder socar de novo. */
+  punchCooldown: number;
+};
+
+export type Base = {
+  gang: GangId;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  destroyed: boolean;
+  /** Passos que faltam para criar o próximo boneco. */
+  spawnCooldown: number;
+  /** Passos que faltam para o arqueiro atirar de novo. */
+  archerCooldown: number;
+};
+
+/**
+ * O que aconteceu no último passo. A tela usa para animar (flecha voando,
+ * soco, boneco caindo) sem o motor precisar saber de animação.
+ */
+export type GameEvent =
+  | { kind: "arrow"; from: GangId; targetId: number }
+  | { kind: "punch"; attackerId: number; target: TargetRef }
+  | { kind: "unitDied"; id: number; gang: GangId; x: number; y: number }
+  | { kind: "baseDestroyed"; gang: GangId }
+  | { kind: "gangEliminated"; gang: GangId };
+
+export type World = {
+  config: GameConfig;
+  map: Octagon;
+  /** Quantos passos já rodaram. */
+  tick: number;
+  random: Random;
+  nextUnitId: number;
+  /** Map mantém a ordem de criação, o que deixa a simulação determinística. */
+  units: Map<number, Unit>;
+  bases: Record<GangId, Base>;
+  /** Gangues eliminadas, na ordem em que caíram. */
+  eliminated: GangId[];
+  finished: boolean;
+  /** Última gangue de pé. null se ainda não acabou ou se as últimas caíram juntas. */
+  winner: GangId | null;
+  events: GameEvent[];
+};

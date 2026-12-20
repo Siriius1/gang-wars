@@ -1,0 +1,598 @@
+// O mundo e o passo da simulação. step() avança 1/60 s e é a única coisa que
+// faz o tempo andar: a tela chama step() no ritmo dela, e o teste de
+// equilíbrio chama milhares de vezes seguidas, sem tela.
+//
+// Os tempos da configuração (em segundos) viram contagens de passos inteiros.
+// Somar 1/60 várias vezes acumula erro de arredondamento; contar passos não.
+
+import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
+import { SpatialGrid } from "./grid";
+import { basePositions, clampToMap, createOctagon } from "./map";
+import { createRandom } from "./random";
+import type { Base, GangId, TargetRef, Unit, Vec, World } from "./types";
+
+export const STEPS_PER_SECOND = 60;
+
+export function secondsToSteps(seconds: number): number {
+  return Math.max(1, Math.round(seconds * STEPS_PER_SECOND));
+}
+
+export function createWorld(
+  seed: number,
+  config: GameConfig = DEFAULT_CONFIG,
+): World {
+  const map = createOctagon(config.map.size, config.map.cornerCut);
+  const positions = basePositions(map, config.map.baseOffset);
+  const bases = {} as Record<GangId, Base>;
+  for (const gang of GANG_IDS) {
+    bases[gang] = {
+      gang,
+      x: positions[gang].x,
+      y: positions[gang].y,
+      hp: config.base.hp,
+      maxHp: config.base.hp,
+      destroyed: false,
+      spawnCooldown: secondsToSteps(config.gangs[gang].spawnInterval),
+      archerCooldown: 0,
+    };
+  }
+
+  const world: World = {
+    config,
+    map,
+    tick: 0,
+    random: createRandom(seed),
+    nextUnitId: 1,
+    units: new Map(),
+    bases,
+    eliminated: [],
+    finished: false,
+    winner: null,
+    events: [],
+  };
+
+  for (const gang of GANG_IDS) {
+    for (let i = 0; i < config.gangs[gang].startingUnits; i++)
+      spawnUnit(world, gang);
+  }
+  return world;
+}
+
+/** Cria um boneco parado em (x, y). Usado no nascimento e nos testes. */
+export function addUnit(
+  world: World,
+  gang: GangId,
+  x: number,
+  y: number,
+): Unit {
+  const stats = world.config.gangs[gang];
+  const p = clampToMap(world.map, x, y, world.config.unit.radius);
+  const unit: Unit = {
+    id: world.nextUnitId++,
+    gang,
+    x: p.x,
+    y: p.y,
+    hp: stats.hp,
+    maxHp: stats.hp,
+    order: { kind: "idle" },
+    anchor: { x: p.x, y: p.y },
+    punchCooldown: 0,
+  };
+  world.units.set(unit.id, unit);
+  return unit;
+}
+
+/** Avança a simulação em um passo (1/60 s). */
+export function step(world: World): void {
+  world.events = [];
+  if (world.finished) return;
+
+  spawnUnits(world);
+  const enemies = buildGangGrids(world);
+  fireArchers(world, enemies);
+  for (const unit of world.units.values()) {
+    if (unit.hp > 0) actUnit(world, unit, enemies);
+  }
+  removeDead(world);
+  updateBases(world);
+  separateUnits(world, buildGrid(world, world.config.unit.radius * 4));
+  keepUnitsInPlace(world);
+  checkElimination(world);
+  world.tick++;
+}
+
+// ---------------------------------------------------------------- nascimento
+
+function spawnUnits(world: World): void {
+  for (const gang of GANG_IDS) {
+    const base = world.bases[gang];
+    if (base.destroyed) continue;
+    base.spawnCooldown--;
+    if (base.spawnCooldown <= 0) {
+      spawnUnit(world, gang);
+      base.spawnCooldown = secondsToSteps(
+        world.config.gangs[gang].spawnInterval,
+      );
+    }
+  }
+}
+
+/** Nasce na frente da base (do lado do centro do mapa), num ponto sorteado. */
+function spawnUnit(world: World, gang: GangId): Unit {
+  const base = world.bases[gang];
+  const { radius } = world.config.unit;
+  const baseHalf = world.config.base.size / 2;
+  const toCenterX = world.map.center - base.x;
+  const toCenterY = world.map.center - base.y;
+  const length = Math.hypot(toCenterX, toCenterY) || 1;
+  const ux = toCenterX / length;
+  const uy = toCenterY / length;
+  // Longe o bastante para não nascer dentro da base, mesmo na diagonal.
+  const ahead = baseHalf * Math.SQRT2 + radius + 4;
+  const sideways = (world.random.next() - 0.5) * world.config.base.size;
+  return addUnit(
+    world,
+    gang,
+    base.x + ux * ahead - uy * sideways,
+    base.y + uy * ahead + ux * sideways,
+  );
+}
+
+// ------------------------------------------------------------------ arqueiro
+
+function fireArchers(world: World, enemies: GangGrids): void {
+  const { range, damage, interval } = world.config.archer;
+  for (const gang of GANG_IDS) {
+    const base = world.bases[gang];
+    if (base.destroyed) continue;
+    if (base.archerCooldown > 0) base.archerCooldown--;
+    if (base.archerCooldown > 0) continue;
+
+    const target = nearest(
+      base,
+      queryEnemies(enemies, gang, base.x, base.y, range),
+      (u) => u.gang !== gang,
+    );
+    if (!target) continue;
+    target.hp -= damage;
+    base.archerCooldown = secondsToSteps(interval);
+    world.events.push({ kind: "arrow", from: gang, targetId: target.id });
+  }
+}
+
+// ------------------------------------------------------------------- bonecos
+
+type Target = Unit | Base;
+
+function isUnit(target: Target): target is Unit {
+  return "id" in target;
+}
+
+function actUnit(world: World, unit: Unit, enemies: GangGrids): void {
+  if (unit.punchCooldown > 0) unit.punchCooldown--;
+  const order = unit.order;
+
+  switch (order.kind) {
+    case "move":
+      if (moveToward(world, unit, order.x, order.y, stepDistance(world)))
+        becomeIdle(unit);
+      return;
+
+    case "attack": {
+      const target = resolveTarget(world, order.target);
+      if (!target || target.gang === unit.gang) {
+        becomeIdle(unit);
+        return;
+      }
+      engage(world, unit, target);
+      return;
+    }
+
+    case "idle": {
+      const target = findNearbyEnemy(world, unit, enemies);
+      if (target) engage(world, unit, target);
+      else
+        moveToward(
+          world,
+          unit,
+          unit.anchor.x,
+          unit.anchor.y,
+          stepDistance(world),
+        );
+      return;
+    }
+  }
+}
+
+/** Soca se estiver no alcance; senão, anda até o alvo. */
+function engage(world: World, unit: Unit, target: Target): void {
+  const { punchReach } = world.config.unit;
+  const gap = gapTo(world, unit, target);
+  if (gap <= punchReach) {
+    if (unit.punchCooldown === 0) punch(world, unit, target);
+    return;
+  }
+  // Para um pouco antes de encostar, para não entrar no alvo.
+  const distance = Math.min(stepDistance(world), gap - punchReach / 2);
+  moveToward(
+    world,
+    unit,
+    target.x,
+    target.y,
+    distance,
+    isUnit(target) ? undefined : target,
+  );
+}
+
+function punch(world: World, unit: Unit, target: Target): void {
+  const { punchInterval } = world.config.unit;
+  target.hp -= world.config.gangs[unit.gang].dps * punchInterval;
+  unit.punchCooldown = secondsToSteps(punchInterval);
+  const ref: TargetRef = isUnit(target)
+    ? { kind: "unit", id: target.id }
+    : { kind: "base", gang: target.gang };
+  world.events.push({ kind: "punch", attackerId: unit.id, target: ref });
+}
+
+/**
+ * O inimigo mais perto, boneco ou base, ao alcance da vista. Um boneco parado
+ * que já se afastou demais do seu lugar para de perseguir e volta.
+ */
+function findNearbyEnemy(
+  world: World,
+  unit: Unit,
+  enemies: GangGrids,
+): Target | undefined {
+  const { aggroRange, leashRange, radius } = world.config.unit;
+  if (Math.hypot(unit.x - unit.anchor.x, unit.y - unit.anchor.y) > leashRange)
+    return undefined;
+
+  let best: Target | undefined;
+  let bestGap = Infinity;
+  for (const other of queryEnemies(
+    enemies,
+    unit.gang,
+    unit.x,
+    unit.y,
+    aggroRange + radius,
+  )) {
+    if (other.gang === unit.gang || other.hp <= 0) continue;
+    const gap = gapTo(world, unit, other);
+    if (gap < bestGap) {
+      best = other;
+      bestGap = gap;
+    }
+  }
+  for (const gang of GANG_IDS) {
+    const base = world.bases[gang];
+    if (gang === unit.gang || base.destroyed) continue;
+    const gap = gapTo(world, unit, base);
+    if (gap <= aggroRange && gap < bestGap) {
+      best = base;
+      bestGap = gap;
+    }
+  }
+  return bestGap <= aggroRange ? best : undefined;
+}
+
+function resolveTarget(world: World, ref: TargetRef): Target | undefined {
+  if (ref.kind === "unit") {
+    const unit = world.units.get(ref.id);
+    return unit && unit.hp > 0 ? unit : undefined;
+  }
+  const base = world.bases[ref.gang];
+  return base.destroyed ? undefined : base;
+}
+
+/** Espaço livre entre as bordas do boneco e do alvo (0 = encostados). */
+function gapTo(world: World, unit: Unit, target: Target): number {
+  const { radius } = world.config.unit;
+  if (isUnit(target)) {
+    return Math.hypot(target.x - unit.x, target.y - unit.y) - 2 * radius;
+  }
+  const half = world.config.base.size / 2;
+  const dx = Math.max(Math.abs(unit.x - target.x) - half, 0);
+  const dy = Math.max(Math.abs(unit.y - target.y) - half, 0);
+  return Math.hypot(dx, dy) - radius;
+}
+
+function becomeIdle(unit: Unit): void {
+  unit.order = { kind: "idle" };
+  unit.anchor = { x: unit.x, y: unit.y };
+}
+
+function stepDistance(world: World): number {
+  return world.config.unit.speed / STEPS_PER_SECOND;
+}
+
+/**
+ * Anda até distance na direção do ponto. Devolve true se chegou.
+ * Se uma base estiver no caminho, vai primeiro até a quina dela que dá o
+ * caminho mais curto. Sem isso, o boneco empaca empurrando a base. O mapa é
+ * convexo e as bases são os únicos obstáculos, então isso basta: não precisa
+ * de pathfinding completo. ignore é a base que o boneco quer socar.
+ */
+function moveToward(
+  world: World,
+  unit: Unit,
+  x: number,
+  y: number,
+  distance: number,
+  ignore?: Base,
+): boolean {
+  const waypoint = detourAroundBases(world, unit, x, y, ignore);
+  if (waypoint) {
+    stepToward(unit, waypoint.x, waypoint.y, distance);
+    return false;
+  }
+  return stepToward(unit, x, y, distance);
+}
+
+function detourAroundBases(
+  world: World,
+  unit: Unit,
+  x: number,
+  y: number,
+  ignore?: Base,
+): Vec | undefined {
+  const blockHalf = world.config.base.size / 2 + world.config.unit.radius;
+  for (const gang of GANG_IDS) {
+    const base = world.bases[gang];
+    if (base.destroyed || base === ignore) continue;
+    if (
+      !segmentCrossesSquare(unit.x, unit.y, x, y, base.x, base.y, blockHalf)
+    ) {
+      continue;
+    }
+    // Quinas um pouco para fora, para o trecho até elas não cruzar a base.
+    const h = blockHalf + 2;
+    let best: Vec | undefined;
+    let bestLength = Infinity;
+    for (const [sx, sy] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      const corner = { x: base.x + sx * h, y: base.y + sy * h };
+      // A quina onde ele já está não serve: precisa ir para a próxima.
+      if (Math.hypot(corner.x - unit.x, corner.y - unit.y) < 1) continue;
+      if (
+        segmentCrossesSquare(
+          unit.x,
+          unit.y,
+          corner.x,
+          corner.y,
+          base.x,
+          base.y,
+          blockHalf,
+        )
+      ) {
+        continue; // quina do outro lado da base
+      }
+      // Se da quina ainda não dá para ver o destino, vai ter que passar por
+      // mais uma quina: soma o lado da base. Sem essa conta, o boneco fica
+      // indo e voltando entre duas quinas.
+      const hidden = segmentCrossesSquare(
+        corner.x,
+        corner.y,
+        x,
+        y,
+        base.x,
+        base.y,
+        blockHalf,
+      );
+      const length =
+        Math.hypot(corner.x - unit.x, corner.y - unit.y) +
+        Math.hypot(x - corner.x, y - corner.y) +
+        (hidden ? 2 * h : 0);
+      if (length < bestLength) {
+        best = corner;
+        bestLength = length;
+      }
+    }
+    if (best) return best;
+  }
+  return undefined;
+}
+
+/** Se o segmento de (x0, y0) a (x1, y1) passa por dentro do quadrado (método das faixas). */
+function segmentCrossesSquare(
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  cx: number,
+  cy: number,
+  half: number,
+): boolean {
+  let enter = 0;
+  let exit = 1;
+  for (const [start, delta, min, max] of [
+    [x0, x1 - x0, cx - half, cx + half],
+    [y0, y1 - y0, cy - half, cy + half],
+  ] as const) {
+    if (delta === 0) {
+      if (start <= min || start >= max) return false;
+      continue;
+    }
+    let t0 = (min - start) / delta;
+    let t1 = (max - start) / delta;
+    if (t0 > t1) [t0, t1] = [t1, t0];
+    enter = Math.max(enter, t0);
+    exit = Math.min(exit, t1);
+  }
+  // Raspar a borda não conta: só cruzar por dentro.
+  return exit - enter > 1e-6;
+}
+
+function stepToward(
+  unit: Unit,
+  x: number,
+  y: number,
+  distance: number,
+): boolean {
+  const dx = x - unit.x;
+  const dy = y - unit.y;
+  const remaining = Math.hypot(dx, dy);
+  if (remaining <= distance) {
+    unit.x = x;
+    unit.y = y;
+    return true;
+  }
+  if (distance > 0) {
+    unit.x += (dx / remaining) * distance;
+    unit.y += (dy / remaining) * distance;
+  }
+  return false;
+}
+
+// ------------------------------------------------------- mortes e fim de jogo
+
+function removeDead(world: World): void {
+  const dead = [...world.units.values()].filter((u) => u.hp <= 0);
+  for (const unit of dead) {
+    world.units.delete(unit.id);
+    world.events.push({
+      kind: "unitDied",
+      id: unit.id,
+      gang: unit.gang,
+      x: unit.x,
+      y: unit.y,
+    });
+  }
+}
+
+function updateBases(world: World): void {
+  for (const gang of GANG_IDS) {
+    const base = world.bases[gang];
+    if (base.destroyed || base.hp > 0) continue;
+    base.hp = 0;
+    base.destroyed = true;
+    world.events.push({ kind: "baseDestroyed", gang });
+  }
+}
+
+/** Uma gangue cai quando não tem base nem bonecos. Vence a última de pé. */
+function checkElimination(world: World): void {
+  const alive = new Set<GangId>();
+  for (const unit of world.units.values()) alive.add(unit.gang);
+
+  for (const gang of GANG_IDS) {
+    if (world.eliminated.includes(gang)) continue;
+    if (world.bases[gang].destroyed && !alive.has(gang)) {
+      world.eliminated.push(gang);
+      world.events.push({ kind: "gangEliminated", gang });
+    }
+  }
+
+  const standing = GANG_IDS.filter((g) => !world.eliminated.includes(g));
+  if (standing.length <= 1) {
+    world.finished = true;
+    world.winner = standing[0] ?? null;
+  }
+}
+
+// ----------------------------------------------------------- empurra-empurra
+
+/** Bonecos encostados se afastam, para o grupo não virar uma pilha num ponto só. */
+function separateUnits(world: World, grid: SpatialGrid<Unit>): void {
+  const minDistance = world.config.unit.radius * 2;
+  for (const a of world.units.values()) {
+    for (const b of grid.query(a.x, a.y, minDistance)) {
+      if (b.id <= a.id) continue; // cada par uma vez só
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= minDistance) continue;
+      // Dois bonecos no mesmo ponto exato: empurra numa direção fixa.
+      const nx = distance > 0 ? dx / distance : 1;
+      const ny = distance > 0 ? dy / distance : 0;
+      const push = (minDistance - distance) / 2;
+      a.x -= nx * push;
+      a.y -= ny * push;
+      b.x += nx * push;
+      b.y += ny * push;
+    }
+  }
+}
+
+/** Ninguém atravessa uma base de pé nem sai da plataforma. */
+function keepUnitsInPlace(world: World): void {
+  const { radius } = world.config.unit;
+  const limit = world.config.base.size / 2 + radius;
+  for (const unit of world.units.values()) {
+    for (const gang of GANG_IDS) {
+      const base = world.bases[gang];
+      if (base.destroyed) continue;
+      const dx = unit.x - base.x;
+      const dy = unit.y - base.y;
+      const overlapX = limit - Math.abs(dx);
+      const overlapY = limit - Math.abs(dy);
+      if (overlapX <= 0 || overlapY <= 0) continue;
+      // Sai pelo lado em que está menos enfiado.
+      if (overlapX < overlapY) unit.x = base.x + (dx < 0 ? -limit : limit);
+      else unit.y = base.y + (dy < 0 ? -limit : limit);
+    }
+    const p = clampToMap(world.map, unit.x, unit.y, radius);
+    unit.x = p.x;
+    unit.y = p.y;
+  }
+}
+
+// ------------------------------------------------------------------- comuns
+
+/**
+ * O tamanho do quadrado acompanha o raio de busca. Para achar inimigos (até
+ * 150 px), quadrados grandes; para o empurra-empurra (16 px), pequenos. Usar
+ * quadrados grandes no empurra-empurra faria cada boneco se comparar com
+ * centenas de outros quando o grupo está apertado.
+ */
+/** Uma grade por gangue: quem procura inimigo não perde tempo com os aliados. */
+type GangGrids = Record<GangId, SpatialGrid<Unit>>;
+
+function buildGangGrids(world: World): GangGrids {
+  const size = world.config.unit.aggroRange;
+  const grids = {} as GangGrids;
+  for (const gang of GANG_IDS) grids[gang] = new SpatialGrid<Unit>(size);
+  for (const unit of world.units.values()) grids[unit.gang].insert(unit);
+  return grids;
+}
+
+function queryEnemies(
+  grids: GangGrids,
+  gang: GangId,
+  x: number,
+  y: number,
+  radius: number,
+): Unit[] {
+  const found: Unit[] = [];
+  for (const other of GANG_IDS) {
+    if (other !== gang) found.push(...grids[other].query(x, y, radius));
+  }
+  return found;
+}
+
+function buildGrid(world: World, cellSize: number): SpatialGrid<Unit> {
+  const grid = new SpatialGrid<Unit>(cellSize);
+  for (const unit of world.units.values()) grid.insert(unit);
+  return grid;
+}
+
+function nearest(
+  from: { x: number; y: number },
+  candidates: Unit[],
+  accept: (unit: Unit) => boolean,
+): Unit | undefined {
+  let best: Unit | undefined;
+  let bestDistance = Infinity;
+  for (const unit of candidates) {
+    if (unit.hp <= 0 || !accept(unit)) continue;
+    const distance = Math.hypot(unit.x - from.x, unit.y - from.y);
+    if (distance < bestDistance) {
+      best = unit;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
