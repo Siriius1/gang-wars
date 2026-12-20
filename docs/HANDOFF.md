@@ -47,14 +47,14 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 - **Idioma da tela:** português e inglês, e o jogador escolhe.
 - **Mapa:** tamanho **G** (cerca de 5.400 × 5.400 px do mundo, umas 13 telas). Formato: **octógono** (confirmado). É convexo, então não precisa de pathfinding.
-- **Limite de bonecos:** nenhum, por enquanto.
+- **Limite de bonecos:** nenhum, por enquanto. Em 20/12/2026 o Leo pediu **100 por gangue** (`unit.maxPerGang`). Com a gangue cheia, o próximo boneco fica pronto esperando e nasce no passo em que alguém morrer.
 - **Base:** vida alta, para aguentar um bom tempo de ataque, e **1 arqueiro** que a defende atirando de longe.
 - **Combate:** só corpo a corpo e de curta distância, a murros (troca de socos). O arqueiro da base é a única exceção.
 
 ## Primeira versão (o mínimo jogável)
 
 - Mapa: uma plataforma convexa de tamanho G (octógono) com as 4 bases perto dos cantos, sem obstáculos (pathfinding fica para depois).
-- Bonecos nascem sozinhos no ritmo de cada gangue, com um limite por gangue para não pesar (decidido: sem limite por enquanto).
+- Bonecos nascem sozinhos no ritmo de cada gangue, com um limite por gangue para não pesar (decidido: 100 por gangue).
 - Controles:
   - arrastar o mouse seleciona vários bonecos;
   - botão direito no chão move, e num inimigo (boneco ou base) ataca;
@@ -77,18 +77,26 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
 - Números do arqueiro da base (alcance, dano, se pode morrer).
+- Efeito do limite de 100 no equilíbrio: com todas cheias, as gangues de boneco forte (Vermelha) ficam muito à frente, porque o equilíbrio por "segundo de produção" deixa de valer. Medir na entrega 7. Alternativa a propor: limite por "peso" (Verde 100, Cinza 50, Roxa 33, Vermelha 25), que mantém a força total igual.
 - Visual dos bonecos (o Leo gosta de capricho visual; no projeto das formigas pediu para melhorar o desenho várias vezes).
 
 ## Próximo passo
 
-Entrega 1 (base do projeto) concluída (PR #1). Entrega 2 (motor) na branch `feat/engine` e entrega 3 (tela) na branch `feat/screen`, que parte da `feat/engine`. As duas ainda não foram enviadas: o Leo vai mandar as duas juntas para o Sirius revisar. Próxima: entrega 4 (seleção em massa e ordens com o mouse).
+Entrega 1 (base do projeto) concluída (PR #1). Entrega 2 (motor) na branch `feat/engine`, entrega 3 (tela) na `feat/screen` e entrega 4 (seleção e ordens, mais o limite de 100) na `feat/selection`, cada uma partindo da anterior. Nenhuma foi enviada: o Leo vai mandar todas juntas para o Sirius revisar. Próxima: entrega 5 (IA das outras três gangues).
+
+Sobre a seleção e as ordens:
+
+- Botão esquerdo: clique seleciona um boneco, arrastar seleciona vários; Shift soma (no clique, tira se já estava). Ctrl+A seleciona todos, Esc limpa.
+- Botão direito: ataca o inimigo (boneco ou base) sob o cursor, senão anda até o ponto. Vale também no minimapa. O cursor vira mira sobre um inimigo.
+- A lógica fica em `src/ui/selection.ts`, sem navegador (testada). O `orderInput.ts` só traduz mouse e teclado em ações, e o `app.ts` aplica uma vez por quadro.
+- A folga do clique é de 6 px de tela convertidos para o mundo, então acertar um boneco é igualmente fácil com qualquer zoom.
+- No `?demo`, a gangue do jogador não é mais movida pela demo.
 
 Sobre a tela:
 
 - Endereço aceita `?seed=123` (repetir partida), `?lang=en` e `?demo`. O `?demo` faz as gangues correrem para o centro de tempos em tempos e é provisório: sai quando a IA (entrega 5) chegar.
 - Câmera: WASD/setas, mouse na borda, roda (zoom no cursor), botão do meio arrasta, clique no minimapa, H volta para a base.
 - Abaixo de zoom 0,45, os bonecos viram bolinhas (mais leve e legível de longe).
-- O botão direito do mouse já está reservado (menu de contexto desligado) para as ordens da entrega 4.
 
 O que o motor já decidiu e a tela precisa saber:
 
