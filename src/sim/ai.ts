@@ -94,6 +94,12 @@ function think(world: World, ai: Ai): void {
     if (!ai.target || world.eliminated.includes(ai.target)) {
       ai.mode = "gather";
       ai.target = null;
+      // Quem ainda ia para o alvo antigo volta para o ponto de encontro
+      // (brigando com quem cruzar), em vez de seguir até um lugar vazio.
+      const advancing = mine.filter(
+        (u) => u.order.kind === "attackMove" || u.order.kind === "attack",
+      );
+      if (advancing.length) attackMove(world, ids(advancing), rally.x, rally.y);
     } else {
       if (losingBattle(world, ai, mine)) {
         ai.mode = "retreat";
