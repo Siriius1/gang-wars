@@ -43,10 +43,18 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 **Gang Wars** (Guerra de Gangues em inglês). Pasta: `C:\Estudos\gang-wars`.
 
+### 4. Respostas do Leo (19/12/2026)
+
+- **Idioma da tela:** português e inglês, e o jogador escolhe.
+- **Mapa:** tamanho **G** (cerca de 5.400 × 5.400 px do mundo, umas 13 telas). Formato sugerido: octógono, que é convexo e não precisa de pathfinding (a confirmar com o Leo).
+- **Limite de bonecos:** nenhum, por enquanto.
+- **Base:** vida alta, para aguentar um bom tempo de ataque, e **1 arqueiro** que a defende atirando de longe.
+- **Combate:** só corpo a corpo e de curta distância, a murros (troca de socos). O arqueiro da base é a única exceção.
+
 ## Primeira versão (o mínimo jogável)
 
-- Mapa: uma plataforma retangular com as 4 bases nos cantos, sem obstáculos (pathfinding fica para depois).
-- Bonecos nascem sozinhos no ritmo de cada gangue, com um limite por gangue para não pesar.
+- Mapa: uma plataforma convexa de tamanho G (octógono sugerido) com as 4 bases perto dos cantos, sem obstáculos (pathfinding fica para depois).
+- Bonecos nascem sozinhos no ritmo de cada gangue, com um limite por gangue para não pesar (decidido: sem limite por enquanto).
 - Controles:
   - arrastar o mouse seleciona vários bonecos;
   - botão direito no chão move, e num inimigo (boneco ou base) ataca;
@@ -68,15 +76,13 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
-- Textos da tela em português ou inglês?
-- Tamanho do mapa e limite de bonecos por gangue.
-- Vida da base e se ela se defende sozinha.
-- Só corpo a corpo, ou alguma gangue ataca de longe? Por enquanto, todas corpo a corpo.
+- Formato do mapa: octógono (sugerido) ou outro. Cruz e Ilhas exigem pathfinding.
+- Números do arqueiro da base (alcance, dano, se pode morrer).
 - Visual dos bonecos (o Leo gosta de capricho visual; no projeto das formigas pediu para melhorar o desenho várias vezes).
 
 ## Próximo passo
 
-Começar pela **entrega 1 (base do projeto)**, depois que o Leo autorizar. Proponha antes o que vai criar.
+Entrega 1 (base do projeto) em andamento na branch `feat/project-setup`. Depois, a entrega 2 (motor).
 
 ## Dicas de ambiente (aprendidas no projeto das formigas)
 
