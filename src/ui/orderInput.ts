@@ -3,7 +3,10 @@
 //   com Shift, soma à seleção (no clique, tira se já estava);
 // - botão direito: anda até o ponto ou ataca o inimigo sob o cursor
 //   (também vale no minimapa);
+// - F e depois clique esquerdo: atacar andando (Esc ou botão direito cancela);
 // - Ctrl+A seleciona todos; Esc limpa.
+// O atacar andando dos RTS costuma ser A + clique, mas aqui o A já move a
+// câmera (WASD), então ficou o F, de "fight".
 // Como na câmera, os eventos só anotam ações; o app aplica uma vez por quadro.
 
 import type { Vec } from "../sim/types";
@@ -15,12 +18,15 @@ export type OrderAction =
   | { kind: "box"; a: Vec; b: Vec; additive: boolean }
   | { kind: "click"; at: Vec; additive: boolean }
   | { kind: "command"; at: Vec }
+  | { kind: "attackMove"; at: Vec }
   | { kind: "all" }
   | { kind: "clear" };
 
 export type OrderInput = {
   /** Retângulo sendo arrastado agora, em coordenadas do mundo. */
   box(): { a: Vec; b: Vec } | null;
+  /** Se o próximo clique esquerdo é um atacar andando. */
+  armed(): boolean;
   /** Onde o mouse está, em coordenadas do mundo (para trocar o cursor). */
   pointer(): Vec | null;
   /** Devolve as ações desde o último quadro e esvazia a fila. */
@@ -39,6 +45,7 @@ export function createOrderInput(
 ): OrderInput {
   let actions: OrderAction[] = [];
   let mouse: Vec | null = null;
+  let armed = false;
   // O começo do arrasto fica guardado no mundo: se a câmera andar durante o
   // arrasto, o canto inicial continua preso ao chão.
   let press: { screen: Vec; world: Vec; dragging: boolean } | null = null;
@@ -51,8 +58,20 @@ export function createOrderInput(
   const onDown = (e: MouseEvent): void => {
     const p = local(e);
     const onMinimap = convert.minimap(p.x, p.y);
+    if (e.button === 0 && armed) {
+      // No minimapa, o clique continua sendo da câmera.
+      if (!onMinimap) {
+        actions.push({ kind: "attackMove", at: convert.toWorld(p.x, p.y) });
+        armed = false;
+      }
+      return;
+    }
     if (e.button === 0 && !onMinimap) {
       press = { screen: p, world: convert.toWorld(p.x, p.y), dragging: false };
+    }
+    if (e.button === 2 && armed) {
+      armed = false;
+      return;
     }
     if (e.button === 2) {
       actions.push({
@@ -92,10 +111,17 @@ export function createOrderInput(
       e.preventDefault();
       actions.push({ kind: "all" });
     }
-    if (e.key === "Escape") actions.push({ kind: "clear" });
+    if (e.ctrlKey || e.metaKey) return;
+    if (e.key.toLowerCase() === "f") armed = true;
+    if (e.key === "Escape") {
+      // O primeiro Esc só cancela o atacar andando; o segundo limpa a seleção.
+      if (armed) armed = false;
+      else actions.push({ kind: "clear" });
+    }
   };
   const onBlur = (): void => {
     press = null;
+    armed = false;
   };
 
   canvas.addEventListener("mousedown", onDown);
@@ -111,6 +137,7 @@ export function createOrderInput(
       if (!press?.dragging || !mouse) return null;
       return { a: press.world, b: convert.toWorld(mouse.x, mouse.y) };
     },
+    armed: () => armed,
     pointer: () => (mouse ? convert.toWorld(mouse.x, mouse.y) : null),
     take() {
       const taken = actions;

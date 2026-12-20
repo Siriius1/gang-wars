@@ -53,6 +53,31 @@ export type GameConfig = {
     /** Segundos entre uma flecha e a próxima. */
     interval: number;
   };
+  ai: {
+    /** Segundos entre uma decisão e a próxima. */
+    thinkInterval: number;
+    /** Onde o exército se junta: fração do caminho entre a base e o centro. */
+    rallyFraction: number;
+    /** Inimigos a até esta distância da base fazem a IA defender. */
+    defenseRadius: number;
+    /** Exército mínimo para atacar, em segundos de produção. */
+    minArmySeconds: number;
+    /**
+     * Ataca quando a própria força chegar a esta fração da força do alvo.
+     * Cada IA sorteia um valor entre o mínimo e o máximo: umas são mais
+     * ousadas que outras, e as partidas não ficam todas iguais.
+     */
+    attackRatioMin: number;
+    attackRatioMax: number;
+    /** Com o exército neste tamanho (fração do limite), ataca de qualquer jeito. */
+    fullArmy: number;
+    /** Reforços esperam no ponto de encontro até juntar este tanto. */
+    reinforceBatch: number;
+    /** Raio em volta da linha de frente usado para medir a briga. */
+    battleRadius: number;
+    /** Recua quando a força inimiga em volta passar desta vezes a própria. */
+    retreatRatio: number;
+  };
 };
 
 // Vida e dano crescem na mesma proporção do tempo de nascer. Assim cada
@@ -77,4 +102,16 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   base: { size: 160, hp: 4000 },
   archer: { range: 300, damage: 10, interval: 1 },
+  ai: {
+    thinkInterval: 1,
+    rallyFraction: 0.15,
+    defenseRadius: 550,
+    minArmySeconds: 30,
+    attackRatioMin: 0.9,
+    attackRatioMax: 1.3,
+    fullArmy: 0.9,
+    reinforceBatch: 6,
+    battleRadius: 400,
+    retreatRatio: 1.6,
+  },
 };

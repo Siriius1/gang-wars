@@ -82,7 +82,18 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entrega 1 (base do projeto) concluída (PR #1). Entrega 2 (motor) na branch `feat/engine`, entrega 3 (tela) na `feat/screen` e entrega 4 (seleção e ordens, mais o limite de 100) na `feat/selection`, cada uma partindo da anterior. Nenhuma foi enviada: o Leo vai mandar todas juntas para o Sirius revisar. Próxima: entrega 5 (IA das outras três gangues).
+Entrega 1 (base do projeto) concluída (PR #1). As entregas 2 a 5 estão em branches empilhadas, cada uma partindo da anterior: `feat/engine` (motor), `feat/screen` (tela), `feat/selection` (seleção, ordens e limite de 100) e `feat/ai` (IA). As três primeiras já foram enviadas ao GitHub (20/12/2026), sem PR ainda. Próxima: entrega 6 (telas de escolha da gangue, do idioma e da dificuldade, e fim de partida).
+
+Sobre a IA (entrega 5):
+
+- Fica em `src/sim/ai.ts`, no motor, e usa só as ordens do jogador (`moveUnits`, `attackMove`, `attack`). `src/sim/match.ts` roda uma partida inteira sem tela, só com IAs: é a base do teste de equilíbrio.
+- Decide 1 vez por segundo, cada gangue num passo diferente. Prioridades: defender a base, recuar se a briga está perdida, manter o ataque, juntar e escolher alvo.
+- Força de um grupo = vida total × dano total (Lanchester). O alvo preferido é o mais fraco e mais perto. Cada IA sorteia (com a semente) o quanto precisa de força para atacar, entre 0,9 e 1,3 da força do alvo.
+- Reforços esperam no ponto de encontro e saem em grupos de 6. Sem isso, cada boneco novo atravessava o mapa sozinho e morria no caminho (fila indiana).
+- Nova ordem `attackMove` (atacar andando): anda até o ponto, mas briga com quem encontrar. O jogador usa com **F + clique**. O padrão dos RTS é A + clique, mas o A já move a câmera (WASD).
+- Uma dificuldade só (média). A escolha fica para a entrega 6. Todos os números da IA estão em `config.ts`, seção `ai`.
+- `?watch` no endereço: a gangue do jogador também vira IA, e ele só assiste. O `?demo` saiu.
+- **Equilíbrio (para a entrega 7):** em 8 partidas só de IAs, a Vermelha venceu 7. Não é o limite de 100 (ninguém chega a 100) nem a IA: numa briga pura com a mesma produção, 10 vermelhos vencem 40 verdes. No corpo a corpo, nem todos os bonecos de um bando grande conseguem bater ao mesmo tempo, então a lei quadrática não vale inteira e os bonecos fortes saem na frente.
 
 Sobre a seleção e as ordens:
 

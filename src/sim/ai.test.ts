@@ -1,0 +1,185 @@
+import { describe, expect, it } from "vitest";
+import { createAi, power, updateAi, type Ai } from "./ai";
+import { attackMove, moveUnits } from "./commands";
+import { DEFAULT_CONFIG, GANG_IDS } from "./config";
+import { playMatch } from "./match";
+import type { GangId, World } from "./types";
+import { STEPS_PER_SECOND, addUnit, createWorld, step } from "./world";
+
+/** Mundo sem bonecos iniciais e sem nascimento: cada teste monta a cena. */
+function quietWorld(): World {
+  const config = structuredClone(DEFAULT_CONFIG);
+  for (const gang of GANG_IDS) config.gangs[gang].startingUnits = 0;
+  const world = createWorld(1, config);
+  for (const base of Object.values(world.bases)) base.spawnCooldown = 1e9;
+  return world;
+}
+
+/** Roda a IA e o mundo por alguns segundos. */
+function run(world: World, ais: Ai[], seconds: number): void {
+  for (let i = 0; i < seconds * STEPS_PER_SECOND; i++) {
+    for (const ai of ais) updateAi(world, ai);
+    step(world);
+  }
+}
+
+/** n bonecos em volta de um ponto. */
+function squad(world: World, gang: GangId, n: number, x: number, y: number) {
+  return Array.from({ length: n }, (_, i) =>
+    addUnit(world, gang, x + (i % 5) * 18, y + Math.floor(i / 5) * 18),
+  );
+}
+
+const C = DEFAULT_CONFIG.map.size / 2;
+
+describe("atacar andando", () => {
+  it("briga com quem encontra no caminho; andar simples não", () => {
+    for (const fight of [true, false]) {
+      const world = quietWorld();
+      const unit = addUnit(world, "green", C - 100, C);
+      const enemy = addUnit(world, "purple", C, C + 60);
+      // O roxo não reage: só queremos ver o que o verde faz.
+      enemy.order = { kind: "move", x: enemy.x, y: enemy.y };
+      if (fight) attackMove(world, [unit.id], C + 200, C);
+      else moveUnits(world, [unit.id], C + 200, C);
+      for (let i = 0; i < 4 * STEPS_PER_SECOND; i++) {
+        enemy.order = { kind: "move", x: C, y: C + 60 };
+        step(world);
+      }
+      expect(enemy.hp < enemy.maxHp).toBe(fight);
+    }
+  });
+
+  it("chegando ao destino sem inimigos, para", () => {
+    const world = quietWorld();
+    const unit = addUnit(world, "green", C, C);
+    attackMove(world, [unit.id], C + 40, C);
+    for (let i = 0; i < STEPS_PER_SECOND; i++) step(world);
+    expect(unit.order.kind).toBe("idle");
+    expect(unit.x).toBeCloseTo(C + 40);
+  });
+});
+
+describe("IA", () => {
+  it("força é vida total × dano total", () => {
+    const world = quietWorld();
+    const units = squad(world, "gray", 2, C, C);
+    expect(power(world, units)).toBe(80 * 2 * (12 * 2));
+  });
+
+  it("só manda nos próprios bonecos", () => {
+    const world = quietWorld();
+    const red = squad(world, "red", 15, C, C);
+    const green = squad(world, "green", 3, C - 900, C);
+    run(world, [createAi(world, "red")], 3);
+    for (const unit of green) expect(unit.order.kind).toBe("idle");
+    expect(red.some((u) => u.order.kind !== "idle")).toBe(true);
+  });
+
+  it("com exército pequeno, só junta os bonecos", () => {
+    const world = quietWorld();
+    squad(world, "red", 2, C, C);
+    squad(world, "green", 2, C - 900, C);
+    const ai = createAi(world, "red");
+    run(world, [ai], 3);
+    expect(ai.mode).toBe("gather");
+  });
+
+  it("forte o bastante, ataca, e prefere o alvo fraco", () => {
+    const world = quietWorld();
+    squad(world, "red", 15, C + 900, C - 900);
+    squad(world, "gray", 1, C + 900, C + 900);
+    squad(world, "purple", 20, C - 900, C - 900);
+    squad(world, "green", 20, C - 900, C + 900);
+    const ai = createAi(world, "red");
+    run(world, [ai], 2);
+    expect(ai.mode).toBe("attack");
+    expect(ai.target).toBe("gray");
+    const orders = [...world.units.values()]
+      .filter((u) => u.gang === "red")
+      .map((u) => u.order.kind);
+    expect(orders.every((k) => k === "attackMove")).toBe(true);
+  });
+
+  it("recua quando a briga está perdida", () => {
+    const world = quietWorld();
+    const red = squad(world, "red", 3, C, C);
+    squad(world, "green", 40, C - 120, C - 40);
+    const ai = createAi(world, "red");
+    ai.mode = "attack";
+    ai.target = "green";
+    attackMove(
+      world,
+      red.map((u) => u.id),
+      C - 400,
+      C,
+    );
+    run(world, [ai], 1.1);
+    expect(ai.mode).toBe("retreat");
+    const alive = red.filter((u) => world.units.has(u.id));
+    expect(alive.every((u) => u.order.kind === "move")).toBe(true);
+  });
+
+  it("com o alvo eliminado, quem ia para lá volta a se juntar", () => {
+    const world = quietWorld();
+    const red = squad(world, "red", 6, C, C);
+    // As outras gangues fortes e longe, para não virarem alvo na hora.
+    squad(
+      world,
+      "gray",
+      30,
+      world.bases.gray.x - 200,
+      world.bases.gray.y - 200,
+    );
+    squad(
+      world,
+      "purple",
+      30,
+      world.bases.purple.x + 200,
+      world.bases.purple.y + 200,
+    );
+    const ai = createAi(world, "red");
+    ai.mode = "attack";
+    ai.target = "green";
+    const green = world.bases.green;
+    attackMove(
+      world,
+      red.map((u) => u.id),
+      green.x,
+      green.y,
+    );
+    world.eliminated.push("green");
+    run(world, [ai], 1.1);
+    expect(ai.mode).toBe("gather");
+    const base = world.bases.red;
+    for (const unit of red) {
+      expect(unit.order.kind).toBe("attackMove");
+      if (unit.order.kind !== "attackMove") continue;
+      // Destino perto da própria base, não mais na base verde.
+      expect(
+        Math.hypot(unit.order.x - base.x, unit.order.y - base.y),
+      ).toBeLessThan(700);
+    }
+  });
+
+  it("defende a base quando chega inimigo perto", () => {
+    const world = quietWorld();
+    const base = world.bases.red;
+    const red = squad(world, "red", 10, C, C);
+    squad(world, "green", 3, base.x - 300, base.y + 300);
+    const ai = createAi(world, "red");
+    run(world, [ai], 1.1);
+    expect(red.every((u) => u.order.kind === "attackMove")).toBe(true);
+  });
+});
+
+describe("partida só com IAs", () => {
+  it("termina com um vencedor e se repete igual com a mesma semente", () => {
+    const first = playMatch(6, 1200);
+    const again = playMatch(6, 1200);
+    expect(first.finished).toBe(true);
+    expect(first.winner).not.toBeNull();
+    expect(again.winner).toBe(first.winner);
+    expect(again.world.tick).toBe(first.world.tick);
+  }, 30_000); // duas partidas inteiras levam alguns segundos
+});
