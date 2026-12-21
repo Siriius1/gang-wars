@@ -19,6 +19,10 @@ export type Strings = {
   wins: (gang: string) => string;
   draw: string;
   selected: (count: number) => string;
+  /** Aviso antes de as bases começarem a desmoronar. */
+  pressureSoon: (time: string) => string;
+  /** Aviso enquanto as bases desmoronam. */
+  pressureOn: string;
   /** Linhas da dica de controles. */
   hint: string[];
 
@@ -58,7 +62,7 @@ export const STRINGS: Record<Lang, Strings> = {
       green: "Muitos e frágeis. Ganha no número.",
       gray: "Equilibrada: nem tantos, nem tão fortes.",
       purple: "Poucos e parrudos.",
-      red: "Raros e brutos. Cada um vale por quatro verdes.",
+      red: "Raros e brutos: poucos, mas cada um aguenta muito.",
     },
     difficulties: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     you: "você",
@@ -68,6 +72,8 @@ export const STRINGS: Record<Lang, Strings> = {
     wins: (gang) => `A gangue ${gang} venceu!`,
     draw: "Empate: ninguém sobrou",
     selected: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
+    pressureSoon: (time) => `As bases começam a desmoronar em ${time}`,
+    pressureOn: "As bases estão desmoronando!",
     hint: [
       "Arrastar: selecionar · Shift: somar · Ctrl+A: todos · Esc: nenhum",
       "Botão direito: andar ou atacar (também no minimapa) · F + clique: atacar andando",
@@ -102,7 +108,7 @@ export const STRINGS: Record<Lang, Strings> = {
       green: "Many and fragile. Wins by numbers.",
       gray: "Balanced: not too many, not too strong.",
       purple: "Few and sturdy.",
-      red: "Rare and brutal. Each one is worth four greens.",
+      red: "Rare and brutal: few, but each one takes a beating.",
     },
     difficulties: { easy: "Easy", normal: "Normal", hard: "Hard" },
     you: "you",
@@ -112,6 +118,8 @@ export const STRINGS: Record<Lang, Strings> = {
     wins: (gang) => `The ${gang} gang wins!`,
     draw: "Draw: nobody is left",
     selected: (n) => `${n} selected`,
+    pressureSoon: (time) => `Bases start crumbling in ${time}`,
+    pressureOn: "The bases are crumbling!",
     hint: [
       "Drag: select · Shift: add · Ctrl+A: all · Esc: none",
       "Right click: move or attack (also on the minimap) · F + click: attack-move",

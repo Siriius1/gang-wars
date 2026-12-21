@@ -10,7 +10,8 @@ import type { Base, GangId, Unit, Vec, World } from "../sim/types";
 import { PUNCH_STEPS, type Animations } from "./animation";
 import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effects } from "./effects";
-import type { Strings } from "./i18n";
+import { STEPS_PER_SECOND } from "../sim/world";
+import { formatTime, type Strings } from "./i18n";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
@@ -67,6 +68,7 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
 
     if (!frame.hud) return;
     drawHud(ctx, frame);
+    drawClock(ctx, frame);
     drawSelectionCount(ctx, frame);
     drawMinimap(ctx, frame);
     if (frame.showHint) drawHint(ctx, frame);
@@ -555,6 +557,41 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.lineWidth = 1.5 / k;
   ctx.strokeRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
   ctx.restore();
+}
+
+/**
+ * Relógio da partida no topo. No último minuto antes da pressão do tempo,
+ * avisa quanto falta; depois, avisa que as bases estão desmoronando.
+ */
+function drawClock(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { world, view, text } = frame;
+  const seconds = world.tick / STEPS_PER_SECOND;
+  const start = world.config.pressure.startSeconds;
+  const x = view.width / 2;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  ctx.fillStyle = "rgba(14,15,19,0.82)";
+  ctx.beginPath();
+  ctx.roundRect(x - 42, 14, 84, 30, 8);
+  ctx.fill();
+  ctx.font = "700 16px system-ui, sans-serif";
+  ctx.fillStyle = "#eceef2";
+  ctx.fillText(formatTime(seconds), x, 29);
+
+  let warning = "";
+  if (seconds >= start) warning = text.pressureOn;
+  else if (start - seconds <= 60)
+    warning = text.pressureSoon(formatTime(start - seconds));
+  if (!warning) return;
+  ctx.font = FONT;
+  const width = ctx.measureText(warning).width + 24;
+  ctx.fillStyle = "rgba(14,15,19,0.82)";
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, 50, width, 26, 8);
+  ctx.fill();
+  ctx.fillStyle = seconds >= start ? "#ff6b6b" : HIGHLIGHT;
+  ctx.fillText(warning, x, 63);
 }
 
 /** Quantos bonecos estão selecionados, embaixo do painel. */

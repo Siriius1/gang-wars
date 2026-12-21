@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { ruleTestConfig } from "./testConfig";
 import { moveUnits } from "./commands";
-import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
+import { DEFAULT_CONFIG, GANG_IDS } from "./config";
 import { isInside } from "./map";
 import type { GangId, World } from "./types";
 import { addUnit, createWorld, step } from "./world";
 
 /** Configuração padrão, mas sem bonecos iniciais: cada teste monta a cena. */
-function emptyConfig(): GameConfig {
-  const config = structuredClone(DEFAULT_CONFIG);
-  for (const gang of GANG_IDS) config.gangs[gang].startingUnits = 0;
-  return config;
-}
+const emptyConfig = ruleTestConfig;
 
 function run(world: World, steps: number): void {
   for (let i = 0; i < steps; i++) step(world);
@@ -245,5 +242,19 @@ describe("determinismo", () => {
         isInside(world.map, unit.x, unit.y, DEFAULT_CONFIG.unit.radius),
       ).toBe(true);
     }
+  });
+});
+
+describe("pressão do tempo", () => {
+  it("as bases só desmoronam depois do tempo marcado, e caem sozinhas", () => {
+    const config = emptyConfig();
+    config.pressure = { startSeconds: 2, collapseSeconds: 3 };
+    const world = createWorld(1, config);
+    for (const base of Object.values(world.bases)) base.spawnCooldown = 1e9;
+    run(world, 2 * 60);
+    expect(world.bases.red.hp).toBe(world.bases.red.maxHp);
+    run(world, 3 * 60 + 1);
+    for (const base of Object.values(world.bases))
+      expect(base.destroyed).toBe(true);
   });
 });
