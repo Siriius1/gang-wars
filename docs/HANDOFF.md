@@ -73,16 +73,28 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 6. **Telas de escolha da gangue e de fim de partida.**
 7. **Equilíbrio:** o teste das IAs jogando entre si, para ajustar os números.
 8. **Publicar no GitHub Pages**, para qualquer um jogar no navegador (bom para o portfólio).
+9. **Arte dos bonecos:** uma imagem por gangue, animada pelo código.
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
 - Números do arqueiro da base (alcance, dano, se pode morrer).
 - A Vermelha ficou um pouco abaixo no teste de equilíbrio (15%). Dá para afinar mais, mas o resultado é muito sensível (veja a entrega 7).
-- Visual dos bonecos (o Leo gosta de capricho visual; no projeto das formigas pediu para melhorar o desenho várias vezes).
+- Arte das bases e do chão, no mesmo estilo dos bonecos.
 
 ## Próximo passo
 
-Entregas 1 a 6 mescladas na `main` (PRs #1 a #7; o #5 foi mesclado por engano na `feat/selection` e substituído pelo #7). Entrega 7 (equilíbrio) na branch `feat/balance`. Próxima: entrega 8 (GitHub Pages).
+Entregas 1 a 8 mescladas na `main`. O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 9 (arte dos bonecos) na branch `feat/character-art`.
+
+Sobre a arte dos bonecos (entrega 9):
+
+- O Leo gerou uma imagem de frente por gangue (estilo gangue de rua japonesa, _yankii_: casaco longo, calça larga, coturno), com design próprio. Inspiração só no estilo; nada de personagem, uniforme ou símbolo de obra existente.
+- O caminho 3D (Tripo AI: modelo, rig, animações e sprites renderizados no Blender) foi testado e descartado: exportar exige plano pago. O modelo com rig e 4 animações ficou salvo na conta do Leo, se um dia valer a pena.
+- As imagens foram recortadas (fundo branco por _flood fill_ a partir da borda, para não apagar o branco de dentro do boneco) e reduzidas para 192 px de altura com o canvas do Chrome headless. Ficam em `src/ui/assets/units/` (cerca de 30 KB cada). Os originais não estão no repositório.
+- Animação recortada (como nos jogos em Flash): `src/ui/rig.ts` corta cada imagem em tronco, 2 braços e 2 pernas (o que fica fora da faixa central de cada linha é braço) e diz o ângulo de cada parte. Parado, os braços descem da pose A; andando, as pernas giram no quadril e os braços balançam ao contrário; no soco, o braço do lado do alvo sobe. A imagem é espelhada para o lado em que o boneco anda. Animação quadro a quadro exigiria dezenas de imagens iguais entre si, o que a IA de imagem não garante.
+- Cada parte leva 2 px das vizinhas: sem isso, ao reduzir a imagem, aparecia um fio do chão em cada emenda.
+- Um disco com a cor da gangue fica embaixo dos pés: a arte é fina e, no zoom normal, é o disco que diz o time (os cinzas sumiam no chão cinza).
+- Todas as gangues têm o mesmo tamanho na tela (altura 24 × 1,15 = 27,6, escolha do Leo). Chegou a ter os fortes maiores, mas o Leo preferiu iguais.
+- O jogo espera as imagens carregarem antes de abrir o menu (`preloadUnitArt` no `main.ts`). Se alguma falhar, ou nos testes (sem navegador), vale o boneco desenhado em código.
 
 Sobre o equilíbrio (entrega 7):
 
