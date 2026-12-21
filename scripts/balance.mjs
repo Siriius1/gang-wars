@@ -1,6 +1,7 @@
 // Roda o teste de equilíbrio: npm run balance -- [opções]
 //
-//   --matches=200          quantas partidas (sementes 1, 2, 3...)
+//   --matches=200          quantas partidas
+//   --from=1               primeira semente (as outras seguem: 1, 2, 3...)
 //   --difficulty=normal    easy, normal ou hard
 //   --max=3600             tempo máximo de cada partida, em segundos de jogo
 //   --set gangs.red.hp=140 troca um número da configuração (pode repetir)
@@ -38,7 +39,10 @@ if (!isMainThread) {
 } else {
   const options = parseArgs(process.argv.slice(2));
   const engine = await loadEngine();
-  const seeds = Array.from({ length: options.matches }, (_, i) => i + 1);
+  const seeds = Array.from(
+    { length: options.matches },
+    (_, i) => i + options.from,
+  );
   const workers = Math.min(availableParallelism(), seeds.length);
   const started = performance.now();
 
@@ -65,6 +69,7 @@ if (!isMainThread) {
 function parseArgs(args) {
   const options = {
     matches: 200,
+    from: 1,
     difficulty: "normal",
     maxSeconds: 3600,
     overrides: {},
@@ -76,6 +81,8 @@ function parseArgs(args) {
       options.overrides[path] = Number(value);
     } else if (arg.startsWith("--matches=")) {
       options.matches = Number(arg.slice(10));
+    } else if (arg.startsWith("--from=")) {
+      options.from = Number(arg.slice(7));
     } else if (arg.startsWith("--difficulty=")) {
       options.difficulty = arg.slice(13);
     } else if (arg.startsWith("--max=")) {
