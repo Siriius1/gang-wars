@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ruleTestConfig } from "./testConfig";
 import { createAi, power, updateAi, type Ai } from "./ai";
 import { attackMove, moveUnits } from "./commands";
-import { DEFAULT_CONFIG } from "./config";
+import { DEFAULT_CONFIG, GANG_IDS } from "./config";
 import { playMatch } from "./match";
 import type { GangId, World } from "./types";
 import { STEPS_PER_SECOND, addUnit, createWorld, step } from "./world";
@@ -254,10 +254,36 @@ describe("dificuldade", () => {
   });
 });
 
+describe("personalidade", () => {
+  it("cada IA sorteia um jeito, e a mesma semente repete os mesmos jeitos", () => {
+    const traits = (seed: number) => {
+      const world = createWorld(seed);
+      return GANG_IDS.map((g) => {
+        const ai = createAi(world, g);
+        return [
+          ai.attackRatio,
+          ai.greed,
+          ai.homeliness,
+          ai.settings.reinforceBatch,
+          ai.settings.retreatRatio,
+        ];
+      });
+    };
+    const first = traits(7);
+    expect(traits(7)).toEqual(first);
+    expect(new Set(first.map((t) => t[0])).size).toBe(4);
+    expect(traits(8)).not.toEqual(first);
+  });
+});
+
 describe("partida só com IAs", () => {
   it("termina com um vencedor e se repete igual com a mesma semente", () => {
-    const first = playMatch(6, 1200);
-    const again = playMatch(6, 1200);
+    // Pressão do tempo encurtada, para o teste não demorar: com ela, toda
+    // partida termina.
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.pressure = { startSeconds: 300, collapseSeconds: 120 };
+    const first = playMatch(6, 3600, config);
+    const again = playMatch(6, 3600, config);
     expect(first.finished).toBe(true);
     expect(first.winner).not.toBeNull();
     expect(again.winner).toBe(first.winner);

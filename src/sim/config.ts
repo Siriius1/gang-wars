@@ -115,6 +115,24 @@ export type GameConfig = {
     leaderFocus: number;
   };
   aiLevels: Record<Difficulty, AiLevel>;
+  /**
+   * Faixas da personalidade de cada IA, sorteada pela semente no começo da
+   * partida. Sem isso, as quatro IAs jogam igual, e a menor vantagem nos
+   * números decide quase toda partida (o teste de equilíbrio mostrou isso).
+   * [mínimo, máximo]; 1 = neutro.
+   */
+  personality: {
+    /** Multiplica a força exigida para atacar (menor = mais ousada). */
+    caution: [number, number];
+    /** Peso de "o alvo está fraco" na escolha do alvo. */
+    greed: [number, number];
+    /** Peso de "o alvo está perto" na escolha do alvo. */
+    homeliness: [number, number];
+    /** Multiplica o tamanho do grupo de reforço. */
+    patience: [number, number];
+    /** Multiplica quanto aguenta antes de recuar. */
+    stubbornness: [number, number];
+  };
 };
 
 // Vida e dano crescem com o tempo de nascer elevado a 0,65, e não na mesma
@@ -153,6 +171,13 @@ export const DEFAULT_CONFIG: GameConfig = {
     joinFocus: 1.5,
     leaderRatio: 1.3,
     leaderFocus: 2,
+  },
+  personality: {
+    caution: [0.75, 1.35],
+    greed: [0.5, 1.5],
+    homeliness: [0.5, 1.5],
+    patience: [0.6, 1.6],
+    stubbornness: [0.8, 1.3],
   },
   // Fácil: reage devagar, ataca só com folga, manda reforço em bolos
   // grandes, insiste em brigas perdidas e deixa o jogador mais em paz.

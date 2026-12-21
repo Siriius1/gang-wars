@@ -37,6 +37,9 @@ export type Ai = {
   target: GangId | null;
   /** O jeito desta IA: quanto da força do alvo ela precisa para atacar. */
   attackRatio: number;
+  /** Pesos da escolha do alvo, sorteados com a personalidade. */
+  greed: number;
+  homeliness: number;
 };
 
 export function createAi(
@@ -47,14 +50,30 @@ export function createAi(
 ): Ai {
   const settings = { ...world.config.ai, ...world.config.aiLevels[difficulty] };
   const { attackRatioMin, attackRatioMax } = settings;
+  // A personalidade é sorteada pela semente: cada partida tem IAs com jeitos
+  // diferentes, e a mesma semente repete as mesmas IAs.
+  const traits = world.config.personality;
+  const pick = ([min, max]: readonly [number, number]): number =>
+    min + world.random.next() * (max - min);
+  const attackRatio =
+    (attackRatioMin + world.random.next() * (attackRatioMax - attackRatioMin)) *
+    pick(traits.caution);
+  const greed = pick(traits.greed);
+  const homeliness = pick(traits.homeliness);
+  settings.reinforceBatch = Math.max(
+    2,
+    Math.round(settings.reinforceBatch * pick(traits.patience)),
+  );
+  settings.retreatRatio *= pick(traits.stubbornness);
   return {
     gang,
     settings,
     player,
     mode: "gather",
     target: null,
-    attackRatio:
-      attackRatioMin + world.random.next() * (attackRatioMax - attackRatioMin),
+    attackRatio,
+    greed,
+    homeliness,
   };
 }
 
@@ -235,7 +254,8 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
     // Prefere quem está fraco e perto, quem já está sendo cercado e o líder.
     const where = homeOf(world, gang, theirs);
     let score =
-      ours / (theirPower + 1) / (0.5 + distance(home, where) / world.map.size);
+      Math.pow(ours / (theirPower + 1), ai.greed) /
+      Math.pow(0.5 + distance(home, where) / world.map.size, ai.homeliness);
     if (allies > 0) score *= joinFocus;
     if (gang === leader) score *= leaderFocus;
     if (gang === ai.player) score *= ai.settings.playerFocus;
