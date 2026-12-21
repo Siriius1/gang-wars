@@ -138,16 +138,17 @@ export type GameConfig = {
 // Vida e dano crescem com o tempo de nascer elevado a 0,65, e não na mesma
 // proporção. A proporção exata valeria se todos lutassem ao mesmo tempo (lei
 // quadrática de Lanchester); no corpo a corpo, só a linha da frente alcança o
-// inimigo, e o boneco forte sai na frente. O expoente e o reforço na Verde
-// vieram do teste de equilíbrio (npm run balance; veja o HANDOFF).
+// inimigo, e o boneco forte sai na frente. O expoente veio do teste de
+// equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
+// HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 export const DEFAULT_CONFIG: GameConfig = {
   map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31 },
   gangs: {
-    green: { spawnInterval: 1.5, hp: 43, dps: 6.5, startingUnits: 8 },
-    gray: { spawnInterval: 3, hp: 61, dps: 9.2, startingUnits: 4 },
-    purple: { spawnInterval: 4.5, hp: 80, dps: 12, startingUnits: 3 },
-    red: { spawnInterval: 6, hp: 96, dps: 14.5, startingUnits: 2 },
+    green: { spawnInterval: 1.5, hp: 45, dps: 6.8, startingUnits: 8 },
+    gray: { spawnInterval: 3, hp: 57.8, dps: 8.72, startingUnits: 4 },
+    purple: { spawnInterval: 4.5, hp: 79, dps: 11.85, startingUnits: 3 },
+    red: { spawnInterval: 6, hp: 98.4, dps: 14.86, startingUnits: 2 },
   },
   unit: {
     maxPerGang: 100,

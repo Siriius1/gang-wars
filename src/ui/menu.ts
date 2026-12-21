@@ -269,11 +269,15 @@ function stats(gang: GangId, text: Strings, lang: Lang): HTMLElement {
       fastest / mine.spawnInterval,
       `${mine.spawnInterval.toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} s`,
     ],
-    [text.statHp, mine.hp / Math.max(...all.map((g) => g.hp)), String(mine.hp)],
+    [
+      text.statHp,
+      mine.hp / Math.max(...all.map((g) => g.hp)),
+      String(Math.round(mine.hp)),
+    ],
     [
       text.statPunch,
       mine.dps / Math.max(...all.map((g) => g.dps)),
-      String(mine.dps),
+      String(Math.round(mine.dps)),
     ],
   ];
   const list = el("div", "stats");
