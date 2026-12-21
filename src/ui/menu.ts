@@ -8,7 +8,7 @@ import type { GangId } from "../sim/types";
 import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
-import { drawUnit } from "./sprites";
+import { drawUnit, unitArt } from "./sprites";
 
 export type MenuHandlers = {
   onChange(prefs: Prefs): void;
@@ -233,7 +233,7 @@ function segmented(
   return el("div", "field", "", [el("span", "field-label", label), group]);
 }
 
-/** O boneco da gangue, desenhado com o mesmo código do jogo, só maior. */
+/** A arte da gangue; se não carregou, o boneco desenhado em código, maior. */
 function portrait(gang: GangId): HTMLCanvasElement {
   const size = 64;
   const dpr = window.devicePixelRatio || 1;
@@ -243,18 +243,28 @@ function portrait(gang: GangId): HTMLCanvasElement {
   canvas.style.width = `${size}px`;
   canvas.style.height = `${size}px`;
   const ctx = canvas.getContext("2d");
-  if (ctx) {
-    ctx.scale(dpr * 2.6, dpr * 2.6);
-    drawUnit(
-      ctx,
-      size / 2.6 / 2,
-      size / 2.6 / 2 + 2,
-      gang,
-      { facing: 0.35, walked: 0, moving: false, punch: 0.6 },
-      true,
-      2.6,
-    );
+  if (!ctx) return canvas;
+  const art = unitArt(gang);
+  if (art) {
+    // A arte inteira, de pé: o cartão fica mais alto para caber.
+    const tall = 104;
+    canvas.height = tall * dpr;
+    canvas.style.height = `${tall}px`;
+    const w = (tall * art.naturalWidth) / art.naturalHeight;
+    ctx.scale(dpr, dpr);
+    ctx.drawImage(art, (size - w) / 2, 0, w, tall);
+    return canvas;
   }
+  ctx.scale(dpr * 2.6, dpr * 2.6);
+  drawUnit(
+    ctx,
+    size / 2.6 / 2,
+    size / 2.6 / 2 + 2,
+    gang,
+    { facing: 0.35, walked: 0, moving: false, punch: 0.6 },
+    true,
+    2.6,
+  );
   return canvas;
 }
 

@@ -3,7 +3,18 @@
 
 import { createRandom } from "../sim/random";
 import type { GangId } from "../sim/types";
+import grayArt from "./assets/units/gray.png";
+import greenArt from "./assets/units/green.png";
+import purpleArt from "./assets/units/purple.png";
+import redArt from "./assets/units/red.png";
 import { GANG_STYLE, OUTLINE, SKIN, type GangStyle } from "./palette";
+import {
+  layoutRig,
+  PART_ORDER,
+  rigPose,
+  type PartName,
+  type Point,
+} from "./rig";
 
 // ------------------------------------------------------------------ chão
 
@@ -102,6 +113,12 @@ export function drawUnit(
     return;
   }
 
+  const art = unitArt(gang);
+  if (art) {
+    drawArtUnit(ctx, x, y, gang, art, pose);
+    return;
+  }
+
   const fx = Math.cos(pose.facing);
   const fy = Math.sin(pose.facing);
   const side = fx >= 0 ? 1 : -1;
@@ -164,6 +181,207 @@ export function drawUnit(
   }
 
   if (fy >= 0) drawFist(ctx, front.x, front.y);
+}
+
+// ------------------------------------------------------ arte dos bonecos
+
+/**
+ * Arte de cada gangue: uma imagem de frente, já recortada e reduzida (ver
+ * docs/HANDOFF.md). O movimento é feito aqui no código, em cima da imagem
+ * parada, cortada em partes (rig.ts), para não depender de dezenas de
+ * quadros desenhados.
+ */
+const ART_URL: Record<GangId, string> = {
+  green: greenArt,
+  gray: grayArt,
+  purple: purpleArt,
+  red: redArt,
+};
+
+/**
+ * Altura do boneco em pixels do mundo, do pé ao topo da cabeça. Igual para
+ * todas as gangues (24 × 1,15, escolha do Leo).
+ */
+const ART_HEIGHT = 24 * 1.15;
+
+const artImages = new Map<GangId, HTMLImageElement>();
+
+/**
+ * A imagem da gangue, se já carregou. Carrega na primeira vez que é pedida;
+ * até chegar (ou se falhar), vale o boneco desenhado em código. Nos testes,
+ * sem navegador, não existe Image e fica sempre o desenho em código.
+ */
+export function unitArt(gang: GangId): HTMLImageElement | null {
+  if (typeof Image === "undefined") return null;
+  let img = artImages.get(gang);
+  if (!img) {
+    img = new Image();
+    img.src = ART_URL[gang];
+    artImages.set(gang, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** Começa a carregar as artes e avisa quando todas chegarem. */
+export function preloadUnitArt(onReady: () => void): void {
+  let waiting = 0;
+  for (const gang of Object.keys(ART_URL) as GangId[]) {
+    unitArt(gang);
+    const img = artImages.get(gang);
+    if (!img || img.complete) continue;
+    waiting++;
+    const done = (): void => {
+      waiting--;
+      if (waiting === 0) onReady();
+    };
+    img.addEventListener("load", done, { once: true });
+    img.addEventListener("error", done, { once: true });
+  }
+  if (waiting === 0) onReady();
+}
+
+/** A arte cortada em partes, pronta para animar (ver rig.ts). */
+type ArtRig = {
+  w: number;
+  h: number;
+  parts: Record<PartName, HTMLCanvasElement>;
+  pivots: Record<PartName, Point>;
+};
+
+const rigs = new Map<GangId, ArtRig>();
+
+/** Corta a imagem uma vez só, quando ela carrega; depois é só desenhar. */
+function rigOf(gang: GangId, img: HTMLImageElement): ArtRig | null {
+  const cached = rigs.get(gang);
+  if (cached) return cached;
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const source = document.createElement("canvas");
+  source.width = w;
+  source.height = h;
+  const sctx = source.getContext("2d", { willReadFrequently: true });
+  if (!sctx) return null;
+  sctx.drawImage(img, 0, 0);
+  const pixels = sctx.getImageData(0, 0, w, h);
+  const alpha = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) alpha[i] = pixels.data[i * 4 + 3]!;
+  const layout = layoutRig(alpha, w, h);
+
+  // Cada parte leva também os pixels vizinhos de outras partes (BLEED px).
+  // Ao reduzir a imagem, a borda de uma parte se mistura com o vazio; sem
+  // essa sobra, apareceria um fio do chão em cada emenda.
+  const BLEED = 2;
+  const parts = {} as Record<PartName, HTMLCanvasElement>;
+  PART_ORDER.forEach((name, index) => {
+    const data = new ImageData(w, h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = y * w + x;
+        const label = layout.labels[i]!;
+        if (label < 0) continue;
+        let mine = label === index;
+        for (let dy = -BLEED; dy <= BLEED && !mine; dy++) {
+          for (let dx = -BLEED; dx <= BLEED && !mine; dx++) {
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+            mine = layout.labels[ny * w + nx] === index;
+          }
+        }
+        // O tronco também leva a faixa logo abaixo do quadril (a emenda).
+        const seam =
+          name === "torso" &&
+          y >= layout.seam.from &&
+          y < layout.seam.to &&
+          (label === 0 || label === 1);
+        if (!mine && !seam) continue;
+        for (let c = 0; c < 4; c++)
+          data.data[i * 4 + c] = pixels.data[i * 4 + c]!;
+      }
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext("2d")?.putImageData(data, 0, 0);
+    parts[name] = canvas;
+  });
+  const rig = { w, h, parts, pivots: layout.pivots };
+  rigs.set(gang, rig);
+  return rig;
+}
+
+function drawArtUnit(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  gang: GangId,
+  img: HTMLImageElement,
+  pose: UnitPose,
+): void {
+  const fx = Math.cos(pose.facing);
+  const fy = Math.sin(pose.facing);
+  const side = fx >= 0 ? 1 : -1;
+  const h = ART_HEIGHT;
+  const w = (h * img.naturalWidth) / img.naturalHeight;
+
+  // Disco com a cor da gangue nos pés: a arte é fina e, no zoom normal, é
+  // ele que diz de que time é cada boneco (os cinzas somem no chão cinza).
+  const style = GANG_STYLE[gang];
+  ctx.fillStyle = style.main;
+  ctx.strokeStyle = style.dark;
+  ctx.lineWidth = 1.2;
+  ctx.globalAlpha = 0.75;
+  ctx.beginPath();
+  ctx.ellipse(x, y + 7, 7.5, 3.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  // Um passo a cada ~10 px andados; o corpo sobe um pouco em cada passo.
+  const phase = pose.walked * 0.32;
+  const bob = pose.moving ? Math.abs(Math.sin(phase)) * 0.8 : 0;
+  // Socando: o corpo vai um pouco na direção do golpe.
+  const lean = pose.punch;
+  const feetX = x + fx * lean * 2;
+  const feetY = y + 8 + fy * lean * 1.2 - bob;
+
+  const front = {
+    x: feetX + fx * (5 + lean * 7),
+    y: feetY - h * 0.62 + fy * (2 + lean * 4),
+  };
+  // Punho do soco: atrás do corpo quando o golpe vai para cima.
+  if (lean > 0.05 && fy < 0) drawFist(ctx, front.x, front.y);
+
+  ctx.save();
+  ctx.translate(feetX, feetY);
+  // A imagem olha para a frente; espelhar dá o lado para onde ele vai.
+  ctx.scale(side, 1);
+  const rig = rigOf(gang, img);
+  if (!rig) {
+    ctx.drawImage(img, -w / 2, -h, w, h);
+  } else {
+    // Pixels da imagem para pixels do mundo, com os pés na origem.
+    const k = h / rig.h;
+    ctx.scale(k, k);
+    ctx.translate(-rig.w / 2, -rig.h);
+    const angles = rigPose(pose.moving, phase, lean);
+    for (const name of PART_ORDER) {
+      const pivot = rig.pivots[name];
+      const angle = angles[name];
+      if (angle === 0) {
+        ctx.drawImage(rig.parts[name], 0, 0);
+        continue;
+      }
+      ctx.save();
+      ctx.translate(pivot.x, pivot.y);
+      ctx.rotate(angle);
+      ctx.drawImage(rig.parts[name], -pivot.x, -pivot.y);
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+
+  if (lean > 0.05 && fy >= 0) drawFist(ctx, front.x, front.y);
 }
 
 function fist(
