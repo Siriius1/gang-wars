@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ruleTestConfig } from "./testConfig";
 import { createAi, power, updateAi, type Ai } from "./ai";
 import { attackMove, moveUnits } from "./commands";
 import { DEFAULT_CONFIG, GANG_IDS } from "./config";
@@ -8,9 +9,7 @@ import { STEPS_PER_SECOND, addUnit, createWorld, step } from "./world";
 
 /** Mundo sem bonecos iniciais e sem nascimento: cada teste monta a cena. */
 function quietWorld(): World {
-  const config = structuredClone(DEFAULT_CONFIG);
-  for (const gang of GANG_IDS) config.gangs[gang].startingUnits = 0;
-  const world = createWorld(1, config);
+  const world = createWorld(1, ruleTestConfig());
   for (const base of Object.values(world.bases)) base.spawnCooldown = 1e9;
   return world;
 }
@@ -173,6 +172,55 @@ describe("IA", () => {
   });
 });
 
+describe("cerco", () => {
+  // Força = vida total × dano total. 20 cinzas = 1600 × 240 = 384.000.
+  // n vermelhos = (160n) × (24n): 10 dão 384.000 (1,0×) e 13, 649.000 (1,7×).
+  function siege(redCount: number, helpers: number) {
+    const world = quietWorld();
+    const { gray, red, green, purple } = world.bases;
+    squad(world, "red", redCount, red.x - 200, red.y + 200);
+    squad(world, "gray", 20, gray.x - 150, gray.y - 150);
+    // Verde e Roxa fortes e longe, para não serem a escolha.
+    squad(world, "green", 90, green.x + 200, green.y - 300);
+    squad(world, "purple", 25, purple.x + 200, purple.y + 200);
+    // Roxos já cercando a base cinza.
+    squad(world, "purple", helpers, gray.x - 350, gray.y + 150);
+    const ai = createAi(world, "red");
+    ai.attackRatio = 1;
+    run(world, [ai], 1.1);
+    return ai;
+  }
+
+  it("não ataca uma base defendida só com um pouco mais de força", () => {
+    expect(siege(10, 0).mode).toBe("gather");
+    expect(siege(13, 0).target).toBe("gray");
+  });
+
+  it("entra num cerco que outra gangue já começou", () => {
+    // 9 roxos perto da base cinza somam mais que os 40% que faltavam.
+    const ai = siege(10, 9);
+    expect(ai.mode).toBe("attack");
+    expect(ai.target).toBe("gray");
+  });
+});
+
+describe("líder", () => {
+  it("todos tendem a ir contra quem está disparado na frente", () => {
+    const world = quietWorld();
+    const { gray, red, green, purple } = world.bases;
+    // Vermelha, Cinza e Roxa com 864.000 de força cada; Verde com 1,18
+    // milhão (1,36× a segunda) e mais longe, na diagonal.
+    squad(world, "red", 15, red.x - 200, red.y + 200);
+    squad(world, "gray", 30, gray.x - 150, gray.y - 150);
+    squad(world, "purple", 20, purple.x + 200, purple.y + 200);
+    squad(world, "green", 70, green.x + 200, green.y - 300);
+    const ai = createAi(world, "red");
+    ai.attackRatio = 0.1;
+    run(world, [ai], 1.1);
+    expect(ai.target).toBe("green");
+  });
+});
+
 describe("dificuldade", () => {
   /** Vermelha forte; Cinza e Roxa com a mesma força e à mesma distância dela. */
   function choice(difficulty: "easy" | "hard", player: GangId): GangId | null {
@@ -195,6 +243,13 @@ describe("dificuldade", () => {
     expect(choice("easy", "gray")).toBe("purple");
   });
 
+  it("dificuldade desconhecida dá erro, em vez de uma IA parada", () => {
+    const world = quietWorld();
+    expect(() =>
+      createAi(world, "red", "bogus" as unknown as "normal"),
+    ).toThrow();
+  });
+
   it("o nível muda só a IA: o mundo é o mesmo", () => {
     const world = quietWorld();
     const easy = createAi(world, "red", "easy");
@@ -206,10 +261,36 @@ describe("dificuldade", () => {
   });
 });
 
+describe("personalidade", () => {
+  it("cada IA sorteia um jeito, e a mesma semente repete os mesmos jeitos", () => {
+    const traits = (seed: number) => {
+      const world = createWorld(seed);
+      return GANG_IDS.map((g) => {
+        const ai = createAi(world, g);
+        return [
+          ai.attackRatio,
+          ai.greed,
+          ai.homeliness,
+          ai.settings.reinforceBatch,
+          ai.settings.retreatRatio,
+        ];
+      });
+    };
+    const first = traits(7);
+    expect(traits(7)).toEqual(first);
+    expect(new Set(first.map((t) => t[0])).size).toBe(4);
+    expect(traits(8)).not.toEqual(first);
+  });
+});
+
 describe("partida só com IAs", () => {
   it("termina com um vencedor e se repete igual com a mesma semente", () => {
-    const first = playMatch(6, 1200);
-    const again = playMatch(6, 1200);
+    // Pressão do tempo encurtada, para o teste não demorar: com ela, toda
+    // partida termina.
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.pressure = { startSeconds: 300, collapseSeconds: 120 };
+    const first = playMatch(6, 3600, config);
+    const again = playMatch(6, 3600, config);
     expect(first.finished).toBe(true);
     expect(first.winner).not.toBeNull();
     expect(again.winner).toBe(first.winner);

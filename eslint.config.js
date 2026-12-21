@@ -10,6 +10,11 @@ export default tseslint.config(
     languageOptions: { globals: globals.browser },
   },
   {
+    // Scripts de linha de comando rodam no Node, não no navegador.
+    files: ["scripts/**/*.mjs"],
+    languageOptions: { globals: globals.node },
+  },
+  {
     // O motor não pode depender da tela: assim ele roda nos testes e no teste
     // de equilíbrio sem navegador, e a interface pode mudar sem quebrar as regras.
     files: ["src/sim/**/*.ts"],

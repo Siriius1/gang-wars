@@ -85,6 +85,11 @@ export function addUnit(
   return unit;
 }
 
+/** Se as bases já estão desmoronando pela pressão do tempo. */
+export function pressureActive(world: World): boolean {
+  return world.tick >= secondsToSteps(world.config.pressure.startSeconds);
+}
+
 /** Avança a simulação em um passo (1/60 s). */
 export function step(world: World): void {
   world.events = [];
@@ -492,9 +497,14 @@ function removeDead(world: World): void {
 }
 
 function updateBases(world: World): void {
+  const collapsing = pressureActive(world);
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
-    if (base.destroyed || base.hp > 0) continue;
+    if (base.destroyed) continue;
+    if (collapsing)
+      base.hp -=
+        base.maxHp / (world.config.pressure.collapseSeconds * STEPS_PER_SECOND);
+    if (base.hp > 0) continue;
     base.hp = 0;
     base.destroyed = true;
     world.events.push({ kind: "baseDestroyed", gang });

@@ -8,7 +8,9 @@
 // 2. recuar: a briga da linha de frente está perdida;
 // 3. atacar: manda os reforços para o alvo;
 // 4. juntar: reúne os bonecos na frente da base e, quando estiver forte o
-//    bastante, escolhe um alvo e passa a atacar.
+//    bastante, escolhe um alvo e passa a atacar. Para atacar uma base de pé,
+//    exige força extra, a não ser que outra gangue já esteja cercando a
+//    mesma base; e todos tendem a ir contra quem estiver disparado na frente.
 
 import { attackMove, moveUnits } from "./commands";
 import {
@@ -35,6 +37,9 @@ export type Ai = {
   target: GangId | null;
   /** O jeito desta IA: quanto da força do alvo ela precisa para atacar. */
   attackRatio: number;
+  /** Pesos da escolha do alvo, sorteados com a personalidade. */
+  greed: number;
+  homeliness: number;
 };
 
 export function createAi(
@@ -43,16 +48,36 @@ export function createAi(
   difficulty: Difficulty = "normal",
   player: GangId | null = null,
 ): Ai {
-  const settings = { ...world.config.ai, ...world.config.aiLevels[difficulty] };
+  const level = world.config.aiLevels[difficulty];
+  // Sem esta checagem, um nível desconhecido deixaria a IA sem tempo de
+  // reação (NaN) e ela nunca decidiria nada, sem dar erro.
+  if (!level) throw new Error(`Dificuldade desconhecida: ${difficulty}`);
+  const settings = { ...world.config.ai, ...level };
   const { attackRatioMin, attackRatioMax } = settings;
+  // A personalidade é sorteada pela semente: cada partida tem IAs com jeitos
+  // diferentes, e a mesma semente repete as mesmas IAs.
+  const traits = world.config.personality;
+  const pick = ([min, max]: readonly [number, number]): number =>
+    min + world.random.next() * (max - min);
+  const attackRatio =
+    (attackRatioMin + world.random.next() * (attackRatioMax - attackRatioMin)) *
+    pick(traits.caution);
+  const greed = pick(traits.greed);
+  const homeliness = pick(traits.homeliness);
+  settings.reinforceBatch = Math.max(
+    2,
+    Math.round(settings.reinforceBatch * pick(traits.patience)),
+  );
+  settings.retreatRatio *= pick(traits.stubbornness);
   return {
     gang,
     settings,
     player,
     mode: "gather",
     target: null,
-    attackRatio:
-      attackRatioMin + world.random.next() * (attackRatioMax - attackRatioMin),
+    attackRatio,
+    greed,
+    homeliness,
   };
 }
 
@@ -212,23 +237,35 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
   if (ours < minimumArmy(world, ai)) return;
 
   const home = homeOf(world, ai.gang, mine);
-  let best: { gang: GangId; power: number; score: number } | undefined;
+  const leader = leaderOf(world, ai);
+  const { siegeRatio, joinFocus, leaderFocus, fullArmy } = ai.settings;
+  const full = mine.length >= world.config.unit.maxPerGang * fullArmy;
+  let best: { gang: GangId; score: number } | undefined;
   for (const gang of GANG_IDS) {
     if (gang === ai.gang || world.eliminated.includes(gang)) continue;
     const theirs = unitsOf(world, gang);
     const theirPower = power(world, theirs);
+    const base = world.bases[gang];
+
+    // Base de pé pede força extra. Mas se outra gangue já está batendo
+    // nela, a força dessa gangue conta a favor: é uma aliança de fato,
+    // sem combinar nada, só olhando o mapa.
+    const allies = base.destroyed ? 0 : siegeHelp(world, ai, gang);
+    const needed =
+      theirPower * ai.attackRatio * (base.destroyed ? 1 : siegeRatio);
+    if (ours + allies < needed && !full) continue;
+
+    // Prefere quem está fraco e perto, quem já está sendo cercado e o líder.
     const where = homeOf(world, gang, theirs);
-    // Prefere quem está fraco e perto.
     let score =
-      ours / (theirPower + 1) / (0.5 + distance(home, where) / world.map.size);
+      Math.pow(ours / (theirPower + 1), ai.greed) /
+      Math.pow(0.5 + distance(home, where) / world.map.size, ai.homeliness);
+    if (allies > 0) score *= joinFocus;
+    if (gang === leader) score *= leaderFocus;
     if (gang === ai.player) score *= ai.settings.playerFocus;
-    if (!best || score > best.score) best = { gang, power: theirPower, score };
+    if (!best || score > best.score) best = { gang, score };
   }
   if (!best) return;
-
-  const { fullArmy } = ai.settings;
-  const full = mine.length >= world.config.unit.maxPerGang * fullArmy;
-  if (ours < best.power * ai.attackRatio && !full) return;
 
   ai.mode = "attack";
   ai.target = best.gang;
@@ -239,6 +276,32 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
 }
 
 // --------------------------------------------------------------- apoio
+
+/**
+ * Força dos bonecos de outras gangues (nem a nossa, nem a do alvo) perto da
+ * base do alvo: quem já está cercando aquela base.
+ */
+function siegeHelp(world: World, ai: Ai, target: GangId): number {
+  const base = world.bases[target];
+  const radius = ai.settings.defenseRadius * 1.5;
+  const besiegers = [...world.units.values()].filter(
+    (u) =>
+      u.gang !== ai.gang && u.gang !== target && distance(u, base) <= radius,
+  );
+  return power(world, besiegers);
+}
+
+/** A gangue rival bem mais forte que todas as outras, se houver. */
+function leaderOf(world: World, ai: Ai): GangId | null {
+  const ranked = GANG_IDS.filter((g) => !world.eliminated.includes(g))
+    .map((gang) => ({ gang, power: power(world, unitsOf(world, gang)) }))
+    .sort((a, b) => b.power - a.power);
+  const [first, second] = ranked;
+  if (!first || !second || first.gang === ai.gang) return null;
+  return first.power >= second.power * ai.settings.leaderRatio
+    ? first.gang
+    : null;
+}
 
 /** A força de minArmySeconds de produção da própria gangue. */
 function minimumArmy(world: World, ai: Ai): number {

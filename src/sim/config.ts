@@ -73,6 +73,17 @@ export type GameConfig = {
     size: number;
     hp: number;
   };
+  /**
+   * Pressão do tempo: a partir de certo momento, todas as bases desmoronam
+   * aos poucos. Sem isso, gangues de força parecida empatam para sempre,
+   * porque derrubar uma base defendida custa caro demais.
+   */
+  pressure: {
+    /** Segundos de partida até as bases começarem a desmoronar. */
+    startSeconds: number;
+    /** Segundos para uma base de vida cheia cair sozinha. */
+    collapseSeconds: number;
+  };
   archer: {
     range: number;
     damage: number;
@@ -91,20 +102,53 @@ export type GameConfig = {
     fullArmy: number;
     /** Raio em volta da linha de frente usado para medir a briga. */
     battleRadius: number;
+    /**
+     * Força extra exigida para atacar uma gangue que ainda tem base: lá o
+     * defensor tem o arqueiro e os reforços nascendo do lado.
+     */
+    siegeRatio: number;
+    /** Peso, na escolha do alvo, de uma base que outra gangue já está atacando. */
+    joinFocus: number;
+    /** Uma gangue é "líder" se tiver esta vezes a força da segunda maior. */
+    leaderRatio: number;
+    /** Peso do líder na escolha do alvo: todos tendem a ir contra ele. */
+    leaderFocus: number;
   };
   aiLevels: Record<Difficulty, AiLevel>;
+  /**
+   * Faixas da personalidade de cada IA, sorteada pela semente no começo da
+   * partida. Sem isso, as quatro IAs jogam igual, e a menor vantagem nos
+   * números decide quase toda partida (o teste de equilíbrio mostrou isso).
+   * [mínimo, máximo]; 1 = neutro.
+   */
+  personality: {
+    /** Multiplica a força exigida para atacar (menor = mais ousada). */
+    caution: [number, number];
+    /** Peso de "o alvo está fraco" na escolha do alvo. */
+    greed: [number, number];
+    /** Peso de "o alvo está perto" na escolha do alvo. */
+    homeliness: [number, number];
+    /** Multiplica o tamanho do grupo de reforço. */
+    patience: [number, number];
+    /** Multiplica quanto aguenta antes de recuar. */
+    stubbornness: [number, number];
+  };
 };
 
-// Vida e dano crescem na mesma proporção do tempo de nascer. Assim cada
-// segundo de produção vale o mesmo para todas as gangues (veja o HANDOFF).
+// Vida e dano crescem com o tempo de nascer elevado a 0,65, e não na mesma
+// proporção. A proporção exata valeria se todos lutassem ao mesmo tempo (lei
+// quadrática de Lanchester); no corpo a corpo, só a linha da frente alcança o
+// inimigo, e o boneco forte sai na frente. O expoente veio do teste de
+// equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
+// HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 export const DEFAULT_CONFIG: GameConfig = {
   map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31 },
   gangs: {
-    green: { spawnInterval: 1.5, hp: 40, dps: 6, startingUnits: 8 },
-    gray: { spawnInterval: 3, hp: 80, dps: 12, startingUnits: 4 },
-    purple: { spawnInterval: 4.5, hp: 120, dps: 18, startingUnits: 3 },
-    red: { spawnInterval: 6, hp: 160, dps: 24, startingUnits: 2 },
+    green: { spawnInterval: 1.5, hp: 45, dps: 6.8, startingUnits: 8 },
+    gray: { spawnInterval: 3, hp: 57.8, dps: 8.72, startingUnits: 4 },
+    purple: { spawnInterval: 4.5, hp: 79, dps: 11.85, startingUnits: 3 },
+    red: { spawnInterval: 6, hp: 98.4, dps: 14.86, startingUnits: 2 },
   },
   unit: {
     maxPerGang: 100,
@@ -116,6 +160,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     punchInterval: 0.5,
   },
   base: { size: 160, hp: 4000 },
+  pressure: { startSeconds: 900, collapseSeconds: 600 },
   archer: { range: 300, damage: 10, interval: 1 },
   ai: {
     rallyFraction: 0.15,
@@ -123,6 +168,17 @@ export const DEFAULT_CONFIG: GameConfig = {
     minArmySeconds: 30,
     fullArmy: 0.9,
     battleRadius: 400,
+    siegeRatio: 1.4,
+    joinFocus: 1.5,
+    leaderRatio: 1.3,
+    leaderFocus: 2,
+  },
+  personality: {
+    caution: [0.75, 1.35],
+    greed: [0.5, 1.5],
+    homeliness: [0.5, 1.5],
+    patience: [0.6, 1.6],
+    stubbornness: [0.8, 1.3],
   },
   // Fácil: reage devagar, ataca só com folga, manda reforço em bolos
   // grandes, insiste em brigas perdidas e deixa o jogador mais em paz.

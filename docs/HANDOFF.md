@@ -77,12 +77,24 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
 - Números do arqueiro da base (alcance, dano, se pode morrer).
-- Efeito do limite de 100 no equilíbrio: com todas cheias, as gangues de boneco forte (Vermelha) ficam muito à frente, porque o equilíbrio por "segundo de produção" deixa de valer. Medir na entrega 7. Alternativa a propor: limite por "peso" (Verde 100, Cinza 50, Roxa 33, Vermelha 25), que mantém a força total igual.
+- A Vermelha ficou um pouco abaixo no teste de equilíbrio (15%). Dá para afinar mais, mas o resultado é muito sensível (veja a entrega 7).
 - Visual dos bonecos (o Leo gosta de capricho visual; no projeto das formigas pediu para melhorar o desenho várias vezes).
 
 ## Próximo passo
 
-Entrega 1 (base do projeto) concluída (PR #1). As entregas 2 a 6 estão em branches empilhadas, cada uma partindo da anterior: `feat/engine` (motor), `feat/screen` (tela), `feat/selection` (seleção, ordens e limite de 100), `feat/ai` (IA) e `feat/menus` (menus e fim de partida). As quatro primeiras já estão no GitHub, sem PR ainda. Próxima: entrega 7 (equilíbrio).
+Entregas 1 a 6 mescladas na `main` (PRs #1 a #7; o #5 foi mesclado por engano na `feat/selection` e substituído pelo #7). Entrega 7 (equilíbrio) na branch `feat/balance`. Próxima: entrega 8 (GitHub Pages).
+
+Sobre o equilíbrio (entrega 7):
+
+- `npm run balance -- --matches=256 --from=1 --set gangs.red.hp=100` roda partidas só de IAs em paralelo (worker threads, um por núcleo; o Vite carrega o TypeScript do motor com `runnerImport`, sem build) e mostra a taxa de vitória de cada gangue. A lógica fica em `src/sim/balance.ts` (testada); o script só divide e imprime.
+- O que o teste mostrou, em ordem:
+  1. Vida e dano proporcionais ao tempo de nascer (lei quadrática de Lanchester) davam Vermelha 91%. No corpo a corpo só a linha da frente alcança o inimigo, e o boneco forte sai na frente. O expoente que equilibra é 0,65: vida e dano = Verde × (tempo ÷ 1,5)^0,65.
+  2. Com forças parecidas, as partidas empatavam (até 48 de 64 sem vencedor): ninguém derrubava base defendida. Resolvido com a **pressão do tempo** (aos 15 min, todas as bases começam a desmoronar e caem em 10 min; relógio e aviso no topo da tela) e com a **IA de cerco** (exige 40% mais força contra base de pé, entra em cerco que outra gangue já começou e mira no líder).
+  3. Com as quatro IAs jogando igual, a menor vantagem decidia quase toda partida (de 0% a 60% com 5% de diferença nos números). Resolvido em parte com a **personalidade sorteada** de cada IA (ousadia, ganância, apego ao bairro, paciência e teimosia; faixas em `config.ts`).
+  4. As gangues se movem em duplas diagonais (Verde e Vermelha contra Cinza e Roxa), porque cada uma é vizinha da dupla oposta.
+- Números finais, em 256 partidas novas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%, sem empates, 16 min em média. Ainda muito sensível: 1,5% de mudança move 10 pontos.
+- Os testes de regra usam `src/sim/testConfig.ts` (números redondos fixos e personalidade neutra), para ajuste de equilíbrio não quebrar teste.
+- O limite de 100 bonecos não pesou: em partida normal ninguém chega a 100.
 
 Sobre os menus (entrega 6):
 
