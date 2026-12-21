@@ -2,8 +2,9 @@ name: CI
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # O deploy chama este mesmo workflow antes de publicar, então a main
+  # continua sendo checada em todo push sem rodar tudo duas vezes.
+  workflow_call:
 
 jobs:
   check:
