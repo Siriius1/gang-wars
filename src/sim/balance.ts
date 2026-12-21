@@ -103,6 +103,8 @@ export function withOverrides(
       typeof (node as Record<string, unknown>)[last] !== "number"
     )
       throw new Error(`Configuração sem o número "${path}"`);
+    if (!Number.isFinite(value))
+      throw new Error(`Valor inválido para "${path}": ${value}`);
     (node as Record<string, number>)[last] = value;
   }
   return copy;

@@ -48,7 +48,11 @@ export function createAi(
   difficulty: Difficulty = "normal",
   player: GangId | null = null,
 ): Ai {
-  const settings = { ...world.config.ai, ...world.config.aiLevels[difficulty] };
+  const level = world.config.aiLevels[difficulty];
+  // Sem esta checagem, um nível desconhecido deixaria a IA sem tempo de
+  // reação (NaN) e ela nunca decidiria nada, sem dar erro.
+  if (!level) throw new Error(`Dificuldade desconhecida: ${difficulty}`);
+  const settings = { ...world.config.ai, ...level };
   const { attackRatioMin, attackRatioMax } = settings;
   // A personalidade é sorteada pela semente: cada partida tem IAs com jeitos
   // diferentes, e a mesma semente repete as mesmas IAs.

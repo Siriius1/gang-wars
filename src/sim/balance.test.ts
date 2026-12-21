@@ -30,6 +30,13 @@ describe("teste de equilíbrio", () => {
     expect(() => withOverrides(DEFAULT_CONFIG, { "gangs.red": 1 })).toThrow();
   });
 
+  it("valor que não é número finito dá erro", () => {
+    for (const bad of [NaN, Infinity])
+      expect(() =>
+        withOverrides(DEFAULT_CONFIG, { "gangs.red.hp": bad }),
+      ).toThrow();
+  });
+
   it("a mesma semente dá o mesmo resultado", () => {
     const options = { maxSeconds: 20 };
     expect(runSeeds([3], options)).toEqual(runSeeds([3], options));

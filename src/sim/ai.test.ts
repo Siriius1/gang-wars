@@ -243,6 +243,13 @@ describe("dificuldade", () => {
     expect(choice("easy", "gray")).toBe("purple");
   });
 
+  it("dificuldade desconhecida dá erro, em vez de uma IA parada", () => {
+    const world = quietWorld();
+    expect(() =>
+      createAi(world, "red", "bogus" as unknown as "normal"),
+    ).toThrow();
+  });
+
   it("o nível muda só a IA: o mundo é o mesmo", () => {
     const world = quietWorld();
     const easy = createAi(world, "red", "easy");

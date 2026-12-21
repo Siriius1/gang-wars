@@ -39,6 +39,16 @@ if (!isMainThread) {
 } else {
   const options = parseArgs(process.argv.slice(2));
   const engine = await loadEngine();
+  // Confere os caminhos do --set antes de abrir as threads, para o erro
+  // aparecer uma vez só e com mensagem clara.
+  const { DEFAULT_CONFIG } = await runnerImport(
+    fileURLToPath(new URL("../src/sim/config.ts", import.meta.url)),
+  ).then((r) => r.module);
+  try {
+    engine.withOverrides(DEFAULT_CONFIG, options.overrides);
+  } catch (error) {
+    fail(error.message);
+  }
   const seeds = Array.from(
     { length: options.matches },
     (_, i) => i + options.from,
@@ -77,21 +87,48 @@ function parseArgs(args) {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--set") {
-      const [path, value] = (args[++i] ?? "").split("=");
-      options.overrides[path] = Number(value);
+      const pair = args[++i] ?? "";
+      const [path, raw] = pair.split("=");
+      if (!path || raw === undefined)
+        fail(`--set espera caminho=valor, veio "${pair}"`);
+      options.overrides[path] = number(raw, `--set ${path}`);
     } else if (arg.startsWith("--matches=")) {
-      options.matches = Number(arg.slice(10));
+      options.matches = positiveInteger(arg.slice(10), "--matches");
     } else if (arg.startsWith("--from=")) {
-      options.from = Number(arg.slice(7));
+      options.from = positiveInteger(arg.slice(7), "--from");
     } else if (arg.startsWith("--difficulty=")) {
       options.difficulty = arg.slice(13);
+      if (!["easy", "normal", "hard"].includes(options.difficulty))
+        fail(`--difficulty deve ser easy, normal ou hard`);
     } else if (arg.startsWith("--max=")) {
-      options.maxSeconds = Number(arg.slice(6));
+      options.maxSeconds = number(arg.slice(6), "--max");
+      if (options.maxSeconds <= 0) fail("--max deve ser maior que 0");
     } else {
-      throw new Error(`Opção desconhecida: ${arg}`);
+      fail(`opção desconhecida: ${arg}`);
     }
   }
   return options;
+}
+
+// Uma medição com argumento errado pareceria válida e enganaria quem lê.
+// Melhor parar com uma mensagem clara.
+function fail(message) {
+  console.error(`Erro: ${message}`);
+  process.exit(1);
+}
+
+function number(raw, name) {
+  const value = Number(raw);
+  if (raw.trim() === "" || !Number.isFinite(value))
+    fail(`${name} deve ser um número, veio "${raw}"`);
+  return value;
+}
+
+function positiveInteger(raw, name) {
+  const value = number(raw, name);
+  if (!Number.isInteger(value) || value < 1)
+    fail(`${name} deve ser um inteiro maior que 0, veio "${raw}"`);
+  return value;
 }
 
 function print(report, order, options, ms) {
