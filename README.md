@@ -6,7 +6,27 @@ Cada gangue tem uma base que cria bonecos sozinha. As gangues diferem no ritmo: 
 
 Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriius1)). Roda inteiro no navegador, sem servidor e sem serviços pagos.
 
+**[▶ Jogar no navegador](https://siriius1.github.io/gang-wars/)** · não precisa instalar nada.
+
+![Verdes e Cinzas se enfrentando perto da base Cinza](public/screenshot.png)
+
 > Em desenvolvimento. O plano das entregas está em [docs/HANDOFF.md](docs/HANDOFF.md).
+
+## Controles
+
+| Ação                      | Como                                         |
+| ------------------------- | -------------------------------------------- |
+| Selecionar bonecos        | Arrastar com o botão esquerdo                |
+| Somar à seleção           | Shift + arrastar ou clicar                   |
+| Selecionar todos / nenhum | Ctrl+A / Esc                                 |
+| Andar ou atacar           | Botão direito (também funciona no minimapa)  |
+| Atacar andando            | F + clique (briga com quem achar no caminho) |
+| Mover a câmera            | WASD, setas ou mouse na borda da tela        |
+| Zoom                      | Roda do mouse                                |
+| Voltar para a base        | H                                            |
+| Pausar                    | P                                            |
+
+Também dá para só **assistir as IAs** jogando entre si, escolher a dificuldade e trocar o idioma (português ou inglês) no menu.
 
 ## Como rodar
 
@@ -40,6 +60,14 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 - **Reproduzível:** toda aleatoriedade vem de um gerador com semente (`src/sim/random.ts`). A mesma semente repete a partida inteira, o que ajuda a achar bugs.
 - **Equilíbrio medido, não chutado:** como o motor roda sem tela, dá para colocar as IAs jogando milhares de partidas entre si e ver a taxa de vitória de cada gangue.
 
+## Equilíbrio
+
+Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas novas, a Verde venceu 27%, a Cinza 27%, a Roxa 30% e a Vermelha 15%, com partidas de 16 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+
+## Publicação
+
+Todo push na `main` passa pelas mesmas checagens do CI e, se tudo passar, o GitHub Actions gera o build e publica no GitHub Pages (`.github/workflows/deploy.yml`). O Vite usa caminhos relativos (`base: "./"`), então o mesmo build funciona em `/gang-wars/` ou em qualquer outro endereço.
+
 ## Tecnologias
 
 - **TypeScript** com checagem estrita
@@ -47,4 +75,4 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 - **Canvas 2D** para desenhar o jogo
 - **Vitest** para os testes
 - **ESLint** e **Prettier** para padrão de código
-- **GitHub Actions** rodando lint, tipos, formatação, testes e build em todo PR
+- **GitHub Actions** rodando lint, tipos, formatação, testes e build em todo PR, e publicando no **GitHub Pages**
