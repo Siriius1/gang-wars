@@ -1,15 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { ruleTestConfig } from "./testConfig";
 import { attack, moveUnits } from "./commands";
-import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
+import { DEFAULT_CONFIG } from "./config";
 import { isInside } from "./map";
 import type { World } from "./types";
 import { addUnit, createWorld, step } from "./world";
 
-function emptyConfig(): GameConfig {
-  const config = structuredClone(DEFAULT_CONFIG);
-  for (const gang of GANG_IDS) config.gangs[gang].startingUnits = 0;
-  return config;
-}
+const emptyConfig = ruleTestConfig;
 
 function run(world: World, steps: number): void {
   for (let i = 0; i < steps; i++) step(world);
