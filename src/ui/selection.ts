@@ -6,6 +6,13 @@ import { attack, attackMove, moveUnits } from "../sim/commands";
 import { clampToMap } from "../sim/map";
 import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
 
+/**
+ * O boneco é desenhado de pé a partir do ponto dele (nos pés), então o meio
+ * do corpo fica acima. Clique e caixa medem a partir daqui; sem isso, o topo
+ * da cabeça ficava fora da área de clique.
+ */
+export const BODY_LIFT = 5;
+
 /** Bonecos do jogador dentro do retângulo entre a e b (encostar já conta). */
 export function unitsInBox(
   world: World,
@@ -24,8 +31,8 @@ export function unitsInBox(
       unit.gang === player &&
       unit.x >= left &&
       unit.x <= right &&
-      unit.y >= top &&
-      unit.y <= bottom
+      unit.y - BODY_LIFT >= top &&
+      unit.y - BODY_LIFT <= bottom
     )
       ids.push(unit.id);
   }
@@ -48,7 +55,7 @@ export function unitAt(
   let bestDistance = world.config.unit.radius + slack;
   for (const unit of world.units.values()) {
     if (!accept(unit)) continue;
-    const d = Math.hypot(unit.x - x, unit.y - y);
+    const d = Math.hypot(unit.x - x, unit.y - BODY_LIFT - y);
     if (d <= bestDistance) {
       best = unit;
       bestDistance = d;

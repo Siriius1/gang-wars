@@ -58,6 +58,14 @@ describe("seleção", () => {
     expect(unitAt(world, C + 60, C, 40, mine)?.id).toBe(near.id);
   });
 
+  it("o clique no topo da cabeça pega o boneco, que é desenhado de pé", () => {
+    const world = emptyWorld();
+    const unit = addUnit(world, "green", C, C);
+    const mine = (u: { gang: string }) => u.gang === "green";
+    // A cabeça fica ~19 acima do ponto do boneco; a folga no zoom 1 é 6.
+    expect(unitAt(world, C, C - 18, 6, mine)?.id).toBe(unit.id);
+  });
+
   it("tira da seleção quem morreu", () => {
     const world = emptyWorld();
     const unit = addUnit(world, "green", C, C);
