@@ -65,7 +65,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Equilíbrio
 
-Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas, já com a loja (as IAs também compram), a Verde venceu 30%, a Cinza 20%, a Roxa 31% e a Vermelha 20%, com partidas de 10 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 2048 partidas, já com a loja (as IAs também compram), a Verde venceu 24%, a Cinza 25%, a Roxa 23% e a Vermelha 28%, com partidas de 10 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Publicação
 

@@ -96,7 +96,18 @@ Sobre a loja (entrega 10, branch `feat/shop`):
 - A IA compra (`shop` em `ai.ts`): junta moedas para o item com o maior peso ÷ preço e só compra quando dá, sem gastar no barato da vez. A personalidade muda os pesos: a gananciosa puxa para o ataque, a caseira para a defesa e a base. A força que a IA usa para decidir (Lanchester) já conta as melhorias.
 - Tela: `src/ui/shop.ts`, painel HTML no canto de cima à direita, abre com B ou no botão. A partida não pausa. Com a loja aberta, o Esc só fecha a loja. O painel é montado uma vez e só atualizado (remontar a cada moeda trocaria o botão no meio do clique). Os botões não pegam foco, senão Espaço ou Enter comprariam de novo. O placar mostra as moedas de cada gangue, e as moedas do jogador sobem num "+N" amarelo onde ele matou.
 - Limite de bonecos: 150 (era 100). Com 100, se ninguém atacasse, todas chegavam ao teto, e 100 vermelhos são 4,8 vezes mais fortes que 100 verdes: a Verde perdia a única vantagem dela, o número. O limite por "peso" (vermelho ocupando 2,2 vagas) resolveria de vez; o Leo escolheu 150, mais simples, e a pressão do tempo (15 min) chega antes de a Vermelha encher.
-- Equilíbrio com a loja, em 256 partidas: Verde 30%, Cinza 20%, Roxa 31%, Vermelha 20% (antes: 27%, 27%, 30%, 15%). A Vermelha subiu; a Cinza caiu. Partidas de 10 min em média (antes 16): as moedas e o bônus de base aceleram o desfecho. Sem ajuste fino ainda.
+- Equilíbrio com a loja, em 256 partidas: Verde 30%, Cinza 20%, Roxa 31%, Vermelha 20% (antes: 27%, 27%, 30%, 15%). A Vermelha subiu; a Cinza caiu. Partidas de 10 min em média (antes 16): as moedas e o bônus de base aceleram o desfecho.
+- Ajuste fino depois da loja (meta: perto de 25% para todas). Cada rodada muda vida e dano da gangue na mesma porcentagem, rodando 512 partidas nas mesmas sementes (1001+) para comparar só o efeito da mudança:
+
+  | Rodada | Verde  | Cinza  | Roxa   | Vermelha | Resultado (V/C/R/Vm) |
+  | ------ | ------ | ------ | ------ | -------- | -------------------- |
+  | base   | 0      | 0      | 0      | 0        | 32 / 17 / 31 / 19    |
+  | 1      | −1,5%  | +1,5%  | −1,5%  | +1,5%    | 27 / 19 / 16 / 38    |
+  | 2      | −2%    | +4%    | −0,5%  | +0,5%    | 25 / 27 / 28 / 20    |
+  | 3      | −1,9%  | +2,9%  | −0,8%  | +1,2%    | 28 / 24 / 20 / 28    |
+  | 4      | −1,95% | +3,45% | −0,65% | +0,85%   | 27 / 25 / 22 / 26    |
+
+  A rodada 4 (ponto médio entre a 2 e a 3) ficou. Confirmação em 2048 partidas com sementes novas (5001+): Verde 23,8%, Cinza 25,0%, Roxa 23,4%, Vermelha 27,8%, sem empates, 10 min em média. Margem de erro de cerca de ±2 pontos. Roxa e Vermelha ainda são muito sensíveis: 0,3% move uns 8 pontos.
 
 Sobre a arte dos bonecos (entrega 9):
 
