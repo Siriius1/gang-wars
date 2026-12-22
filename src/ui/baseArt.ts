@@ -11,7 +11,7 @@ import purpleArt from "./assets/bases/purple.webp";
 import redArt from "./assets/bases/red.webp";
 import { logoImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
-import { drawArcher, shade } from "./sprites";
+import { drawArcher, shade, unitArt } from "./sprites";
 
 /** Lado da pintura no mundo. O prédio ocupa a parte de cima; o pátio, a de baixo. */
 const ART_SIZE = 230;
@@ -21,12 +21,26 @@ const ART_TOP = 88;
 /** Um ponto da pintura, em fração do lado (0 a 1). */
 type Spot = readonly [x: number, y: number];
 
+/**
+ * Porta por onde os bonecos saem, em fração do lado. roll: portão de enrolar
+ * (sobe); slide: portão de correr (desliza para o lado); double: porta dupla
+ * (abre do meio para fora).
+ */
+type Door = {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  kind: "roll" | "slide" | "double";
+};
+
 type BaseLook = {
   url: string;
   /** Círculo vazio do telhado, onde entra o logo (centro e raio em fração). */
   circle: { x: number; y: number; r: number };
   /** Onde o arqueiro fica, no telhado. */
   archer: Spot;
+  doors: Door[];
   /** Fogueiras (tambores, forja): chama, brasas e fumaça. */
   fires: Spot[];
   /** Chaminés que soltam fumaça. */
@@ -59,6 +73,7 @@ const LOOKS: Record<GangId, BaseLook> = {
     url: greenArt,
     circle: { x: 0.499, y: 0.25, r: 0.15 },
     archer: [0.8, 0.33],
+    doors: [{ x0: 0.375, x1: 0.625, y0: 0.555, y1: 0.69, kind: "roll" }],
     fires: [],
     chimneys: [],
     glows: [
@@ -75,6 +90,7 @@ const LOOKS: Record<GangId, BaseLook> = {
     url: grayArt,
     circle: { x: 0.499, y: 0.25, r: 0.149 },
     archer: [0.8, 0.33],
+    doors: [{ x0: 0.36, x1: 0.64, y0: 0.555, y1: 0.695, kind: "slide" }],
     fires: [[0.865, 0.735]],
     chimneys: [[0.16, 0.1]],
     glows: [
@@ -90,6 +106,7 @@ const LOOKS: Record<GangId, BaseLook> = {
     url: purpleArt,
     circle: { x: 0.499, y: 0.254, r: 0.151 },
     archer: [0.8, 0.33],
+    doors: [{ x0: 0.405, x1: 0.595, y0: 0.54, y1: 0.69, kind: "double" }],
     fires: [],
     chimneys: [],
     glows: [
@@ -107,9 +124,13 @@ const LOOKS: Record<GangId, BaseLook> = {
     url: redArt,
     circle: { x: 0.498, y: 0.254, r: 0.151 },
     archer: [0.8, 0.33],
+    doors: [
+      { x0: 0.285, x1: 0.475, y0: 0.56, y1: 0.69, kind: "double" },
+      { x0: 0.525, x1: 0.715, y0: 0.56, y1: 0.69, kind: "double" },
+    ],
     fires: [
       [0.17, 0.66],
-      [0.155, 0.745],
+      [0.15, 0.77],
       [0.875, 0.775],
     ],
     chimneys: [[0.175, 0.03]],
@@ -123,6 +144,51 @@ const LOOKS: Record<GangId, BaseLook> = {
     twinkles: [],
   },
 };
+
+/** Quantas portas a base da gangue tem. */
+export function doorCount(gang: GangId): number {
+  return LOOKS[gang].doors.length;
+}
+
+/** A soleira de uma porta no mundo: de onde o boneco sai andando. */
+export function doorStep(
+  gang: GangId,
+  base: { x: number; y: number },
+  door: number,
+): { x: number; y: number } {
+  const d = LOOKS[gang].doors[door] ?? LOOKS[gang].doors[0];
+  if (!d) return { x: base.x, y: base.y };
+  return {
+    x: base.x - ART_SIZE / 2 + ((d.x0 + d.x1) / 2) * ART_SIZE,
+    y: base.y - ART_TOP + d.y1 * ART_SIZE - 2,
+  };
+}
+
+/**
+ * Caminho de quem sai pela porta até o ponto de nascer: desce pelo pátio,
+ * sai pelo portão da cerca e, se o ponto fica para trás do prédio (bases de
+ * baixo, que olham para o centro do mapa lá em cima), contorna o lote por
+ * fora em vez de atravessar o telhado.
+ */
+export function exitPath(
+  gang: GangId,
+  base: { x: number; y: number },
+  door: number,
+  target: { x: number; y: number },
+): { x: number; y: number }[] {
+  const start = doorStep(gang, base, door);
+  const gate = { x: base.x, y: base.y - ART_TOP + ART_SIZE + 6 };
+  const path = [start, gate];
+  // Ponto de nascer acima do pé do pátio: dá a volta pelo lado dele.
+  if (target.y < gate.y - 30) {
+    const side = target.x >= base.x ? 1 : -1;
+    const sideX = base.x + side * (ART_SIZE / 2 + 16);
+    path.push({ x: sideX, y: gate.y + 4 });
+    if (target.y < base.y + 20) path.push({ x: sideX, y: target.y });
+  }
+  path.push(target);
+  return path;
+}
 
 // ------------------------------------------------------------ imagens
 
@@ -207,6 +273,8 @@ export function drawBase(
   archerFacing: number,
   damage: number,
   time: number,
+  /** Quanto cada porta está aberta (0 a 1), na ordem de LOOKS. */
+  doorsOpen: readonly number[],
 ): void {
   const look = LOOKS[gang];
   const left = x - ART_SIZE / 2;
@@ -222,6 +290,10 @@ export function drawBase(
   } else {
     drawPlaceholder(ctx, x, y, size, gang);
   }
+  look.doors.forEach((door, i) => {
+    const open = doorsOpen[i] ?? 0;
+    if (open > 0) drawOpenDoor(ctx, left, top, door, open);
+  });
 
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -247,7 +319,128 @@ export function drawBase(
   if (damage > 0.2) drawDamage(ctx, x, y, damage, time, at);
 
   const archer = at(look.archer);
-  drawArcher(ctx, archer.x, archer.y, GANG_STYLE[gang], archerFacing);
+  drawRoofArcher(ctx, archer.x, archer.y, gang, archerFacing);
+}
+
+/**
+ * O vão da porta aberta: escuro por dentro, com a luz de dentro vazando
+ * para o chão. A pintura tem a porta fechada; abrir é cobrir a parte da
+ * porta que já saiu do caminho.
+ */
+function drawOpenDoor(
+  ctx: CanvasRenderingContext2D,
+  left: number,
+  top: number,
+  door: Door,
+  open: number,
+): void {
+  const x0 = left + door.x0 * ART_SIZE;
+  const x1 = left + door.x1 * ART_SIZE;
+  const y0 = top + door.y0 * ART_SIZE;
+  const y1 = top + door.y1 * ART_SIZE;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  // Suaviza: começa e termina devagar.
+  const t = open * open * (3 - 2 * open);
+  let rx = x0;
+  let ry = y0;
+  let rw = w;
+  let rh = h;
+  if (door.kind === "roll") {
+    rh = h * t;
+    ry = y1 - rh;
+  } else if (door.kind === "slide") {
+    rw = w * t;
+  } else {
+    rw = w * t;
+    rx = x0 + (w - rw) / 2;
+  }
+  if (rw < 0.5 || rh < 0.5) return;
+
+  const inside = ctx.createLinearGradient(0, ry, 0, y1);
+  inside.addColorStop(0, "rgba(8,7,6,0.97)");
+  inside.addColorStop(0.65, "rgba(30,20,12,0.95)");
+  inside.addColorStop(1, "rgba(120,72,30,0.9)");
+  ctx.fillStyle = inside;
+  ctx.fillRect(rx, ry, rw, rh);
+  // Batente: uma linha escura em volta do vão.
+  ctx.strokeStyle = "rgba(0,0,0,0.6)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+
+  // Luz de dentro no chão, na frente da porta.
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = 0.45 * t;
+  const s = w * 1.6;
+  ctx.drawImage(
+    glowSprite("#ffb050"),
+    x0 + w / 2 - s / 2,
+    y1 - s * 0.35,
+    s,
+    s * 0.7,
+  );
+  ctx.restore();
+}
+
+/** O arqueiro do telhado com a arte do boneco da gangue e um arco na mão. */
+function drawRoofArcher(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  gang: GangId,
+  facing: number,
+): void {
+  const art = unitArt(gang);
+  if (!art) {
+    drawArcher(ctx, x, y, GANG_STYLE[gang], facing);
+    return;
+  }
+  const h = 30;
+  const w = (h * art.naturalWidth) / art.naturalHeight;
+  const fx = Math.cos(facing);
+  const fy = Math.sin(facing);
+  const side = fx >= 0 ? 1 : -1;
+  const feetY = y + 9;
+
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.beginPath();
+  ctx.ellipse(x, feetY, 8, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arco atrás do corpo quando mira para cima; na frente, para baixo.
+  const bowX = x + fx * 7;
+  const bowY = feetY - h * 0.55 + fy * 5;
+  const drawBow = (): void => {
+    ctx.strokeStyle = "#15171c";
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.arc(bowX, bowY, 9, facing - 1.15, facing + 1.15);
+    ctx.stroke();
+    ctx.strokeStyle = "#a5692f";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(240,240,240,0.85)";
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(
+      bowX + Math.cos(facing - 1.15) * 9,
+      bowY + Math.sin(facing - 1.15) * 9,
+    );
+    ctx.lineTo(
+      bowX + Math.cos(facing + 1.15) * 9,
+      bowY + Math.sin(facing + 1.15) * 9,
+    );
+    ctx.stroke();
+  };
+  if (fy < 0) drawBow();
+  ctx.save();
+  ctx.translate(x, feetY);
+  // A arte olha para a direita; vira no espelho quando mira à esquerda.
+  ctx.scale(side, 1);
+  ctx.drawImage(art, -w / 2, -h, w, h);
+  ctx.restore();
+  if (fy >= 0) drawBow();
 }
 
 /** Enquanto a pintura carrega: um bloco simples na cor da gangue. */
