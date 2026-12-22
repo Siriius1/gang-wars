@@ -11,14 +11,19 @@
 //    bastante, escolhe um alvo e passa a atacar. Para atacar uma base de pé,
 //    exige força extra, a não ser que outra gangue já esteja cercando a
 //    mesma base; e todos tendem a ir contra quem estiver disparado na frente.
+// Antes disso, passa na loja: junta moedas para o item de que mais gosta e
+// compra quando dá.
 
 import { attackMove, moveUnits } from "./commands";
 import {
   GANG_IDS,
+  UPGRADE_IDS,
   type AiLevel,
   type Difficulty,
   type GameConfig,
+  type UpgradeId,
 } from "./config";
+import { buyUpgrade, nextOffer, unitDps, unitMaxHp } from "./economy";
 import type { GangId, Unit, Vec, World } from "./types";
 import { secondsToSteps } from "./world";
 
@@ -40,6 +45,8 @@ export type Ai = {
   /** Pesos da escolha do alvo, sorteados com a personalidade. */
   greed: number;
   homeliness: number;
+  /** Quanto esta IA gosta de cada linha da loja. */
+  shopWeights: Record<UpgradeId, number>;
 };
 
 export function createAi(
@@ -69,6 +76,17 @@ export function createAi(
     Math.round(settings.reinforceBatch * pick(traits.patience)),
   );
   settings.retreatRatio *= pick(traits.stubbornness);
+  // A gananciosa puxa para o ataque; a caseira, para a defesa e a base.
+  const base = settings.shopWeights;
+  const shopWeights: Record<UpgradeId, number> = {
+    attack: base.attack * greed,
+    defense: base.defense * homeliness,
+    speed: base.speed,
+    recruit: base.recruit,
+    wall: base.wall * homeliness,
+    watchmen: base.watchmen * homeliness,
+    firstAid: base.firstAid * homeliness,
+  };
   return {
     gang,
     settings,
@@ -78,6 +96,7 @@ export function createAi(
     attackRatio,
     greed,
     homeliness,
+    shopWeights,
   };
 }
 
@@ -103,12 +122,13 @@ export function power(world: World, units: readonly Unit[]): number {
   let dps = 0;
   for (const unit of units) {
     hp += unit.hp;
-    dps += world.config.gangs[unit.gang].dps;
+    dps += unitDps(world, unit.gang);
   }
   return hp * dps;
 }
 
 function think(world: World, ai: Ai): void {
+  shop(world, ai);
   const mine = unitsOf(world, ai.gang);
   if (mine.length === 0) return;
   const rally = rallyPoint(world, ai, mine);
@@ -275,6 +295,34 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
   attackMove(world, ids(mine), to.x, to.y);
 }
 
+/**
+ * Escolhe o item com o maior peso ÷ preço, entre tudo o que ainda está à
+ * venda, e compra se já tiver as moedas. Se não tiver, guarda: não gasta
+ * no item barato da vez, senão nunca chegaria nos caros.
+ */
+function shop(world: World, ai: Ai): void {
+  let wanted: UpgradeId | null = null;
+  let bestScore = 0;
+  for (const id of UPGRADE_IDS) {
+    const offer = nextOffer(world, ai.gang, id);
+    if (!offer) continue;
+    // Sem base, melhoria de base não serve para nada.
+    if (world.bases[ai.gang].destroyed && isBaseUpgrade(id)) continue;
+    const score = ai.shopWeights[id] / offer.price;
+    if (score > bestScore) {
+      wanted = id;
+      bestScore = score;
+    }
+  }
+  if (wanted) buyUpgrade(world, ai.gang, wanted);
+}
+
+function isBaseUpgrade(id: UpgradeId): boolean {
+  return (
+    id === "wall" || id === "watchmen" || id === "firstAid" || id === "recruit"
+  );
+}
+
 // --------------------------------------------------------------- apoio
 
 /**
@@ -307,7 +355,7 @@ function leaderOf(world: World, ai: Ai): GangId | null {
 function minimumArmy(world: World, ai: Ai): number {
   const stats = world.config.gangs[ai.gang];
   const count = ai.settings.minArmySeconds / stats.spawnInterval;
-  return count * stats.hp * (count * stats.dps);
+  return count * unitMaxHp(world, ai.gang) * (count * unitDps(world, ai.gang));
 }
 
 function unitsOf(world: World, gang: GangId): Unit[] {

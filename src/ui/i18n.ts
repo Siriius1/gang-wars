@@ -2,7 +2,7 @@
 // ?lang=en no endereço força um idioma. Na primeira visita, vale o idioma
 // do navegador.
 
-import type { Difficulty } from "../sim/config";
+import type { Difficulty, UpgradeId } from "../sim/config";
 import type { GangId } from "../sim/types";
 
 export type Lang = "pt" | "en";
@@ -25,6 +25,18 @@ export type Strings = {
   pressureOn: string;
   /** Linhas da dica de controles. */
   hint: string[];
+
+  // Loja
+  coins: (amount: number) => string;
+  shop: string;
+  /** Um nome por nível de cada linha da loja. */
+  upgradeNames: Record<UpgradeId, string[]>;
+  /** O efeito de um nível, a partir do valor dele na configuração. */
+  upgradeEffect: Record<UpgradeId, (value: number) => string>;
+  groupAttack: string;
+  groupDefense: string;
+  groupBase: string;
+  maxed: string;
 
   // Menu
   tagline: string;
@@ -77,8 +89,32 @@ export const STRINGS: Record<Lang, Strings> = {
     hint: [
       "Arrastar: selecionar · Shift: somar · Ctrl+A: todos",
       "Botão direito: andar ou atacar (também no minimapa) · F + clique: atacar andando",
-      "WASD ou setas: câmera · roda: zoom · H: voltar para a base · Esc: pausa",
+      "WASD ou setas: câmera · roda: zoom · H: voltar para a base · B: loja · Esc: pausa",
     ],
+    coins: (n) => (n === 1 ? "1 moeda" : `${n} moedas`),
+    shop: "Loja",
+    upgradeNames: {
+      attack: ["Luva de couro", "Soco inglês", "Soco inglês com espinhos"],
+      defense: ["Jaqueta jeans", "Jaqueta de couro", "Colete"],
+      speed: ["Tênis", "Tênis de corrida"],
+      recruit: ["Recrutamento"],
+      wall: ["Muro reforçado"],
+      watchmen: ["Vigias treinados"],
+      firstAid: ["Kit de primeiros socorros"],
+    },
+    upgradeEffect: {
+      attack: (v) => `+${pct(v)} de dano`,
+      defense: (v) => `+${pct(v)} de vida`,
+      speed: (v) => `+${pct(v)} de velocidade`,
+      recruit: (v) => `nascem ${pct(v)} mais rápido`,
+      wall: (v) => `+${pct(v)} de vida da base`,
+      watchmen: (v) => `+${pct(v)} de dano dos arqueiros`,
+      firstAid: (v) => `curam ${v} de vida/s perto da base`,
+    },
+    groupAttack: "Ataque",
+    groupDefense: "Defesa e mobilidade",
+    groupBase: "Base",
+    maxed: "Máximo",
     tagline: "Quatro gangues, uma plataforma, só no soco.",
     chooseGang: "Escolha sua gangue",
     difficulty: "Dificuldade",
@@ -123,8 +159,32 @@ export const STRINGS: Record<Lang, Strings> = {
     hint: [
       "Drag: select · Shift: add · Ctrl+A: all",
       "Right click: move or attack (also on the minimap) · F + click: attack-move",
-      "WASD or arrows: camera · wheel: zoom · H: back to base · Esc: pause",
+      "WASD or arrows: camera · wheel: zoom · H: back to base · B: shop · Esc: pause",
     ],
+    coins: (n) => (n === 1 ? "1 coin" : `${n} coins`),
+    shop: "Shop",
+    upgradeNames: {
+      attack: ["Leather glove", "Brass knuckles", "Spiked brass knuckles"],
+      defense: ["Denim jacket", "Leather jacket", "Vest"],
+      speed: ["Sneakers", "Running shoes"],
+      recruit: ["Recruitment"],
+      wall: ["Reinforced wall"],
+      watchmen: ["Trained lookouts"],
+      firstAid: ["First aid kit"],
+    },
+    upgradeEffect: {
+      attack: (v) => `+${pct(v)} damage`,
+      defense: (v) => `+${pct(v)} health`,
+      speed: (v) => `+${pct(v)} speed`,
+      recruit: (v) => `spawn ${pct(v)} faster`,
+      wall: (v) => `+${pct(v)} base health`,
+      watchmen: (v) => `+${pct(v)} archer damage`,
+      firstAid: (v) => `heal ${v} health/s near the base`,
+    },
+    groupAttack: "Attack",
+    groupDefense: "Defense and mobility",
+    groupBase: "Base",
+    maxed: "Maxed",
     tagline: "Four gangs, one platform, fists only.",
     chooseGang: "Choose your gang",
     difficulty: "Difficulty",
@@ -153,6 +213,11 @@ export const STRINGS: Record<Lang, Strings> = {
 export function detectLang(param: string | null, browser: string): Lang {
   if (param === "pt" || param === "en") return param;
   return browser.toLowerCase().startsWith("pt") ? "pt" : "en";
+}
+
+/** 0,25 vira "25%". */
+function pct(value: number): string {
+  return `${Math.round(value * 100)}%`;
 }
 
 /** 754 segundos viram "12:34". */

@@ -10,10 +10,16 @@ import { DEFAULT_CONFIG, type GameConfig } from "./config";
 export function ruleTestConfig(): GameConfig {
   const config = structuredClone(DEFAULT_CONFIG);
   config.gangs = {
-    green: { spawnInterval: 1.5, hp: 40, dps: 6, startingUnits: 0 },
-    gray: { spawnInterval: 3, hp: 80, dps: 12, startingUnits: 0 },
-    purple: { spawnInterval: 4.5, hp: 120, dps: 18, startingUnits: 0 },
-    red: { spawnInterval: 6, hp: 160, dps: 24, startingUnits: 0 },
+    green: { spawnInterval: 1.5, hp: 40, dps: 6, startingUnits: 0, bounty: 1 },
+    gray: { spawnInterval: 3, hp: 80, dps: 12, startingUnits: 0, bounty: 2 },
+    purple: {
+      spawnInterval: 4.5,
+      hp: 120,
+      dps: 18,
+      startingUnits: 0,
+      bounty: 3,
+    },
+    red: { spawnInterval: 6, hp: 160, dps: 24, startingUnits: 0, bounty: 4 },
   };
   config.personality = {
     caution: [1, 1],

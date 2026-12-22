@@ -16,6 +16,7 @@ import { clampCamera, screenToWorld, type Camera, type View } from "./camera";
 import { Effects } from "./effects";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
+import { createShop, type Shop } from "./shop";
 import { minimapToWorld } from "./minimap";
 import {
   createOrderInput,
@@ -108,6 +109,10 @@ export function createMatch(
           minimap: (sx, sy) => minimapToWorld(view, world.map.size, sx, sy),
         })
       : null;
+
+  // A loja é só de quem joga.
+  const shop: Shop | null =
+    mode === "play" ? createShop(world, player, text) : null;
 
   const selected = new Set<number>();
   const markers = new Markers();
@@ -220,6 +225,7 @@ export function createMatch(
         setCursor(aiming ? "crosshair" : "default");
       }
 
+      shop?.update();
       effects.trackTargets(world);
       draw({
         world,
@@ -243,6 +249,7 @@ export function createMatch(
     dispose() {
       input?.dispose();
       orders?.dispose();
+      shop?.dispose();
       setCursor("default");
     },
   };

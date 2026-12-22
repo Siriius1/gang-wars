@@ -17,6 +17,8 @@ body {
 .screens {
   position: fixed;
   inset: 0;
+  /* Acima da loja: a pausa e o fim de partida cobrem tudo. */
+  z-index: 2;
   pointer-events: none;
   font-family: system-ui, sans-serif;
   color: #eceef2;
@@ -281,4 +283,113 @@ button:focus-visible {
   height: 10px;
   margin-right: 8px;
   border-radius: 50%;
+}
+
+/* ------------------------------------------------------------- loja */
+
+.shop {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  font-family: system-ui, sans-serif;
+  color: #eceef2;
+  user-select: none;
+}
+
+.shop-toggle {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(14, 15, 19, 0.82);
+  color: #ffd23f;
+  font:
+    700 13px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.shop-toggle:hover,
+.shop-toggle[aria-expanded="true"] {
+  background: rgba(30, 32, 40, 0.95);
+}
+
+.shop-panel {
+  width: 300px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(16, 17, 22, 0.92);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.shop-panel h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+.shop-panel h3 {
+  margin: 12px 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #a4aab5;
+}
+
+.shop-row {
+  display: grid;
+  grid-template-columns: 30px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.shop-pips {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: #ffd23f;
+}
+
+.shop-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shop-info strong {
+  font-size: 13px;
+}
+
+.shop-effect {
+  font-size: 12px;
+  color: #a4aab5;
+}
+
+.shop-buy {
+  min-width: 64px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: #ffd23f;
+  color: #1d1f24;
+  font:
+    800 13px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+
+.shop-buy:hover:not(:disabled) {
+  background: #ffe07a;
+}
+
+.shop-buy:disabled {
+  background: rgba(255, 255, 255, 0.1);
+  color: #7d828c;
+  cursor: default;
 }
