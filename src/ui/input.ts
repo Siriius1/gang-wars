@@ -11,6 +11,24 @@ const PAN_SPEED = 900;
 /** Distância da borda da tela que faz a câmera andar. */
 const EDGE = 10;
 
+/**
+ * Para que lado a câmera anda com o mouse nesta posição: -1, 0 ou 1 em cada
+ * eixo. Posições fora da tela contam como borda, porque o mouse que saiu da
+ * janela por um lado fica lembrado ali.
+ */
+export function edgeDirection(
+  mouse: { x: number; y: number },
+  view: View,
+): { dx: number; dy: number } {
+  let dx = 0;
+  let dy = 0;
+  if (mouse.x < EDGE) dx -= 1;
+  if (mouse.x > view.width - EDGE) dx += 1;
+  if (mouse.y < EDGE) dy -= 1;
+  if (mouse.y > view.height - EDGE) dy += 1;
+  return { dx, dy };
+}
+
 export type CameraInput = {
   update(camera: Camera, view: View, seconds: number): Camera;
   /** Se o jogador mexeu na câmera alguma vez (para esconder a dica). */
@@ -52,6 +70,8 @@ export function createCameraInput(
     keys.delete(e.key.toLowerCase());
   };
   const onBlur = (): void => {
+    // Clicar em outro programa ou trocar de aba para a câmera.
+    mouse = null;
     keys.clear();
     dragging = false;
     minimapDrag = false;
@@ -66,8 +86,11 @@ export function createCameraInput(
     if (minimapDrag)
       jumpTo = minimapToWorld(lastView, mapSize, p.x, p.y) ?? jumpTo;
   };
-  const onLeave = (): void => {
-    mouse = null;
+  const onLeave = (e: MouseEvent): void => {
+    // Fora da janela o navegador não avisa mais onde o mouse está. Guardamos
+    // o ponto de saída: se ele saiu por uma borda, a câmera continua andando
+    // para aquele lado até o mouse voltar (ou a janela perder o foco).
+    mouse = local(e);
   };
   const onDown = (e: MouseEvent): void => {
     const p = local(e);
@@ -127,10 +150,9 @@ export function createCameraInput(
       if (keys.has("w") || keys.has("arrowup")) dy -= 1;
       if (keys.has("s") || keys.has("arrowdown")) dy += 1;
       if (mouse && !dragging && !minimapDrag) {
-        if (mouse.x < EDGE) dx -= 1;
-        if (mouse.x > view.width - EDGE) dx += 1;
-        if (mouse.y < EDGE) dy -= 1;
-        if (mouse.y > view.height - EDGE) dy += 1;
+        const edge = edgeDirection(mouse, view);
+        dx += edge.dx;
+        dy += edge.dy;
       }
       if (dx || dy) {
         const length = Math.hypot(dx, dy);
