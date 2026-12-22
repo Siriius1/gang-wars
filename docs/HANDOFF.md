@@ -113,7 +113,7 @@ Sobre os menus (entrega 6):
 - Menus em HTML/CSS por cima do canvas (`src/ui/menu.ts`), não desenhados no canvas: botões, foco e teclado vêm prontos. Textos entram com `textContent`, nunca `innerHTML`.
 - Menu inicial: escolha da gangue (cartões com o boneco desenhado pelo mesmo código do jogo e barras de nascer, vida e soco), dificuldade, idioma, Jogar e Assistir as IAs. Atrás do menu roda uma partida só de IAs, com o mapa inteiro na tela (modo `showcase`).
 - As escolhas ficam no `localStorage` (`src/ui/settings.ts`), conferidas campo a campo ao ler. `?lang` no endereço ainda força o idioma; `?watch` pula o menu.
-- P pausa (e trocar de aba pausa sozinho). Na pausa: Continuar ou Sair para o menu.
+- Esc pausa (com o atacar andando armado, o primeiro Esc só cancela). Trocar de aba ou de programa **não** pausa: com a aba escondida o navegador para o `requestAnimationFrame`, e um `setInterval` em `loop.ts` roda os passos atrasados (até 70 s por chamada, porque o Chrome segura timers de aba escondida). Na pausa: Continuar ou Sair para o menu.
 - Fim: vitória, derrota ou resultado (quem assistiu), com tempo e tabela (classificação, nasceram, morreram). Se o jogador cai antes do fim, pode continuar assistindo.
 - Dificuldade (`aiLevels` em `config.ts`): muda só o comportamento da IA (tempo de reação, ousadia, tamanho do grupo de reforço, teimosia para recuar e foco no jogador). No difícil a IA prefere atacar o jogador; no fácil, evita.
 - `src/ui/match.ts` junta tudo de uma partida na tela; o app cria uma nova a cada Jogar e descarta a anterior com `dispose()`.
@@ -131,7 +131,7 @@ Sobre a IA (entrega 5):
 
 Sobre a seleção e as ordens:
 
-- Botão esquerdo: clique seleciona um boneco, arrastar seleciona vários; Shift soma (no clique, tira se já estava). Ctrl+A seleciona todos, Esc limpa.
+- Botão esquerdo: clique seleciona um boneco, arrastar seleciona vários; Shift soma (no clique, tira se já estava). Ctrl+A seleciona todos (o Esc virou a pausa; para limpar, clique no chão).
 - Botão direito: ataca o inimigo (boneco ou base) sob o cursor, senão anda até o ponto. Vale também no minimapa. O cursor vira mira sobre um inimigo.
 - A lógica fica em `src/ui/selection.ts`, sem navegador (testada). O `orderInput.ts` só traduz mouse e teclado em ações, e o `app.ts` aplica uma vez por quadro.
 - A folga do clique é de 6 px de tela convertidos para o mundo, então acertar um boneco é igualmente fácil com qualquer zoom.

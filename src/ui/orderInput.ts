@@ -4,7 +4,8 @@
 // - botão direito: anda até o ponto ou ataca o inimigo sob o cursor
 //   (também vale no minimapa);
 // - F e depois clique esquerdo: atacar andando (Esc ou botão direito cancela);
-// - Ctrl+A seleciona todos; Esc limpa.
+// - Ctrl+A seleciona todos.
+// Fora isso, o Esc é a pausa (app.ts).
 // O atacar andando dos RTS costuma ser A + clique, mas aqui o A já move a
 // câmera (WASD), então ficou o F, de "fight".
 // Como na câmera, os eventos só anotam ações; o app aplica uma vez por quadro.
@@ -19,8 +20,7 @@ export type OrderAction =
   | { kind: "click"; at: Vec; additive: boolean }
   | { kind: "command"; at: Vec }
   | { kind: "attackMove"; at: Vec }
-  | { kind: "all" }
-  | { kind: "clear" };
+  | { kind: "all" };
 
 export type OrderInput = {
   /** Retângulo sendo arrastado agora, em coordenadas do mundo. */
@@ -113,10 +113,11 @@ export function createOrderInput(
     }
     if (e.ctrlKey || e.metaKey) return;
     if (e.key.toLowerCase() === "f") armed = true;
-    if (e.key === "Escape") {
-      // O primeiro Esc só cancela o atacar andando; o segundo limpa a seleção.
-      if (armed) armed = false;
-      else actions.push({ kind: "clear" });
+    if (e.key === "Escape" && armed) {
+      // Com o atacar andando armado, o Esc só cancela. O preventDefault avisa
+      // o app (que escuta depois, na window) para não pausar com esse Esc.
+      armed = false;
+      e.preventDefault();
     }
   };
   const onBlur = (): void => {
@@ -129,7 +130,9 @@ export function createOrderInput(
   canvas.addEventListener("mouseleave", onLeave);
   // Soltar fora do canvas também termina o arrasto.
   window.addEventListener("mouseup", onUp);
-  window.addEventListener("keydown", onKeyDown);
+  // No document, e não na window: o evento passa pelo document antes de
+  // chegar à window, então este Esc é tratado antes do Esc da pausa.
+  document.addEventListener("keydown", onKeyDown);
   window.addEventListener("blur", onBlur);
 
   return {
@@ -149,7 +152,7 @@ export function createOrderInput(
       canvas.removeEventListener("mousemove", onMove);
       canvas.removeEventListener("mouseleave", onLeave);
       window.removeEventListener("mouseup", onUp);
-      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("blur", onBlur);
     },
   };

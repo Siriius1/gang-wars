@@ -14,12 +14,25 @@ export const STEP_MS = 1000 / STEPS_PER_SECOND;
  */
 export const MAX_FRAME_MS = 250;
 
+/**
+ * Com a aba escondida o navegador para de desenhar, mas a partida não pode
+ * parar. Um timer roda os passos atrasados; o Chrome só o chama ~1 vez por
+ * segundo (e ~1 vez por minuto depois de 5 minutos escondida), então aqui o
+ * limite é bem maior. Ele ainda existe para a aba não travar ao voltar de
+ * um computador que dormiu.
+ */
+export const MAX_HIDDEN_MS = 70_000;
+
+/** Intervalo do timer da aba escondida. */
+const HIDDEN_TICK_MS = 1000;
+
 /** Quantos passos rodar com o tempo acumulado e quanto tempo sobra. */
 export function consumeSteps(
   accumulator: number,
   elapsedMs: number,
+  maxMs = MAX_FRAME_MS,
 ): { steps: number; accumulator: number } {
-  const total = accumulator + Math.min(Math.max(elapsedMs, 0), MAX_FRAME_MS);
+  const total = accumulator + Math.min(Math.max(elapsedMs, 0), maxMs);
   const steps = Math.floor(total / STEP_MS);
   return { steps, accumulator: total - steps * STEP_MS };
 }
@@ -39,19 +52,32 @@ export function startLoop(handlers: LoopHandlers): () => void {
   let last = performance.now();
   let id = 0;
 
-  const tick = (now: number): void => {
+  const advance = (now: number, maxMs: number): void => {
     const elapsed = now - last;
     last = now;
-    const result = consumeSteps(accumulator, elapsed);
+    const result = consumeSteps(accumulator, elapsed, maxMs);
     accumulator = result.accumulator;
     for (let i = 0; i < result.steps; i++) handlers.step();
     handlers.frame(
       accumulator / STEP_MS,
       Math.min(Math.max(elapsed, 0), MAX_FRAME_MS) / 1000,
     );
+  };
+
+  const tick = (now: number): void => {
+    advance(now, MAX_FRAME_MS);
     id = requestAnimationFrame(tick);
+  };
+  // Aba visível: quem manda é o requestAnimationFrame, e o timer não faz nada.
+  // Aba escondida: o requestAnimationFrame para, e o timer segue a partida.
+  const hiddenTick = (): void => {
+    if (document.hidden) advance(performance.now(), MAX_HIDDEN_MS);
   };
 
   id = requestAnimationFrame(tick);
-  return () => cancelAnimationFrame(id);
+  const timer = setInterval(hiddenTick, HIDDEN_TICK_MS);
+  return () => {
+    cancelAnimationFrame(id);
+    clearInterval(timer);
+  };
 }
