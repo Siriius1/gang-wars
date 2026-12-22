@@ -84,7 +84,6 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
 - Números do arqueiro da base (alcance, dano, se pode morrer).
-- A Vermelha ficou um pouco acima no teste de equilíbrio (27,8% em 2048 partidas; meta 25%). Dá para afinar mais, mas o resultado é muito sensível (veja a loja, na entrega 10).
 
 ## Próximo passo
 
@@ -114,7 +113,7 @@ Entrega 13 (cidade no motor), branch `feat/city-engine`:
   | 4      | −0,5% | +0,6% | +1%   | −0,3%    | 24,4 / 29,1 / 23,6 / 22,9 |
   | 5      | −0,5% | +0,3% | +1%   | −0,3%    | 26,0 / 26,6 / 24,4 / 22,9 |
 
-  A rodada 5 ficou: Verde 43,9 / 6,634, Cinza 59,97 / 9,048, Roxa 79,27 / 11,891, Vermelha 98,94 / 14,941 (vida / dano por segundo).
+  A rodada 5 ficou: Verde 43,9 / 6,634, Cinza 59,97 / 9,048, Roxa 79,27 / 11,891, Vermelha 98,94 / 14,941 (vida / dano por segundo). Confirmação em 2048 partidas com sementes novas (5001+): Verde 25,8%, Cinza 24,2%, Roxa 25,9%, Vermelha 24,0%, 10 min em média. Melhor que antes da cidade (a Vermelha ficava em 27,8%).
 
 - Imagens de prédio em `src/ui/assets/buildings/` são usadas sozinhas, pelo nome: `5x5-qualquer.webp` serve para os prédios de 5 × 5 casas. Sem imagem, vale o prédio desenhado em código.
 

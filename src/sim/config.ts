@@ -186,7 +186,7 @@ export type GameConfig = {
 // equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
 // HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%;
 // com a loja e o limite de 150, depois do reajuste fino, em 2048 partidas:
-// 24%, 25%, 23% e 28%. Reajustado de novo na cidade (entrega 13).
+// 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
