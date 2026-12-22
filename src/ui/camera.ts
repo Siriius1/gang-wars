@@ -80,10 +80,15 @@ export function clampCamera(camera: Camera, mapSize: number): Camera {
 }
 
 /** Retângulo do mundo que aparece na tela. */
-export function visibleBounds(
-  camera: Camera,
-  view: View,
-): { left: number; top: number; right: number; bottom: number } {
+/** Retângulo do mundo, nas bordas. */
+export type Bounds = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
+
+export function visibleBounds(camera: Camera, view: View): Bounds {
   const halfWidth = view.width / 2 / camera.zoom;
   const halfHeight = view.height / 2 / camera.zoom;
   return {

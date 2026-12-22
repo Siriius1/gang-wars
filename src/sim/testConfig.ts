@@ -2,6 +2,8 @@
 // segundo", "a IA ataca quem é mais fraco"...). Os números das gangues ficam
 // fixos e redondos aqui, para um ajuste de equilíbrio no config.ts não
 // quebrar teste que não tem nada a ver com equilíbrio.
+// Sem prédios na cidade (o caminho pelas ruas tem testes próprios, em
+// nav.test.ts e city.test.ts).
 // Sem bonecos iniciais (cada teste monta a sua cena) e com personalidade
 // neutra nas IAs, para o comportamento testado não depender do sorteio.
 
@@ -9,6 +11,7 @@ import { DEFAULT_CONFIG, type GameConfig } from "./config";
 
 export function ruleTestConfig(): GameConfig {
   const config = structuredClone(DEFAULT_CONFIG);
+  config.map.buildings = false;
   config.gangs = {
     green: { spawnInterval: 1.5, hp: 40, dps: 6, startingUnits: 0, bounty: 1 },
     gray: { spawnInterval: 3, hp: 80, dps: 12, startingUnits: 0, bounty: 2 },

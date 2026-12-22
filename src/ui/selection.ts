@@ -3,7 +3,7 @@
 // estas funções podem ser testadas sem navegador.
 
 import { attack, attackMove, moveUnits } from "../sim/commands";
-import { clampToMap } from "../sim/map";
+import { walkablePoint } from "../sim/nav";
 import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
 
 /**
@@ -111,7 +111,7 @@ export function command(
   moveUnits(world, ids, x, y);
   return {
     kind: "move",
-    at: clampToMap(world.map, x, y, world.config.unit.radius),
+    at: walkablePoint(world.map, world.city, x, y, world.config.unit.radius),
   };
 }
 
@@ -137,7 +137,7 @@ export function attackMoveCommand(
   attackMove(world, ids, x, y);
   return {
     kind: "attackMove",
-    at: clampToMap(world.map, x, y, world.config.unit.radius),
+    at: walkablePoint(world.map, world.city, x, y, world.config.unit.radius),
   };
 }
 

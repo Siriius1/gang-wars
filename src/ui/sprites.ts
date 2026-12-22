@@ -1,4 +1,4 @@
-// Desenho dos bonecos, das bases e do chão. Tudo em pixels do mundo: o
+// Desenho dos bonecos e dos escombros das bases. Tudo em pixels do mundo: o
 // renderer já aplicou a câmera antes de chamar estas funções.
 
 import { createRandom } from "../sim/random";
@@ -15,68 +15,6 @@ import {
   type PartName,
   type Point,
 } from "./rig";
-
-// ------------------------------------------------------------------ chão
-
-/**
- * Um ladrilho de concreto desenhado uma vez numa imagem guardada e repetido
- * como padrão. Desenhar as manchas e rachaduras do mapa inteiro a cada
- * quadro seria muito caro.
- */
-export function createFloorPattern(
-  ctx: CanvasRenderingContext2D,
-): CanvasPattern | null {
-  const size = 256;
-  const tile = document.createElement("canvas");
-  tile.width = size;
-  tile.height = size;
-  const t = tile.getContext("2d");
-  if (!t) return null;
-
-  t.fillStyle = "#3d414a";
-  t.fillRect(0, 0, size, size);
-
-  // Manchas: semente fixa, para o chão ser sempre o mesmo.
-  const random = createRandom(2024);
-  for (let i = 0; i < 260; i++) {
-    const light = random.next() < 0.5;
-    t.fillStyle = light ? "rgba(255,255,255,0.035)" : "rgba(0,0,0,0.07)";
-    const r = 1 + random.next() * 6;
-    t.beginPath();
-    t.arc(random.next() * size, random.next() * size, r, 0, Math.PI * 2);
-    t.fill();
-  }
-
-  // Juntas das placas de concreto.
-  t.strokeStyle = "rgba(0,0,0,0.14)";
-  t.lineWidth = 2;
-  t.strokeRect(1, 1, size - 2, size - 2);
-  t.beginPath();
-  t.moveTo(size / 2, 0);
-  t.lineTo(size / 2, size);
-  t.moveTo(0, size / 2);
-  t.lineTo(size, size / 2);
-  t.stroke();
-  t.strokeStyle = "rgba(255,255,255,0.04)";
-  t.lineWidth = 1;
-  t.strokeRect(3, 3, size - 6, size - 6);
-
-  // Uma rachadura.
-  t.strokeStyle = "rgba(0,0,0,0.25)";
-  t.lineWidth = 1.2;
-  t.beginPath();
-  let x = 40;
-  let y = 170;
-  t.moveTo(x, y);
-  for (let i = 0; i < 6; i++) {
-    x += 8 + random.next() * 10;
-    y += (random.next() - 0.5) * 14;
-    t.lineTo(x, y);
-  }
-  t.stroke();
-
-  return ctx.createPattern(tile, "repeat");
-}
 
 // --------------------------------------------------------------- bonecos
 

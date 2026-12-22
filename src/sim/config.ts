@@ -77,6 +77,11 @@ export type GameConfig = {
     cornerCut: number;
     /** Distância de cada base ao centro, em fração do lado, nos dois eixos. */
     baseOffset: number;
+    /**
+     * Se a cidade tem prédios. Sem eles, sobram só as ruas: os testes de
+     * regra usam assim, para medir a regra sem depender do traçado.
+     */
+    buildings: boolean;
   };
   gangs: Record<GangId, GangStats>;
   unit: {
@@ -186,7 +191,7 @@ export type GameConfig = {
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
-  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31 },
+  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31, buildings: true },
   gangs: {
     green: {
       spawnInterval: 1.5,
