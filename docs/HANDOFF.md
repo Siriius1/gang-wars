@@ -74,17 +74,27 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 7. **Equilíbrio:** o teste das IAs jogando entre si, para ajustar os números.
 8. **Publicar no GitHub Pages**, para qualquer um jogar no navegador (bom para o portfólio).
 9. **Arte dos bonecos:** uma imagem por gangue, animada pelo código.
-10. **Loja:** moedas por boneco e por base derrubada, melhorias para a gangue inteira, IA comprando. Limite de bonecos sobe para 150.
+10. **Loja:** moedas por boneco e por base derrubada, melhorias para a gangue inteira, IA comprando. Limite de bonecos sobe para 150. Depois, ajuste fino do equilíbrio (#14).
+11. **Ajustes rápidos:** botão de tela cheia, foto nova do README, GitHub Actions nas versões com Node 24.
+12. **Visual das bases e da loja (próxima):** bases bonitas de verdade, logo de cada gangue e loja caprichada, com imagem de cada item.
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
 - Números do arqueiro da base (alcance, dano, se pode morrer).
-- A Vermelha ficou um pouco abaixo no teste de equilíbrio (15%). Dá para afinar mais, mas o resultado é muito sensível (veja a entrega 7).
+- A Vermelha ficou um pouco acima no teste de equilíbrio (27,8% em 2048 partidas; meta 25%). Dá para afinar mais, mas o resultado é muito sensível (veja a loja, na entrega 10).
 - Arte das bases e do chão, no mesmo estilo dos bonecos.
 
 ## Próximo passo
 
-Entregas 1 a 9 mescladas na `main`, mais as correções da câmera na borda (#11) e da pausa no Esc com a partida seguindo em segundo plano (#12). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 10 (loja) na branch `feat/shop`.
+Entregas 1 a 10 mescladas na `main`, mais as correções da câmera na borda (#11), da pausa no Esc com a partida seguindo em segundo plano (#12) e o ajuste fino do equilíbrio (#14). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 11 (ajustes rápidos) na branch `chore/quick-wins`.
+
+A próxima é a 12, pedido do Leo: deixar a base "linda mesmo", com o logo de cada gangue, e a loja "extremamente linda", com imagem de cada item. Propor o estilo e as opções antes de fazer.
+
+Sobre os ajustes rápidos (entrega 11):
+
+- Tela cheia: botão no canto de baixo à direita, ao lado do minimapa (`src/ui/fullscreen.ts`). Em tela cheia a câmera na borda funciona em qualquer canto do monitor. Sem atalho, porque o F já é "atacar andando"; o F11 do navegador também serve. Primeiro ficou em cima do minimapa, mas cobria o fim da loja aberta em telas de 720 px. Só entra em tela cheia num clique de verdade: o navegador recusa o pedido vindo de clique automático (CDP/extensão), então conferir com o Leo.
+- Foto do README (`public/screenshot.png`, também a prévia do link): tirada no Chrome headless em 1280x720, Verdes atacando a base Cinza aos 1:30, com moedas no placar.
+- GitHub Actions: checkout v7, setup-node v7, upload-pages-artifact v5 e deploy-pages v5, que rodam em Node 24 (o Node 20 saiu de uso nos runners e gerava aviso).
 
 Sobre a loja (entrega 10, branch `feat/shop`):
 
