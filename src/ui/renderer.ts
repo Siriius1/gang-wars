@@ -5,7 +5,6 @@
 // menus ficam no menu.ts, em HTML por cima do canvas.
 
 import { GANG_IDS } from "../sim/config";
-import type { Octagon } from "../sim/map";
 import type { Base, GangId, Unit, Vec, World } from "../sim/types";
 import {
   EXIT_DELAY,
@@ -22,7 +21,13 @@ import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
 import { doorCount, drawBase, exitPath } from "./baseArt";
-import { createFloorPattern, drawRubble, drawUnit } from "./sprites";
+import {
+  createCityPainter,
+  octagonPath,
+  plazaAround,
+  type CityPainter,
+} from "./cityArt";
+import { drawRubble, drawUnit } from "./sprites";
 
 export type Frame = {
   world: World;
@@ -52,7 +57,10 @@ const FONT = "600 13px system-ui, sans-serif";
 const HIGHLIGHT = "#ffd23f";
 
 export function createRenderer(ctx: CanvasRenderingContext2D) {
-  const floor = createFloorPattern(ctx);
+  // Um pintor por cidade: a partida nova traz outro World, mas o mesmo
+  // traçado; trocar só quando a cidade muda mantém o cache do chão.
+  let painter: CityPainter | null = null;
+  let paintedCity: World["city"] | null = null;
 
   return function draw(frame: Frame): void {
     const { world, camera, view, dpr } = frame;
@@ -64,7 +72,19 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
 
-    drawPlatform(ctx, world, floor);
+    if (paintedCity !== world.city) {
+      painter = createCityPainter(world.city, world.map);
+      paintedCity = world.city;
+    }
+    const bounds = visibleBounds(camera, view);
+    painter?.draw(ctx, bounds, camera.zoom, dpr);
+    drawTerritory(ctx, world);
+    painter?.drawLife(
+      ctx,
+      bounds,
+      camera.zoom,
+      (world.tick + frame.alpha) / STEPS_PER_SECOND,
+    );
     drawSelectionRings(ctx, frame);
     drawActors(ctx, frame);
     drawEffects(ctx, frame);
@@ -99,84 +119,73 @@ function drawBackdrop(ctx: CanvasRenderingContext2D, view: View): void {
   ctx.fillRect(0, 0, view.width, view.height);
 }
 
-function octagonPath(map: Octagon, inset = 0): Path2D {
-  const c = map.center;
-  const h = map.half - inset;
-  const d = map.diagonal - inset * Math.SQRT2;
-  const k = d - h; // onde o corte do canto encontra a borda reta
-  const points: [number, number][] = [
-    [-k, -h],
-    [k, -h],
-    [h, -k],
-    [h, k],
-    [k, h],
-    [-k, h],
-    [-h, k],
-    [-h, -k],
-  ];
-  const path = new Path2D();
-  points.forEach(([x, y], i) => {
-    if (i === 0) path.moveTo(c + x, c + y);
-    else path.lineTo(c + x, c + y);
-  });
-  path.closePath();
-  return path;
-}
-
-function drawPlatform(
-  ctx: CanvasRenderingContext2D,
-  world: World,
-  floor: CanvasPattern | null,
-): void {
-  const { map } = world;
-  const top = octagonPath(map);
-
-  // Espessura da plataforma: a mesma forma, mais escura, um pouco abaixo.
-  ctx.save();
-  ctx.translate(0, 70);
-  ctx.fillStyle = "#1a1c21";
-  ctx.fill(top);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(0, 26);
-  ctx.fillStyle = "#2a2d34";
-  ctx.fill(top);
-  ctx.restore();
-
-  ctx.fillStyle = floor ?? "#3d414a";
-  ctx.fill(top);
-
-  // Território de cada gangue: uma mancha da cor dela em volta da base.
+/**
+ * Território de cada gangue, pintado na praça da base: um brilho da cor dela,
+ * uma borda tracejada de spray e o logo em estêncil no chão, mais a sombra do
+ * lote. É o que faz a base parecer parte do bairro, e não um adesivo.
+ */
+function drawTerritory(ctx: CanvasRenderingContext2D, world: World): void {
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
-    const g = ctx.createRadialGradient(base.x, base.y, 60, base.x, base.y, 520);
-    g.addColorStop(0, hexAlpha(GANG_STYLE[gang].main, 0.22));
-    g.addColorStop(1, hexAlpha(GANG_STYLE[gang].main, 0));
+    const color = GANG_STYLE[gang].main;
+    const plaza = plazaAround(world.city, base.x, base.y);
+    const alive = !base.destroyed;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "soft-light";
+    const g = ctx.createRadialGradient(base.x, base.y, 80, base.x, base.y, 420);
+    g.addColorStop(0, hexAlpha(color, alive ? 0.55 : 0.2));
+    g.addColorStop(1, hexAlpha(color, 0));
     ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(base.x, base.y, 520, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.fillRect(base.x - 420, base.y - 420, 840, 840);
+    ctx.restore();
+
+    // Borda de spray, um pouco para dentro da praça.
+    const inset = 22;
+    ctx.strokeStyle = hexAlpha(color, alive ? 0.55 : 0.25);
+    ctx.lineWidth = 7;
+    ctx.setLineDash([34, 18]);
+    ctx.strokeRect(
+      plaza.left + inset,
+      plaza.top + inset,
+      plaza.right - plaza.left - 2 * inset,
+      plaza.bottom - plaza.top - 2 * inset,
+    );
+    ctx.setLineDash([]);
+
+    // Logo em estêncil nos dois cantos de cima da praça.
+    const logo = logoImage(gang);
+    if (logo) {
+      ctx.globalAlpha = alive ? 0.3 : 0.12;
+      const s = 64;
+      for (const [x, y, angle] of [
+        [plaza.left + inset + 46, plaza.top + inset + 46, -0.25],
+        [plaza.right - inset - 46, plaza.top + inset + 46, 0.25],
+      ] as const) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.drawImage(logo, -s / 2, -s / 2, s, s);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    // Sombra do lote (a arte ocupa de y - 88 até y + 142), para a direita e
+    // para baixo, como a dos prédios.
+    if (alive) {
+      ctx.fillStyle = "rgba(0,0,0,0.3)";
+      ctx.beginPath();
+      ctx.moveTo(base.x + 112, base.y - 80);
+      ctx.lineTo(base.x + 132, base.y - 60);
+      ctx.lineTo(base.x + 132, base.y + 156);
+      ctx.lineTo(base.x - 100, base.y + 156);
+      ctx.lineTo(base.x - 112, base.y + 140);
+      ctx.lineTo(base.x + 112, base.y + 140);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
-
-  // Marcas de arena: círculo central e faixa amarela perto da borda.
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
-  ctx.lineWidth = 10;
-  ctx.beginPath();
-  ctx.arc(map.center, map.center, 520, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(map.center, map.center, 70, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.strokeStyle = "rgba(255,210,63,0.35)";
-  ctx.lineWidth = 8;
-  ctx.setLineDash([60, 40]);
-  ctx.stroke(octagonPath(map, 50));
-  ctx.setLineDash([]);
-
-  ctx.strokeStyle = "rgba(255,255,255,0.18)";
-  ctx.lineWidth = 4;
-  ctx.stroke(top);
 }
 
 // ------------------------------------------------------- bases e bonecos
@@ -636,8 +645,12 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.clip();
   ctx.translate(rect.x, rect.y);
   ctx.scale(k, k);
-  ctx.fillStyle = "#3d414a";
+  ctx.fillStyle = "#1b3442";
+  ctx.fillRect(0, 0, world.map.size, world.map.size);
+  ctx.fillStyle = "#4a4d54";
   ctx.fill(octagonPath(world.map));
+  ctx.fillStyle = "#24262b";
+  for (const b of world.city.buildings) ctx.fillRect(b.x, b.y, b.w, b.h);
 
   // Bonecos agrupados por gangue: uma troca de cor por gangue, não por boneco.
   const dot = 2.2 / k;

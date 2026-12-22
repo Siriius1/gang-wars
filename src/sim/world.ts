@@ -17,7 +17,14 @@ import {
   unitSpeed,
 } from "./economy";
 import { SpatialGrid } from "./grid";
+import { createCity, tileIndex } from "./city";
 import { basePositions, clampToMap, createOctagon } from "./map";
+import {
+  createNavigator,
+  pushOutOfBuildings,
+  walkablePoint,
+  waypoint,
+} from "./nav";
 import { createRandom } from "./random";
 import type { Base, GangId, TargetRef, Unit, Vec, World } from "./types";
 
@@ -32,6 +39,7 @@ export function createWorld(
   config: GameConfig = DEFAULT_CONFIG,
 ): World {
   const map = createOctagon(config.map.size, config.map.cornerCut);
+  const city = createCity(map, config.map.buildings);
   const positions = basePositions(map, config.map.baseOffset);
   const bases = {} as Record<GangId, Base>;
   for (const gang of GANG_IDS) {
@@ -51,6 +59,9 @@ export function createWorld(
   const world: World = {
     config,
     map,
+    city,
+    nav: createNavigator(city),
+    routes: new Map(),
     tick: 0,
     random: createRandom(seed),
     nextUnitId: 1,
@@ -82,7 +93,13 @@ export function addUnit(
   y: number,
 ): Unit {
   const hp = unitMaxHp(world, gang);
-  const p = clampToMap(world.map, x, y, world.config.unit.radius);
+  const p = walkablePoint(
+    world.map,
+    world.city,
+    x,
+    y,
+    world.config.unit.radius,
+  );
   const unit: Unit = {
     id: world.nextUnitId++,
     gang,
@@ -357,10 +374,11 @@ function stepDistance(world: World, unit: Unit): number {
 
 /**
  * Anda até distance na direção do ponto. Devolve true se chegou.
- * Se uma base estiver no caminho, vai primeiro até a quina dela que dá o
- * caminho mais curto. Sem isso, o boneco empaca empurrando a base. O mapa é
- * convexo e as bases são os únicos obstáculos, então isso basta: não precisa
- * de pathfinding completo. ignore é a base que o boneco quer socar.
+ * Primeiro escolhe o trecho pelas ruas (routeStep): o destino, se dá para ir
+ * reto, ou um ponto do caminho que contorna os prédios. Depois, se uma base
+ * estiver nesse trecho, vai até a quina dela que dá o caminho mais curto.
+ * As bases ficam em praças abertas, então contorná-las assim basta.
+ * ignore é a base que o boneco quer socar.
  */
 function moveToward(
   world: World,
@@ -370,12 +388,48 @@ function moveToward(
   distance: number,
   ignore?: Base,
 ): boolean {
-  const waypoint = detourAroundBases(world, unit, x, y, ignore);
+  const next = routeStep(world, unit, x, y);
+  const waypoint = detourAroundBases(world, unit, next.x, next.y, ignore);
   if (waypoint) {
     stepToward(unit, waypoint.x, waypoint.y, distance);
     return false;
   }
-  return stepToward(unit, x, y, distance);
+  const arrived = stepToward(unit, next.x, next.y, distance);
+  return arrived && next.x === x && next.y === y;
+}
+
+/** Quantos passos um trecho de caminho vale antes de ser recalculado. */
+const ROUTE_STEPS = 30;
+/** Indo direto, recalcula mais cedo: o alvo pode ter dobrado uma esquina. */
+const DIRECT_STEPS = 15;
+/** Perto assim do ponto do trecho, já calcula o próximo. */
+const ROUTE_REACHED = 12;
+
+/** O ponto para onde andar agora, a caminho de (x, y), pelas ruas. */
+function routeStep(world: World, unit: Unit, x: number, y: number): Vec {
+  // Sem prédios, sempre dá para ir reto.
+  if (world.city.buildings.length === 0) return { x, y };
+  const goal = tileIndex(world.city, x, y);
+  const route = world.routes.get(unit.id);
+  if (route && route.goal === goal && world.tick < route.until) {
+    if (route.direct) return { x, y };
+    const left = Math.hypot(route.point.x - unit.x, route.point.y - unit.y);
+    if (left > ROUTE_REACHED) return route.point;
+  }
+  const { radius } = world.config.unit;
+  // Um pixel a menos que o raio: quem acabou de ser empurrado para fora de
+  // um prédio fica encostado nele, e isso não pode contar como "tapado".
+  const p = waypoint(world.nav, unit, { x, y }, radius - 1);
+  const direct = p.x === x && p.y === y;
+  world.routes.set(unit.id, {
+    goal,
+    point: direct ? p : clampToMap(world.map, p.x, p.y, radius),
+    direct,
+    until: world.tick + (direct ? DIRECT_STEPS : ROUTE_STEPS),
+  });
+  return direct
+    ? { x, y }
+    : (world.routes.get(unit.id) as { point: Vec }).point;
 }
 
 function detourAroundBases(
@@ -503,6 +557,7 @@ function removeDead(world: World): void {
   const dead = [...world.units.values()].filter((u) => u.hp <= 0);
   for (const unit of dead) {
     world.units.delete(unit.id);
+    world.routes.delete(unit.id);
     if (unit.lastHitBy)
       reward(
         world,
@@ -604,7 +659,7 @@ function separateUnits(world: World, grid: SpatialGrid<Unit>): void {
   }
 }
 
-/** Ninguém atravessa uma base de pé nem sai da plataforma. */
+/** Ninguém atravessa uma base de pé, entra num prédio nem sai do mapa. */
 function keepUnitsInPlace(world: World): void {
   const { radius } = world.config.unit;
   const limit = world.config.base.size / 2 + radius;
@@ -621,7 +676,8 @@ function keepUnitsInPlace(world: World): void {
       if (overlapX < overlapY) unit.x = base.x + (dx < 0 ? -limit : limit);
       else unit.y = base.y + (dy < 0 ? -limit : limit);
     }
-    const p = clampToMap(world.map, unit.x, unit.y, radius);
+    const out = pushOutOfBuildings(world.city, unit, radius);
+    const p = clampToMap(world.map, out.x, out.y, radius);
     unit.x = p.x;
     unit.y = p.y;
   }

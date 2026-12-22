@@ -2,7 +2,9 @@
 // lê estes dados; para mudar algo, chama as funções do motor.
 
 import type { GameConfig, UpgradeId } from "./config";
+import type { City } from "./city";
 import type { Octagon } from "./map";
+import type { Navigator } from "./nav";
 import type { Random } from "./random";
 
 export type GangId = "green" | "gray" | "purple" | "red";
@@ -67,9 +69,28 @@ export type GameEvent =
   | { kind: "reward"; gang: GangId; amount: number; x: number; y: number }
   | { kind: "gangEliminated"; gang: GangId };
 
+/**
+ * O trecho de caminho que um boneco está seguindo. Guardado para não
+ * recalcular a cada passo; vale até until ou até ele chegar no ponto.
+ */
+export type Route = {
+  /** Casa do destino quando o trecho foi calculado. */
+  goal: number;
+  point: Vec;
+  /** Indo direto ao destino (nada no meio): segue o destino, mesmo que ele ande. */
+  direct: boolean;
+  until: number;
+};
+
 export type World = {
   config: GameConfig;
   map: Octagon;
+  /** Ruas, praças e prédios. Não muda durante a partida. */
+  city: City;
+  /** Campos de distância da cidade (cache, não é estado do jogo). */
+  nav: Navigator;
+  /** Trecho de caminho de cada boneco (cache, não é estado do jogo). */
+  routes: Map<number, Route>;
   /** Quantos passos já rodaram. */
   tick: number;
   random: Random;

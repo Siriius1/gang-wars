@@ -76,17 +76,55 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 9. **Arte dos bonecos:** uma imagem por gangue, animada pelo código.
 10. **Loja:** moedas por boneco e por base derrubada, melhorias para a gangue inteira, IA comprando. Limite de bonecos sobe para 150. Depois, ajuste fino do equilíbrio (#14).
 11. **Ajustes rápidos:** botão de tela cheia, foto nova do README, GitHub Actions nas versões com Node 24.
-12. **Visual das bases e da loja (próxima):** bases bonitas de verdade, logo de cada gangue e loja caprichada, com imagem de cada item.
+12. **Visual das bases e da loja:** bases bonitas de verdade, logo de cada gangue e loja caprichada, com imagem de cada item.
+13. **Cidade no motor:** o mapa vira um bairro inspirado em Tóquio (ruas, vielas, praças, parques e prédios). Os bonecos só andam pelas ruas; as bases ficam em praças.
+14. **Arte da cidade:** prédios pintados no ChatGPT, no estilo das bases, e efeitos (semáforos e postes). Os prédios já têm id, para a interação que vem depois.
+15. **Prédios interativos (próxima, a combinar com o Leo).**
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
 - Números do arqueiro da base (alcance, dano, se pode morrer).
-- A Vermelha ficou um pouco acima no teste de equilíbrio (27,8% em 2048 partidas; meta 25%). Dá para afinar mais, mas o resultado é muito sensível (veja a loja, na entrega 10).
-- Arte das bases e do chão, no mesmo estilo dos bonecos.
 
 ## Próximo passo
 
 Entregas 1 a 10 mescladas na `main`, mais as correções da câmera na borda (#11), da pausa no Esc com a partida seguindo em segundo plano (#12) e o ajuste fino do equilíbrio (#14). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 11 (ajustes rápidos) na branch `chore/quick-wins`.
+
+Entrega 13 (cidade no motor), branch `feat/city-engine`:
+
+- Pedido do Leo: uma cidade normal, inspirada em Tóquio, onde os bonecos andam só nas ruas, nunca em cima dos prédios, e com as bases parecendo parte do bairro. Mais para a frente, os prédios vão ter interação.
+- **A cidade é do motor** (`src/sim/city.ts`), não só desenho: é ela que diz onde dá para andar, e o teste de equilíbrio precisa jogar no mesmo mapa que o jogador. Uma grade de casas de 100 px (54 × 54): rua, praça, parque, prédio ou água. Cada prédio é um retângulo com id (`city.buildings`), pronto para a interação futura.
+- O traçado é escrito para um quarto do mapa (avenida na borda, ruas, avenidas, quarteirões cortados por vielas) e **espelhado nos dois eixos**. O espelho leva cada base na posição de qualquer outra, então nenhuma gangue tem caminho mais curto. Rotação daria o mesmo, mas a arte das bases tem a porta sempre para baixo.
+- Cada base fica numa praça de 500 × 500 cercada de rua. O centro é uma praça grande com um cruzamento em X (como o de Shibuya), com parques em volta. Os cantos do octógono viraram a baía.
+- **Caminho** (`src/sim/nav.ts`): um campo de distância (Dijkstra) por casa de destino, guardado em cache. Quem quer chegar desce o campo, mirando a casa mais adiante que ainda dá para ver em linha reta (e vai direto quando nada tapa). Um campo serve a um exército inteiro, e o mapa não muda; A* por boneco custaria caro com 600 bonecos recebendo ordens. O trecho escolhido fica guardado por boneco (`world.routes`) e é refeito a cada meio segundo ou ao chegar.
+- **Colisão:** os prédios empurram o boneco para fora pelo lado mais perto, como as bases. Os prédios ficam a pelo menos uma rua um do outro (testado), então sair de um nunca joga dentro de outro. Prédio cortado pela borda do mapa vira parque.
+- Ordens no meio de um prédio vão para a calçada mais perto (`walkablePoint`); o nascimento também passa por aí. As bases continuam sendo contornadas pela quina, porque ficam em praças abertas.
+- Custo: o caminho deixa o motor uns 15% mais lento, e uma partida na cidade roda na mesma velocidade da antiga.
+- Os testes de regra usam a cidade sem prédios (`map.buildings: false` no `testConfig.ts`), para medir a regra sem depender do traçado. A cidade tem testes próprios: espelho, praças das bases, tudo ligado, prédios separados, ninguém dentro de prédio numa partida inteira com as IAs.
+- **Tela** (`src/ui/cityArt.ts`): ruas com faixas de pedestre e linhas das pistas, calçadas com meio-fio, árvores nas avenidas, parques, praças de pedra, o X do cruzamento central e prédios desenhados em código (telhado com ar-condicionado, caixa d'água, heliponto ou jardim; fachada com janelas acesas, loja no térreo e letreiro de neon). A fachada fica dentro do terreno do prédio, então nenhum boneco fica atrás de parede. Tudo isso é parado, então é pintado uma vez em pedaços de 600 px guardados em cache, na resolução do zoom; de longe, vale uma versão pequena do mapa inteiro.
+- **Bases no bairro:** a praça de cada base leva a marca da gangue, com borda tracejada de spray na cor dela, o logo em estêncil no chão e um brilho da cor, além da sombra do lote. As pinturas das bases já são lotes urbanos (alambrado e pátio de concreto), então combinam com a praça.
+- **Equilíbrio na cidade:** as ruas mudaram quem chega primeiro em quem, e os números da #14 deram Verde 28%, Cinza 20%, Roxa 18%, Vermelha 33% (512 partidas, sementes 1001+). Mesmo método de antes (vida e dano da gangue mudam na mesma porcentagem, sempre nas mesmas sementes), em relação aos números da #14:
+
+  | Rodada | Verde | Cinza | Roxa  | Vermelha | Resultado (V/C/R/Vm)      |
+  | ------ | ----- | ----- | ----- | -------- | ------------------------- |
+  | base   | 0     | 0     | 0     | 0        | 28,3 / 19,7 / 18,4 / 33,4 |
+  | 1      | −0,5% | +1%   | +1%   | −1%      | 27,3 / 25,2 / 28,1 / 18,9 |
+  | 2      | −0,5% | +1%   | +0,6% | −0,6%    | 24,8 / 28,9 / 26,2 / 20,1 |
+  | 3      | −0,5% | +0,6% | +0,6% | −0,3%    | 27,0 / 26,6 / 20,9 / 24,6 |
+  | 4      | −0,5% | +0,6% | +1%   | −0,3%    | 24,4 / 29,1 / 23,6 / 22,9 |
+  | 5      | −0,5% | +0,3% | +1%   | −0,3%    | 26,0 / 26,6 / 24,4 / 22,9 |
+
+  A rodada 5 ficou: Verde 43,9 / 6,634, Cinza 59,97 / 9,048, Roxa 79,27 / 11,891, Vermelha 98,94 / 14,941 (vida / dano por segundo). Confirmação em 2048 partidas com sementes novas (5001+): Verde 25,8%, Cinza 24,2%, Roxa 25,9%, Vermelha 24,0%, 10 min em média. Melhor que antes da cidade (a Vermelha ficava em 27,8%).
+
+- Imagens de prédio em `src/ui/assets/buildings/` são usadas sozinhas, pelo nome: `5x5-qualquer.webp` serve para os prédios de 5 × 5 casas. Sem imagem, vale o prédio desenhado em código.
+
+Entrega 14 (arte da cidade), na mesma branch `feat/city-engine`:
+
+- **Prédios pintados no ChatGPT** (plano Plus do Leo, no Chrome dele), no mesmo estilo das bases: 14 imagens em `src/ui/assets/buildings/`, pelo menos uma para cada tamanho de prédio do mapa (5×5 torre e loja de departamento, 4×5 casa de banho, 5×4 fliperama, 5×2 izakaya e lojinhas, 2×5 prédio de apartamentos e bar, 2×2 lamen, loja de conveniência e apartamento, 1×2 prédio estreito, 2×1 barraquinha). O prédio pega a variante pelo id (`id % quantidade`), então o mesmo mapa tem sempre os mesmos prédios.
+- Pedido: "asset pintado à mão para jogo de estratégia visto de cima, luz quente de fim de tarde, leve inclinação 3/4, fundo cinza-escuro liso, sem texto, logo, gente ou carro". Sem texto porque a IA de imagem escreve letras erradas; sem gente e carro porque eles ficariam parados no telhado.
+- Recorte com o mesmo método das bases (fundo ligado à borda, flood fill, borda suavizada), corte no prédio e esticado para o tamanho exato do terreno (160 px por casa), em WebP. 1,2 MB no total.
+- A loja de conveniência saiu com as cores de redes de verdade (azul, branco e verde; laranja e vermelho). As faixas foram repintadas de verde-água e rosa, para não parecer marca existente.
+- Cada imagem é carregada uma vez (`decode()`); quando todas chegam, o cache do chão é jogado fora uma vez e repintado com a arte. Antes disso vale o prédio desenhado em código, então o jogo nunca espera as imagens.
+- **Semáforos e postes** (`drawCityLife`): cada cruzamento de ruas tem dois semáforos, um por direção, sempre opostos (verde 5,5 s, amarelo 1,5 s, vermelho no resto do ciclo de 14 s), com o tempo de cada cruzamento um pouco defasado, para a cidade não piscar toda junta. Os postes deixam um brilho quente nas quinas. É só desenho, função do tempo da partida (sem estado), por cima do chão; some com zoom abaixo de 0,3. Os postes ficam dentro da quina da calçada, nunca em cima de prédio.
 
 Entrega 12 (visual das bases e da loja), branch `feat/base-shop-art`:
 
@@ -190,7 +228,7 @@ O que o motor já decidiu e a tela precisa saber:
 
 - Estado em `src/sim/types.ts`. A tela lê `world.units`, `world.bases` e `world.events` (flechas, socos e mortes, para animar) e chama `step(world)` 60 vezes por segundo.
 - Ordens em `src/sim/commands.ts`: `moveUnits` e `attack`.
-- Os bonecos contornam as bases pela quina mais curta. As bases são os únicos obstáculos, então isso basta, sem pathfinding.
+- Os bonecos contornam as bases pela quina mais curta, e os prédios pelo campo de distância da cidade (entrega 13).
 - Desempenho medido: 2.000 bonecos levam de 3,5 a 6 ms por passo.
 
 ## Dicas de ambiente (aprendidas no projeto das formigas)

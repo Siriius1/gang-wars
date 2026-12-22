@@ -1,8 +1,10 @@
 # Gang Wars
 
-Jogo de estratégia em tempo real no navegador. Quatro gangues (Verde, Cinza, Roxa e Vermelha) brigam numa plataforma, todas contra todas. Você escolhe uma gangue e comanda os bonecos: seleciona vários arrastando o mouse e manda atacar. As outras três são controladas pelo computador.
+Jogo de estratégia em tempo real no navegador. Quatro gangues (Verde, Cinza, Roxa e Vermelha) brigam num bairro inspirado em Tóquio, todas contra todas. Você escolhe uma gangue e comanda os bonecos: seleciona vários arrastando o mouse e manda atacar. As outras três são controladas pelo computador.
 
 Cada gangue tem uma base que cria bonecos sozinha. As gangues diferem no ritmo: a Verde nasce rápido e é frágil, a Vermelha demora e é forte. Vence a última gangue com bonecos vivos.
+
+O mapa é uma cidade: avenidas, vielas, praças, parques e prédios, cercados pela baía. Os bonecos andam só pelas ruas e acham o caminho sozinhos; cada base fica numa praça pintada com a marca da gangue, e o centro é um grande cruzamento em X.
 
 Cada gangue tem um logo e um esconderijo próprio: a Verde, uma estufa abandonada tomada pelo mato; a Cinza, um galpão de ferro-velho na neve; a Roxa, um clube de luta com neon; a Vermelha, um quartel de bombeiros virado forja. Fogo, fumaça e neon são animados por cima da pintura, e cada boneco novo sai pela porta da base.
 
@@ -54,11 +56,11 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Arquitetura
 
-| Pasta         | O que vai lá                                       |
-| ------------- | -------------------------------------------------- |
-| `src/sim/`    | Motor: regras, nascimento, movimento, combate e IA |
-| `src/ui/`     | Tela: desenho no canvas, mouse e menus             |
-| `src/main.ts` | Junta os dois                                      |
+| Pasta         | O que vai lá                                 |
+| ------------- | -------------------------------------------- |
+| `src/sim/`    | Motor: regras, cidade, caminho, combate e IA |
+| `src/ui/`     | Tela: desenho no canvas, mouse e menus       |
+| `src/main.ts` | Junta os dois                                |
 
 **Regra de ouro:** o motor não conhece a tela. `src/sim` não pode importar nada de `src/ui`, nem usar `document`, `window` ou `Math.random`; o ESLint barra isso. Por quê:
 
@@ -68,7 +70,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Equilíbrio
 
-Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 2048 partidas, já com a loja (as IAs também compram), a Verde venceu 24%, a Cinza 25%, a Roxa 23% e a Vermelha 28%, com partidas de 10 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 2048 partidas na cidade, já com a loja (as IAs também compram), a Verde venceu 25,8%, a Cinza 24,2%, a Roxa 25,9% e a Vermelha 24,0%, com partidas de 10 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Publicação
 

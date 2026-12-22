@@ -77,6 +77,11 @@ export type GameConfig = {
     cornerCut: number;
     /** Distância de cada base ao centro, em fração do lado, nos dois eixos. */
     baseOffset: number;
+    /**
+     * Se a cidade tem prédios. Sem eles, sobram só as ruas: os testes de
+     * regra usam assim, para medir a regra sem depender do traçado.
+     */
+    buildings: boolean;
   };
   gangs: Record<GangId, GangStats>;
   unit: {
@@ -181,38 +186,38 @@ export type GameConfig = {
 // equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
 // HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%;
 // com a loja e o limite de 150, depois do reajuste fino, em 2048 partidas:
-// 24%, 25%, 23% e 28%.
+// 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
-  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31 },
+  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31, buildings: true },
   gangs: {
     green: {
       spawnInterval: 1.5,
-      hp: 44.12,
-      dps: 6.667,
+      hp: 43.9,
+      dps: 6.634,
       startingUnits: 8,
       bounty: 1,
     },
     gray: {
       spawnInterval: 3,
-      hp: 59.79,
-      dps: 9.021,
+      hp: 59.97,
+      dps: 9.048,
       startingUnits: 4,
       bounty: 2,
     },
     purple: {
       spawnInterval: 4.5,
-      hp: 78.49,
-      dps: 11.773,
+      hp: 79.27,
+      dps: 11.891,
       startingUnits: 3,
       bounty: 3,
     },
     red: {
       spawnInterval: 6,
-      hp: 99.24,
-      dps: 14.986,
+      hp: 98.94,
+      dps: 14.941,
       startingUnits: 2,
       bounty: 4,
     },

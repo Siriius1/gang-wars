@@ -1,7 +1,7 @@
 // Ordens que a tela (jogador) e a IA dão aos bonecos. Elas só trocam a ordem
 // de cada boneco; quem executa é o step(), no passo seguinte.
 
-import { clampToMap } from "./map";
+import { walkablePoint } from "./nav";
 import type { GangId, Order, TargetRef, Unit, Vec, World } from "./types";
 
 /**
@@ -47,8 +47,10 @@ function formation(
   units.forEach((unit, i) => {
     const column = i % columns;
     const row = Math.floor(i / columns);
-    const p = clampToMap(
+    // Quem cairia dentro de um prédio fica na calçada mais perto.
+    const p = walkablePoint(
       world.map,
+      world.city,
       x + (column - (columns - 1) / 2) * spacing,
       y + (row - (rows - 1) / 2) * spacing,
       radius,
