@@ -2,6 +2,7 @@ import "./style.css";
 
 import { STEPS_PER_SECOND } from "../sim/world";
 import type { View } from "./camera";
+import { createFullscreenButton } from "./fullscreen";
 import { STRINGS, detectLang } from "./i18n";
 import { startLoop } from "./loop";
 import { createMatch, ranking, type Match, type MatchMode } from "./match";
@@ -42,6 +43,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
     Number.isInteger(seedParam) && seedParam > 0
       ? seedParam
       : Math.floor(Math.random() * 1_000_000) + 1;
+
+  createFullscreenButton(() => STRINGS[prefs.lang]);
 
   const root = document.createElement("div");
   root.className = "screens";

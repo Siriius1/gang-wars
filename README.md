@@ -28,6 +28,7 @@ Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriiu
 | Voltar para a base | H                                            |
 | Abrir a loja       | B (ou o botão no canto de cima)              |
 | Pausar             | Esc                                          |
+| Tela cheia         | Botão ao lado do minimapa (ou F11)           |
 
 Também dá para só **assistir as IAs** jogando entre si, escolher a dificuldade e trocar o idioma (português ou inglês) no menu.
 
