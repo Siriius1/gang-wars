@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Recrutamento: megafone -->
+  <path d="M10 26 L22 24 L46 10 L46 50 L22 38 L10 36 Z" fill="#ffd23f" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M10 26 L22 24 L22 38 L10 36 Z" fill="#e0a81f" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="46" cy="30" rx="5" ry="20" fill="#f6e7a8" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M16 37 L20 50 L27 50 L25 39" fill="#c9ccd2" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M54 20 C58 24 58 36 54 40 M58 14 C64 22 64 38 58 46" fill="none" stroke="#f2f3f5" stroke-width="3" stroke-linecap="round"/>
+</svg>

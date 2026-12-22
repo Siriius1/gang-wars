@@ -37,6 +37,10 @@ export type Strings = {
   groupDefense: string;
   groupBase: string;
   maxed: string;
+  shopSubtitle: string;
+  shopHint: string;
+  /** Dica no botão de um item que ainda não dá para comprar. */
+  missing: (coins: number) => string;
 
   // Menu
   tagline: string;
@@ -117,6 +121,9 @@ export const STRINGS: Record<Lang, Strings> = {
     groupDefense: "Defesa e mobilidade",
     groupBase: "Base",
     maxed: "Máximo",
+    shopSubtitle: "Melhorias para a gangue inteira",
+    shopHint: "B abre e fecha · Esc fecha · a partida não para",
+    missing: (n) => (n === 1 ? "Falta 1 moeda" : `Faltam ${n} moedas`),
     tagline: "Quatro gangues, uma plataforma, só no soco.",
     chooseGang: "Escolha sua gangue",
     difficulty: "Dificuldade",
@@ -189,6 +196,9 @@ export const STRINGS: Record<Lang, Strings> = {
     groupDefense: "Defense and mobility",
     groupBase: "Base",
     maxed: "Maxed",
+    shopSubtitle: "Upgrades for the whole gang",
+    shopHint: "B opens and closes · Esc closes · the match keeps going",
+    missing: (n) => (n === 1 ? "1 more coin" : `${n} more coins`),
     tagline: "Four gangs, one platform, fists only.",
     chooseGang: "Choose your gang",
     difficulty: "Difficulty",

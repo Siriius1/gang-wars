@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Muro reforçado -->
+  <rect x="6" y="14" width="52" height="40" rx="2" fill="#b5543a" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 24 L58 24 M6 34 L58 34 M6 44 L58 44 M20 14 L20 24 M38 14 L38 24 M12 24 L12 34 M30 24 L30 34 M48 24 L48 34 M20 34 L20 44 M38 34 L38 44 M12 44 L12 54 M30 44 L30 54 M48 44 L48 54" stroke="#6e2c1c" stroke-width="2.5"/>
+  <path d="M4 10 L60 10 L60 16 L4 16 Z" fill="#8a8f99" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 18 L18 18 M24 28 L34 28 M40 38 L52 38" stroke="#d77a5e" stroke-width="2" stroke-linecap="round"/>
+</svg>

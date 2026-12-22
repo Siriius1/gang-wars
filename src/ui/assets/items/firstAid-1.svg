@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Kit de primeiros socorros -->
+  <path d="M24 16 L24 11 C24 9 26 8 28 8 L36 8 C38 8 40 9 40 11 L40 16" fill="none" stroke="#15171c" stroke-width="7"/>
+  <path d="M24 16 L24 11 C24 9 26 8 28 8 L36 8 C38 8 40 9 40 11 L40 16" fill="none" stroke="#c9ccd2" stroke-width="3"/>
+  <rect x="6" y="16" width="52" height="38" rx="6" fill="#f2f3f5" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 24 L58 24" stroke="#c9ccd2" stroke-width="2.5"/>
+  <path d="M27 27 L37 27 L37 33 L43 33 L43 43 L37 43 L37 49 L27 49 L27 43 L21 43 L21 33 L27 33 Z" fill="#ec4b4b" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

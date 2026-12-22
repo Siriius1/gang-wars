@@ -124,6 +124,19 @@ button:focus-visible {
     border-color 0.12s;
 }
 
+.gang-card {
+  position: relative;
+}
+
+.gang-card-logo {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.5));
+}
+
 .gang-card:hover {
   transform: translateY(-2px);
 }
@@ -287,7 +300,10 @@ button:focus-visible {
 
 /* ------------------------------------------------------------- loja */
 
+/* As cores da gangue chegam por variáveis (--gang, --gang-dark e
+   --gang-light, postas em shop.ts): a mesma loja veste as quatro gangues. */
 .shop {
+  --gold: #ffd23f;
   position: fixed;
   top: 16px;
   right: 16px;
@@ -295,75 +311,306 @@ button:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
+  gap: 10px;
   font-family: system-ui, sans-serif;
   color: #eceef2;
   user-select: none;
 }
 
+.coin {
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 35% 32%,
+    #fff6c2 0 18%,
+    var(--gold) 45%,
+    #c48a0c 100%
+  );
+  box-shadow:
+    inset 0 0 0 1.5px #8a5d00,
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+/* Botão de abrir: logo, nome, tecla e moedas. */
 .shop-toggle {
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 8px;
-  background: rgba(14, 15, 19, 0.82);
-  color: #ffd23f;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: linear-gradient(
+    180deg,
+    rgba(30, 32, 40, 0.92),
+    rgba(14, 15, 19, 0.92)
+  );
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  color: #eceef2;
   font:
     700 13px system-ui,
     sans-serif;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.15s;
 }
 
 .shop-toggle:hover,
 .shop-toggle[aria-expanded="true"] {
-  background: rgba(30, 32, 40, 0.95);
+  border-color: var(--gang);
+  transform: translateY(-1px);
 }
 
-.shop-panel {
-  width: 300px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: rgba(16, 17, 22, 0.92);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+.shop-toggle-logo {
+  width: 26px;
+  height: 26px;
 }
 
-.shop-panel h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
-}
-
-.shop-panel h3 {
-  margin: 12px 0 6px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+.shop kbd {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+  font:
+    700 11px system-ui,
+    sans-serif;
   color: #a4aab5;
 }
 
-.shop-row {
-  display: grid;
-  grid-template-columns: 30px 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+.shop-toggle-coins {
+  min-width: 2ch;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
 }
 
-.shop-pips {
-  font-size: 9px;
-  letter-spacing: 1px;
-  color: #ffd23f;
+/* Ponto pulsando: tem item que já dá para comprar. */
+.shop-toggle.can-buy::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 0 rgba(255, 210, 63, 0.7);
+  animation: shop-pulse 1.4s infinite;
+}
+
+@keyframes shop-pulse {
+  70% {
+    box-shadow: 0 0 0 10px rgba(255, 210, 63, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(255, 210, 63, 0);
+  }
+}
+
+.shop-panel {
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  /* Para antes do minimapa (mesma conta de minimapRect, em minimap.ts) e do
+     botão de tela cheia: a loja aberta não cobre o mapa. */
+  max-height: calc(100vh - clamp(110px, 22vmin, 200px) - 108px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 60% at 0% 0%,
+      color-mix(in srgb, var(--gang) 22%, transparent),
+      transparent 60%
+    ),
+    linear-gradient(180deg, rgba(24, 26, 32, 0.96), rgba(12, 13, 17, 0.96));
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: shop-in 0.16s ease-out;
+}
+
+.shop-panel[hidden] {
+  display: none;
+}
+
+@keyframes shop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.shop-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.shop-logo {
+  width: 48px;
+  height: 48px;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
+}
+
+.shop-titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-titles h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.shop-titles p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #a4aab5;
+}
+
+.shop-wallet {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(255, 210, 63, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.35);
+  color: var(--gold);
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-wallet .coin {
+  width: 18px;
+  height: 18px;
+}
+
+.shop-body {
+  padding: 4px 12px 8px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+.shop-body h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 4px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--gang-light);
+}
+
+.shop-body h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), transparent);
+}
+
+/* Cartão de um item. data-state: ready (dá para comprar), short (falta
+   moeda) ou maxed (comprou tudo). */
+.shop-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 50px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+  padding: 6px 10px 9px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.035);
+  overflow: hidden;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.shop-card[data-state="ready"] {
+  border-color: rgba(255, 210, 63, 0.45);
+  background: rgba(255, 210, 63, 0.06);
+}
+
+.shop-card[data-state="ready"]:hover {
+  border-color: var(--gold);
+  background: rgba(255, 210, 63, 0.1);
+}
+
+.shop-card[data-state="maxed"] {
+  background: color-mix(in srgb, var(--gang) 10%, transparent);
+  border-color: color-mix(in srgb, var(--gang) 35%, transparent);
+}
+
+.shop-card.bought {
+  animation: shop-bought 0.7s ease-out;
+}
+
+@keyframes shop-bought {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 210, 63, 0.9);
+    transform: scale(1.02);
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(255, 210, 63, 0);
+    transform: scale(1);
+  }
+}
+
+.shop-icon {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 11px;
+  background: radial-gradient(
+    circle at 50% 40%,
+    color-mix(in srgb, var(--gang) 45%, #2a2d34),
+    #15171c 75%
+  );
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.35);
+}
+
+.shop-icon img {
+  width: 40px;
+  height: 40px;
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
+  transition: transform 0.15s;
+}
+
+.shop-card[data-state="ready"]:hover .shop-icon img {
+  transform: scale(1.1) rotate(-4deg);
+}
+
+.shop-card[data-state="short"] .shop-icon img {
+  filter: grayscale(0.55) brightness(0.8)
+    drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45));
 }
 
 .shop-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   min-width: 0;
 }
 
 .shop-info strong {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .shop-effect {
@@ -371,27 +618,107 @@ button:focus-visible {
   color: #a4aab5;
 }
 
+.shop-levels {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.pip {
+  width: 16px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.pip.on {
+  background: var(--gang);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--gang) 70%, transparent);
+}
+
 .shop-buy {
-  min-width: 64px;
-  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 70px;
+  justify-content: center;
+  padding: 8px 12px;
   border: 0;
-  border-radius: 7px;
-  background: #ffd23f;
-  color: #1d1f24;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #ffe27a, var(--gold) 55%, #e9b416);
+  box-shadow:
+    0 3px 0 #9c7206,
+    0 6px 12px rgba(0, 0, 0, 0.35);
+  color: #2a1d00;
   font:
-    800 13px system-ui,
+    900 14px system-ui,
     sans-serif;
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: transform 0.08s;
 }
 
 .shop-buy:hover:not(:disabled) {
-  background: #ffe07a;
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.shop-buy:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #9c7206,
+    0 3px 6px rgba(0, 0, 0, 0.35);
 }
 
 .shop-buy:disabled {
-  background: rgba(255, 255, 255, 0.1);
-  color: #7d828c;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: #8a8f99;
   cursor: default;
+}
+
+.shop-buy:disabled .coin {
+  filter: grayscale(0.7) brightness(0.8);
+}
+
+.shop-card[data-state="maxed"] .shop-buy {
+  background: transparent;
+  box-shadow: none;
+  color: var(--gang-light);
+}
+
+.shop-card[data-state="maxed"] .shop-buy .coin {
+  display: none;
+}
+
+/* Barra de quanto já tem do preço, rente ao pé do cartão. */
+.shop-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.shop-progress span {
+  display: block;
+  height: 100%;
+  width: calc(var(--fill, 0) * 100%);
+  background: linear-gradient(90deg, #c48a0c, var(--gold));
+  transition: width 0.25s;
+}
+
+.shop-card[data-state="maxed"] .shop-progress {
+  display: none;
+}
+
+.shop-footer {
+  padding: 8px 16px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11px;
+  color: #7d828c;
+  text-align: center;
 }
 
 /* ------------------------------------------------ tela cheia */

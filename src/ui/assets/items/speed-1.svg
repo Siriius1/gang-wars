@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Tênis -->
+  <path d="M8 40 L10 26 C14 24 20 24 24 22 L30 14 C36 14 40 18 42 24 C48 28 56 30 58 36 L58 42 Z" fill="#f2f3f5" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6 42 L58 42 C59 46 57 50 54 50 L10 50 C7 50 5 46 6 42 Z" fill="#c9ccd2" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M30 20 L36 26 M27 24 L33 30 M24 28 L30 33" stroke="#8a8f99" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M12 36 C22 34 30 36 38 32 C44 34 50 36 56 38" fill="none" stroke="#ec4b4b" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

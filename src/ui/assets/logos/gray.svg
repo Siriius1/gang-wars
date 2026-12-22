@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <!-- Cinza: lobo. Equilíbrio de alcateia. -->
+  <path d="M64 5 L117 21 V60 C117 93 94 113 64 124 C34 113 11 93 11 60 V21 Z" fill="#a7adb5" stroke="#15171c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M64 15 L107 28 V60 C107 87 88 104 64 114 C40 104 21 87 21 60 V28 Z" fill="#24272d" stroke="#e6e9ed" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M34 30 L52 50 L36 60 Z M94 30 L76 50 L92 60 Z" fill="#a7adb5" stroke="#15171c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M38 38 L46 50 L39 54 Z M90 38 L82 50 L89 54 Z" fill="#565b63"/>
+  <path d="M32 58 L50 46 L64 50 L78 46 L96 58 L92 78 L76 96 L64 108 L52 96 L36 78 Z" fill="#a7adb5" stroke="#15171c" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M64 50 L72 62 L68 88 L64 108 L60 88 L56 62 Z" fill="#e6e9ed"/>
+  <path d="M36 78 L48 76 L56 90 L52 96 Z M92 78 L80 76 L72 90 L76 96 Z" fill="#e6e9ed"/>
+  <path d="M42 64 L56 66 L50 71 Z M86 64 L72 66 L78 71 Z" fill="#ffd23f" stroke="#15171c" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M57 92 L71 92 L64 100 Z" fill="#15171c"/>
+  <path d="M40 60 L54 62 M88 60 L74 62" stroke="#15171c" stroke-width="3" stroke-linecap="round"/>
+</svg>

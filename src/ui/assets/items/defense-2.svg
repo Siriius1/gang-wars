@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Jaqueta de couro -->
+  <path d="M22 10 L32 16 L42 10 L54 16 L58 46 L48 48 L46 30 L46 56 L18 56 L18 30 L16 48 L6 46 L10 16 Z" fill="#2b2d33" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 10 L32 26 L42 10" fill="#3c3f47" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32 26 L32 56" stroke="#15171c" stroke-width="2.5"/>
+  <path d="M34 28 L40 52" stroke="#c9ccd2" stroke-width="2" stroke-linecap="round"/>
+  <path d="M12 20 L16 40 M52 20 L48 40" stroke="#4a4d55" stroke-width="2" stroke-linecap="round"/>
+  <path d="M22 44 L28 44" stroke="#c9ccd2" stroke-width="2" stroke-linecap="round"/>
+</svg>

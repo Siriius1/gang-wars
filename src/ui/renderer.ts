@@ -12,6 +12,7 @@ import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effects } from "./effects";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
+import { logoImage } from "./emblems";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
@@ -149,6 +150,41 @@ function drawPlatform(
     ctx.beginPath();
     ctx.arc(base.x, base.y, 520, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  // Pátio de concreto em volta de cada base, com faixas de advertência
+  // na cor da gangue. Fica no chão: os bonecos andam por cima.
+  const yard = world.config.base.size / 2 + 34;
+  for (const gang of GANG_IDS) {
+    const base = world.bases[gang];
+    const style = GANG_STYLE[gang];
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.roundRect(base.x - yard, base.y - yard + 6, yard * 2, yard * 2, 18);
+    ctx.fill();
+    ctx.fillStyle = "#4b4f58";
+    ctx.beginPath();
+    ctx.roundRect(base.x - yard, base.y - yard, yard * 2, yard * 2, 18);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.save();
+    ctx.clip();
+    ctx.strokeStyle = hexAlpha(style.main, 0.55);
+    ctx.lineWidth = 7;
+    ctx.setLineDash([16, 12]);
+    ctx.beginPath();
+    ctx.roundRect(
+      base.x - yard + 9,
+      base.y - yard + 9,
+      yard * 2 - 18,
+      yard * 2 - 18,
+      12,
+    );
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   // Marcas de arena: círculo central e faixa amarela perto da borda.
@@ -498,14 +534,20 @@ function drawHud(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const out = world.eliminated.includes(gang);
     ctx.globalAlpha = out ? 0.4 : 1;
 
-    ctx.fillStyle = style.main;
-    ctx.beginPath();
-    ctx.arc(x + 18, y, 7, 0, Math.PI * 2);
-    ctx.fill();
+    // Logo da gangue; enquanto carrega, uma bolinha da cor dela.
     if (gang === player) {
-      ctx.strokeStyle = HIGHLIGHT;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.fillStyle = hexAlpha("#ffd23f", 0.22);
+      ctx.beginPath();
+      ctx.arc(x + 18, y, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const logo = logoImage(gang);
+    if (logo) ctx.drawImage(logo, x + 7, y - 11, 22, 22);
+    else {
+      ctx.fillStyle = style.main;
+      ctx.beginPath();
+      ctx.arc(x + 18, y, 7, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.fillStyle = "#eceef2";
