@@ -393,3 +393,33 @@ button:focus-visible {
   color: #7d828c;
   cursor: default;
 }
+
+/* ------------------------------------------------ tela cheia */
+
+/* À esquerda do minimapa, rente à base dele. Em cima do minimapa, cobria o
+   fim da loja aberta em telas baixas. A conta repete minimapRect
+   (minimap.ts): lado de 22% da menor medida da tela, entre 110 e 200 px, a
+   24 px da borda. */
+.fullscreen-toggle {
+  position: fixed;
+  right: calc(clamp(110px, 22vmin, 200px) + 32px);
+  bottom: 24px;
+  /* Acima das telas de menu e pausa: dá para usar em qualquer uma. */
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(14, 15, 19, 0.82);
+  color: #eceef2;
+  font:
+    700 18px system-ui,
+    sans-serif;
+  line-height: 34px;
+  cursor: pointer;
+}
+
+.fullscreen-toggle:hover {
+  background: rgba(30, 32, 40, 0.95);
+}

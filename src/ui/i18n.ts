@@ -51,6 +51,8 @@ export type Strings = {
 
   // Pausa
   paused: string;
+  fullscreen: string;
+  exitFullscreen: string;
   resume: string;
   quit: string;
 
@@ -125,6 +127,8 @@ export const STRINGS: Record<Lang, Strings> = {
     statHp: "Vida",
     statPunch: "Soco",
     paused: "Pausado",
+    fullscreen: "Tela cheia",
+    exitFullscreen: "Sair da tela cheia",
     resume: "Continuar",
     quit: "Sair para o menu",
     victory: "Vitória!",
@@ -195,6 +199,8 @@ export const STRINGS: Record<Lang, Strings> = {
     statHp: "Health",
     statPunch: "Punch",
     paused: "Paused",
+    fullscreen: "Full screen",
+    exitFullscreen: "Exit full screen",
     resume: "Resume",
     quit: "Quit to menu",
     victory: "Victory!",
