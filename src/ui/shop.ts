@@ -3,11 +3,15 @@
 // O painel é montado uma vez; a cada quadro, update() só troca textos e liga
 // ou desliga botões. Remontar a cada moeda ganha trocaria o botão debaixo do
 // mouse no meio de um clique, e o clique se perderia.
+// Cada item é um cartão com a imagem do próximo nível à venda, o efeito, os
+// níveis já comprados e uma barra de quanto falta para poder comprar.
 
 import { UPGRADE_IDS, type UpgradeId } from "../sim/config";
 import { buyUpgrade, nextOffer } from "../sim/economy";
 import type { GangId, World } from "../sim/types";
+import { LOGO_URL, itemUrl } from "./emblems";
 import type { Strings } from "./i18n";
+import { GANG_STYLE } from "./palette";
 
 const GROUPS: { label: (t: Strings) => string; ids: UpgradeId[] }[] = [
   { label: (t) => t.groupAttack, ids: ["attack"] },
@@ -25,57 +29,127 @@ export type Shop = {
   dispose(): void;
 };
 
-type Row = {
+type Card = {
+  root: HTMLElement;
+  icon: HTMLImageElement;
+  iconUrl: string;
   name: HTMLElement;
   effect: HTMLElement;
-  pips: HTMLElement;
+  pips: HTMLElement[];
   buy: HTMLButtonElement;
+  price: HTMLElement;
+  progress: HTMLElement;
 };
 
+/** Cria um elemento com classe e, se vier, texto. */
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** A moeda desenhada em CSS (um círculo dourado). */
+const coin = (): HTMLElement => el("span", "coin");
+
 export function createShop(world: World, gang: GangId, text: Strings): Shop {
-  const root = document.createElement("div");
-  root.className = "shop";
+  const root = el("div", "shop");
+  const style = GANG_STYLE[gang];
+  // As cores da gangue entram no CSS como variáveis: a loja veste a gangue.
+  root.style.setProperty("--gang", style.main);
+  root.style.setProperty("--gang-dark", style.dark);
+  root.style.setProperty("--gang-light", style.light);
 
-  const toggle = document.createElement("button");
+  // Botão que abre e fecha: logo, "Loja", tecla e moedas.
+  const toggle = el("button", "shop-toggle");
   toggle.type = "button";
-  toggle.className = "shop-toggle";
+  const toggleLogo = el("img", "shop-toggle-logo");
+  toggleLogo.src = LOGO_URL[gang];
+  toggleLogo.alt = "";
+  const toggleCoins = el("strong", "shop-toggle-coins");
+  toggle.append(
+    toggleLogo,
+    el("span", "shop-toggle-label", text.shop),
+    el("kbd", "", "B"),
+    coin(),
+    toggleCoins,
+  );
 
-  const panel = document.createElement("div");
-  panel.className = "shop-panel";
+  const panel = el("div", "shop-panel");
   panel.hidden = true;
 
-  const title = document.createElement("h2");
-  title.textContent = text.shop;
-  panel.append(title);
+  // Cabeçalho: logo grande, título e a carteira.
+  const header = el("header", "shop-header");
+  const logo = el("img", "shop-logo");
+  logo.src = LOGO_URL[gang];
+  logo.alt = "";
+  const titles = el("div", "shop-titles");
+  titles.append(el("h2", "", text.shop), el("p", "", text.shopSubtitle));
+  const wallet = el("div", "shop-wallet");
+  const walletAmount = el("strong", "");
+  wallet.append(coin(), walletAmount);
+  header.append(logo, titles, wallet);
+  panel.append(header);
 
-  const rows = new Map<UpgradeId, Row>();
+  const body = el("div", "shop-body");
+  panel.append(body);
+
+  const cards = new Map<UpgradeId, Card>();
   for (const group of GROUPS) {
-    const heading = document.createElement("h3");
-    heading.textContent = group.label(text);
-    panel.append(heading);
+    body.append(el("h3", "", group.label(text)));
     for (const id of group.ids) {
-      const row = document.createElement("div");
-      row.className = "shop-row";
-      const info = document.createElement("div");
-      info.className = "shop-info";
-      const name = document.createElement("strong");
-      const effect = document.createElement("span");
-      effect.className = "shop-effect";
-      const pips = document.createElement("span");
-      pips.className = "shop-pips";
-      info.append(name, effect);
-      const buy = document.createElement("button");
+      const card = el("div", "shop-card");
+      const frame = el("div", "shop-icon");
+      const icon = el("img", "");
+      icon.alt = "";
+      icon.draggable = false;
+      frame.append(icon);
+
+      const info = el("div", "shop-info");
+      const name = el("strong", "");
+      const effect = el("span", "shop-effect");
+      const levels = el("div", "shop-levels");
+      const pips = world.config.shop[id].map(() => el("span", "pip"));
+      levels.append(...pips);
+      info.append(name, effect, levels);
+
+      const buy = el("button", "shop-buy");
       buy.type = "button";
-      buy.className = "shop-buy";
+      const price = el("span", "");
+      buy.append(coin(), price);
       buy.addEventListener("click", () => {
-        buyUpgrade(world, gang, id);
+        if (!buyUpgrade(world, gang, id)) return;
+        // Brilho rápido no cartão comprado. Tirar e pôr a classe de novo
+        // (com uma leitura de layout no meio) reinicia a animação.
+        card.classList.remove("bought");
+        void card.offsetWidth;
+        card.classList.add("bought");
         update();
       });
-      row.append(pips, info, buy);
-      panel.append(row);
-      rows.set(id, { name, effect, pips, buy });
+
+      const progress = el("div", "shop-progress");
+      progress.append(el("span", ""));
+      card.append(frame, info, buy, progress);
+      body.append(card);
+      cards.set(id, {
+        root: card,
+        icon,
+        iconUrl: "",
+        name,
+        effect,
+        pips,
+        buy,
+        price,
+        progress,
+      });
     }
   }
+  panel.append(el("footer", "shop-footer", text.shopHint));
+
   root.append(toggle, panel);
   let shown = "";
   // Os botões não ficam com o foco: senão, um Espaço ou Enter depois
@@ -106,34 +180,59 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
   // No document, como o orderInput: roda antes do Esc da pausa, na window.
   document.addEventListener("keydown", onKeyDown);
 
+  let lastToggle = "";
   function update(): void {
-    const coins = world.coins[gang];
-    const label = `${text.shop} (B) · ${text.coins(Math.floor(coins))}`;
-    if (toggle.textContent !== label) toggle.textContent = label;
+    const coins = Math.floor(world.coins[gang]);
+    const out = world.finished || world.eliminated.includes(gang);
+    const affordable =
+      !out &&
+      UPGRADE_IDS.some((id) => {
+        const offer = nextOffer(world, gang, id);
+        return offer !== null && coins >= offer.price;
+      });
+    // O botão fechado avisa (com um ponto pulsando) quando dá para comprar.
+    const toggleState = `${coins}|${affordable}`;
+    if (toggleState !== lastToggle) {
+      lastToggle = toggleState;
+      toggleCoins.textContent = String(coins);
+      toggle.title = text.coins(coins);
+      toggle.classList.toggle("can-buy", affordable);
+    }
     if (!open) return;
 
     // Só mexe no painel quando algo mudou (moedas ou níveis).
-    const state = `${coins}|${UPGRADE_IDS.map((id) => world.upgrades[gang][id]).join()}|${world.finished}`;
+    const state = `${coins}|${UPGRADE_IDS.map((id) => world.upgrades[gang][id]).join()}|${out}`;
     if (state === shown) return;
     shown = state;
+    walletAmount.textContent = String(coins);
 
-    for (const [id, row] of rows) {
+    for (const [id, card] of cards) {
       const level = world.upgrades[gang][id];
       const levels = world.config.shop[id];
       const offer = nextOffer(world, gang, id);
       // Mostra o próximo nível à venda; no máximo, o último comprado.
       const showing = offer ?? { level, ...levels[levels.length - 1] };
-      row.name.textContent = text.upgradeNames[id][showing.level - 1] ?? "";
-      row.effect.textContent = text.upgradeEffect[id](showing.value ?? 0);
-      row.pips.textContent = levels
-        .map((_, i) => (i < level ? "●" : "○"))
-        .join("");
-      row.buy.textContent = offer ? String(offer.price) : text.maxed;
-      row.buy.disabled =
-        !offer ||
-        coins < offer.price ||
-        world.finished ||
-        world.eliminated.includes(gang);
+      const url = itemUrl(id, showing.level);
+      if (card.iconUrl !== url) {
+        card.iconUrl = url;
+        card.icon.src = url;
+      }
+      card.name.textContent = text.upgradeNames[id][showing.level - 1] ?? "";
+      card.effect.textContent = text.upgradeEffect[id](showing.value ?? 0);
+      card.pips.forEach((pip, i) => pip.classList.toggle("on", i < level));
+
+      const cardState = !offer
+        ? "maxed"
+        : !out && coins >= offer.price
+          ? "ready"
+          : "short";
+      card.root.dataset.state = cardState;
+      card.buy.disabled = cardState !== "ready";
+      card.price.textContent = offer ? String(offer.price) : text.maxed;
+      const fill = offer ? Math.min(1, coins / offer.price) : 1;
+      card.progress.style.setProperty("--fill", String(fill));
+      card.buy.title =
+        cardState === "short" && offer ? text.missing(offer.price - coins) : "";
     }
   }
   update();

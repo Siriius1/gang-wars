@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Vigias treinados: arco com flecha -->
+  <path d="M18 6 C40 14 50 30 46 58" fill="none" stroke="#15171c" stroke-width="8" stroke-linecap="round"/>
+  <path d="M18 6 C40 14 50 30 46 58" fill="none" stroke="#a5692f" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M18 6 L46 58" stroke="#f2f3f5" stroke-width="1.5"/>
+  <path d="M8 50 L52 12" stroke="#15171c" stroke-width="5" stroke-linecap="round"/>
+  <path d="M8 50 L52 12" stroke="#d9c7a0" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M52 12 L44 13 L50 20 Z" fill="#c9ccd2" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M8 50 L6 42 L12 46 Z M8 50 L16 52 L12 46 Z" fill="#ec4b4b" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

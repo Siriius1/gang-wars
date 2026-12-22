@@ -88,7 +88,16 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 10 mescladas na `main`, mais as correções da câmera na borda (#11), da pausa no Esc com a partida seguindo em segundo plano (#12) e o ajuste fino do equilíbrio (#14). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 11 (ajustes rápidos) na branch `chore/quick-wins`.
 
-A próxima é a 12, pedido do Leo: deixar a base "linda mesmo", com o logo de cada gangue, e a loja "extremamente linda", com imagem de cada item. Propor o estilo e as opções antes de fazer.
+Entrega 12 (visual das bases e da loja), branch `feat/base-shop-art`:
+
+- Logos das gangues (`src/ui/assets/logos`), SVG feitos à mão em forma de escudo: Verde cobra, Cinza lobo, Roxa touro, Vermelha chama. Aparecem no telhado, no placar, no menu e na loja.
+- Imagens dos itens da loja (`src/ui/assets/items`), 12 SVG, uma por nível (cada nível é um item diferente).
+- Loja redesenhada (`shop.ts`, CSS `.shop*`): cartões com a imagem, níveis em pontinhos, barra de quanto falta, brilho ao comprar, ponto pulsando no botão quando dá para comprar. Veste a cor da gangue por variáveis CSS. Para antes do minimapa.
+- Bases pintadas (`src/ui/assets/bases/*.webp`, `src/ui/baseArt.ts`): uma por gangue, geradas no ChatGPT (plano do Leo) a partir do tema, com fundo liso para recortar. Verde: estufa abandonada virada garagem. Cinza: galpão de ferro-velho na neve. Roxa: clube de luta com neon. Vermelha: quartel de bombeiros virado forja. O pedido deixava um círculo vazio no telhado, onde o jogo pinta o logo. O recorte (fundo escuro ligado à borda, flood fill) e a redução para 768 px em WebP foram feitos com o canvas do Chrome headless; o círculo foi achado na mesma passada.
+- Efeitos animados por cima da pintura, sem estado (cada partícula é função do tempo da partida): fogo com labaredas e brasas, fumaça nas chaminés, neon e poças pulsando, luzinhas piscando, esporos, neve. Com dano: fuligem, fumaça preta a partir de 40% e fogo no telhado a partir de 60%.
+- O gerador grátis sem conta (Pollinations) foi testado e descartado: imagem pequena, com marca d'água e sem seguir o pedido.
+- O arqueiro do telhado usa a arte do boneco da gangue, com um arco desenhado na mão, apontado para o alvo.
+- Saída pela porta (pedido do Leo): quando um boneco nasce, a porta da pintura abre (portão que sobe na Verde, que desliza na Cinza, porta dupla na Roxa e duas portas na Vermelha), ele aparece na soleira e anda até o ponto de nascer. É só desenho (`animation.ts` guarda quem nasceu e quando; `renderer.ts` desenha o caminho): no motor ele já nasce no lugar de sempre, então o equilíbrio não muda. Nas bases de baixo, o ponto de nascer fica atrás do prédio (do lado do centro do mapa), e o caminho dá a volta por fora do lote em vez de atravessar o telhado. A caminhada é mais rápida que a de verdade, para não atrasar o boneco demais.
 
 Sobre os ajustes rápidos (entrega 11):
 

@@ -430,88 +430,11 @@ function drawBandana(
 }
 
 // ---------------------------------------------------------------- bases
+// A base em si fica em baseArt.ts (pintura e efeitos); aqui ficam o arqueiro
+// do telhado e os escombros.
 
-/**
- * Esconderijo da gangue visto de cima em perspectiva: telhado com a cor da
- * gangue e um emblema, parede da frente com porta e janelas, e o arqueiro
- * no telhado.
- */
-export function drawBase(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  gang: GangId,
-  archerFacing: number,
-  damage: number,
-): void {
-  const style = GANG_STYLE[gang];
-  const h = size / 2;
-  const wall = 36;
-
-  // Sombra projetada.
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.fillRect(x - h + 12, y - h + 16, size, size);
-
-  // Parede da frente.
-  ctx.fillStyle = shade(style.dark, -0.25);
-  ctx.fillRect(x - h, y + h - wall, size, wall);
-  ctx.fillStyle = "#1a1b20";
-  ctx.fillRect(x - 13, y + h - wall + 6, 26, wall - 6);
-  ctx.fillStyle = "#3a2a1a";
-  ctx.fillRect(x - 11, y + h - wall + 8, 22, wall - 8);
-  for (const wx of [-52, -32, 32, 52]) {
-    ctx.fillStyle = "#ffe08a";
-    ctx.fillRect(x + wx - 6, y + h - wall + 9, 12, 9);
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
-    ctx.fillRect(x + wx - 1, y + h - wall + 9, 2, 9);
-  }
-
-  // Telhado.
-  ctx.fillStyle = style.main;
-  ctx.fillRect(x - h, y - h, size, size - wall);
-  ctx.fillStyle = shade(style.main, -0.12);
-  ctx.fillRect(x - h + 10, y - h + 10, size - 20, size - wall - 20);
-  ctx.strokeStyle = style.light;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(x - h + 1.5, y - h + 1.5, size - 3, size - wall - 3);
-  ctx.strokeStyle = OUTLINE;
-  ctx.lineWidth = 2;
-  ctx.strokeRect(x - h, y - h, size, size);
-
-  // Emblema: punho fechado estilizado dentro de um círculo.
-  const ey = y - wall / 2 + 4;
-  ctx.fillStyle = style.dark;
-  ctx.beginPath();
-  ctx.arc(x - 34, ey, 20, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = style.light;
-  roundRect(ctx, x - 44, ey - 8, 20, 16, 5);
-  for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = style.dark;
-    ctx.fillRect(x - 42 + i * 6, ey - 8, 1.4, 8);
-  }
-
-  // Rachaduras conforme o dano.
-  if (damage > 0.33) {
-    ctx.strokeStyle = "rgba(0,0,0,0.55)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x + 10, y - h);
-    ctx.lineTo(x + 18, y - h + 22);
-    ctx.lineTo(x + 8, y - h + 40);
-    if (damage > 0.66) {
-      ctx.moveTo(x - h, y + 4);
-      ctx.lineTo(x - h + 26, y - 2);
-      ctx.lineTo(x - h + 34, y + 12);
-    }
-    ctx.stroke();
-  }
-
-  drawArcher(ctx, x + 30, y - 18, style, archerFacing);
-}
-
-function drawArcher(
+/** Arqueiro do telhado, virado para o alvo. */
+export function drawArcher(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -598,19 +521,6 @@ export function drawRubble(
 }
 
 // --------------------------------------------------------------- comuns
-
-function roundRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
-  ctx.fill();
-}
 
 /** Escurece (amount < 0) ou clareia (amount > 0) uma cor #rrggbb. */
 export function shade(hex: string, amount: number): string {

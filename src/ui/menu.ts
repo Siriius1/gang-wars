@@ -8,6 +8,7 @@ import type { GangId } from "../sim/types";
 import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
+import { LOGO_URL } from "./emblems";
 import { drawUnit, unitArt } from "./sprites";
 
 export type MenuHandlers = {
@@ -69,7 +70,11 @@ export function createScreens(root: HTMLElement): Screens {
         card.type = "button";
         card.setAttribute("aria-pressed", String(gang === prefs.gang));
         card.style.setProperty("--gang", GANG_STYLE[gang].main);
+        const logo = el("img", "gang-card-logo");
+        logo.src = LOGO_URL[gang];
+        logo.alt = "";
         card.append(
+          logo,
           portrait(gang),
           el("strong", "", text.gangs[gang]),
           el("span", "gang-info", text.gangInfo[gang]),

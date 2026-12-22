@@ -3,6 +3,7 @@
 // a tela deduz comparando posições entre passos e lendo os eventos.
 
 import type { GameEvent, GangId, Vec, World } from "../sim/types";
+import { doorCount } from "./baseArt";
 
 export type UnitLook = {
   /** Ângulo para onde o boneco olha, em radianos. */
@@ -17,12 +18,36 @@ export type UnitLook = {
 /** Quanto dura a animação do soco, em passos. */
 export const PUNCH_STEPS = 10;
 
+// Saída pela porta: quando um boneco nasce, a porta da base abre, ele
+// aparece na soleira e anda até o ponto onde o motor o colocou. É só
+// desenho: no motor, ele já está no ponto de nascer desde o primeiro passo.
+/** Passos para a porta abrir (e para fechar). */
+export const DOOR_OPEN_STEPS = 10;
+/** Passos até o boneco aparecer na porta (ela já está quase aberta). */
+export const EXIT_DELAY = 7;
+/**
+ * Velocidade da caminhada de saída, em pixels por passo. Mais rápida que a
+ * de verdade (80 px/s): é só enfeite e não pode atrasar o boneco demais.
+ */
+export const EXIT_SPEED = 3.2;
+/** Depois disso o boneco certamente já saiu (limpeza do mapa). */
+const EXIT_MAX_STEPS = 400;
+/** Passos que a porta fica aberta depois do último boneco sair. */
+const DOOR_HOLD_STEPS = 40;
+
+/** Boneco saindo pela porta: quando nasceu e por qual porta. */
+export type Spawn = { tick: number; door: number };
+
 export class Animations {
   readonly units = new Map<number, UnitLook>();
   /** Para onde cada arqueiro está mirando. */
   readonly archers = new Map<GangId, number>();
   /** Posições no começo do passo, para interpolar o desenho. */
   readonly previous = new Map<number, Vec>();
+  /** Bonecos que ainda estão saindo pela porta. */
+  readonly spawns = new Map<number, Spawn>();
+  /** Último nascimento por porta ("gangue:porta" → passo). */
+  private readonly doorTicks = new Map<string, number>();
 
   /** Chamar logo antes de step(): guarda as posições atuais. */
   beforeStep(world: World): void {
@@ -37,7 +62,12 @@ export class Animations {
     for (const unit of world.units.values()) {
       const look = this.lookOf(unit.id, world);
       const before = this.previous.get(unit.id);
-      if (!before) continue;
+      if (!before) {
+        // Sem posição anterior: nasceu neste passo. Os bonecos do começo da
+        // partida (passo 0) já estão na rua e não saem pela porta.
+        if (world.tick > 1) this.noteSpawn(unit.id, unit.gang, world.tick);
+        continue;
+      }
       const dx = unit.x - before.x;
       const dy = unit.y - before.y;
       const moved = Math.hypot(dx, dy);
@@ -49,6 +79,28 @@ export class Animations {
       }
     }
     this.applyEvents(world, world.events);
+  }
+
+  /** Quanto a porta está aberta (0 a 1) no instante now (em passos). */
+  doorOpenness(gang: GangId, door: number, now: number): number {
+    const last = this.doorTicks.get(`${gang}:${door}`);
+    if (last === undefined) return 0;
+    const age = now - last;
+    if (age < 0) return 0;
+    if (age < DOOR_OPEN_STEPS) return age / DOOR_OPEN_STEPS;
+    const closing = age - DOOR_OPEN_STEPS - EXIT_DELAY - DOOR_HOLD_STEPS;
+    if (closing < 0) return 1;
+    return Math.max(0, 1 - closing / DOOR_OPEN_STEPS);
+  }
+
+  private noteSpawn(id: number, gang: GangId, tick: number): void {
+    const door = id % doorCount(gang);
+    this.spawns.set(id, { tick, door });
+    this.doorTicks.set(`${gang}:${door}`, tick);
+    // Esquece quem já saiu, para o mapa não crescer sem fim.
+    for (const [other, spawn] of this.spawns) {
+      if (tick - spawn.tick > EXIT_MAX_STEPS) this.spawns.delete(other);
+    }
   }
 
   /** Posição para desenhar: entre a do passo anterior e a atual. */
@@ -94,6 +146,7 @@ export class Animations {
         }
         case "unitDied":
           this.units.delete(event.id);
+          this.spawns.delete(event.id);
           break;
         default:
           break;

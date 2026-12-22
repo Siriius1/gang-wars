@@ -7,15 +7,22 @@
 import { GANG_IDS } from "../sim/config";
 import type { Octagon } from "../sim/map";
 import type { Base, GangId, Unit, Vec, World } from "../sim/types";
-import { PUNCH_STEPS, type Animations } from "./animation";
+import {
+  EXIT_DELAY,
+  EXIT_SPEED,
+  PUNCH_STEPS,
+  type Animations,
+} from "./animation";
 import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effects } from "./effects";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
+import { logoImage } from "./emblems";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
-import { createFloorPattern, drawBase, drawRubble, drawUnit } from "./sprites";
+import { doorCount, drawBase, exitPath } from "./baseArt";
+import { createFloorPattern, drawRubble, drawUnit } from "./sprites";
 
 export type Frame = {
   world: World;
@@ -176,7 +183,17 @@ function drawPlatform(
 
 type Drawable =
   | { kind: "base"; y: number; base: Base }
-  | { kind: "unit"; y: number; x: number; unit: Unit };
+  | {
+      kind: "unit";
+      y: number;
+      x: number;
+      unit: Unit;
+      /** Saindo pela porta: transparência e passo da caminhada. */
+      exit: Exit | null;
+    };
+
+/** Boneco no meio da saída pela porta da base. */
+type Exit = { alpha: number; facing: number; walked: number };
 
 function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const { world, camera, view, alpha, animations } = frame;
@@ -193,14 +210,34 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const base = world.bases[gang];
     if (visible(base.x, base.y)) items.push({ kind: "base", y: base.y, base });
   }
+  const now = world.tick + alpha;
   for (const unit of world.units.values()) {
-    const p = animations.positionOf(unit.id, unit, alpha);
-    if (visible(p.x, p.y)) items.push({ kind: "unit", x: p.x, y: p.y, unit });
+    let p = animations.positionOf(unit.id, unit, alpha);
+    let exit: Exit | null = null;
+    const spawn = animations.spawns.get(unit.id);
+    if (spawn) {
+      const age = now - spawn.tick;
+      // Ainda esperando a porta abrir: não aparece.
+      if (age < EXIT_DELAY) continue;
+      const walked = (age - EXIT_DELAY) * EXIT_SPEED;
+      const path = exitPath(unit.gang, world.bases[unit.gang], spawn.door, p);
+      const along = walkAlong(path, walked);
+      if (along) {
+        p = along.at;
+        exit = {
+          // Surge da sombra da porta nos primeiros passos.
+          alpha: Math.min(1, walked / 14),
+          facing: along.facing,
+          walked,
+        };
+      }
+    }
+    if (visible(p.x, p.y))
+      items.push({ kind: "unit", x: p.x, y: p.y, unit, exit });
   }
   items.sort((a, b) => a.y - b.y);
 
   const detailed = camera.zoom >= DETAIL_ZOOM;
-  const now = world.tick + alpha;
   const size = world.config.base.size;
   for (const item of items) {
     if (item.kind === "base") {
@@ -215,29 +252,64 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
           base.gang,
           animations.archers.get(base.gang) ?? Math.PI / 2,
           1 - base.hp / base.maxHp,
+          now / STEPS_PER_SECOND,
+          Array.from({ length: doorCount(base.gang) }, (_, i) =>
+            animations.doorOpenness(base.gang, i, now),
+          ),
         );
       continue;
     }
     const look = animations.units.get(item.unit.id);
     const sincePunch = look ? now - look.punchTick : Infinity;
+    const { exit } = item;
+    if (exit) ctx.globalAlpha = exit.alpha;
     drawUnit(
       ctx,
       item.x,
       item.y,
       item.unit.gang,
-      {
-        facing: look?.facing ?? 0,
-        walked: look?.walked ?? 0,
-        moving: look?.moving ?? false,
-        punch:
-          sincePunch < PUNCH_STEPS
-            ? Math.sin((sincePunch / PUNCH_STEPS) * Math.PI)
-            : 0,
-      },
+      exit
+        ? { facing: exit.facing, walked: exit.walked, moving: true, punch: 0 }
+        : {
+            facing: look?.facing ?? 0,
+            walked: look?.walked ?? 0,
+            moving: look?.moving ?? false,
+            punch:
+              sincePunch < PUNCH_STEPS
+                ? Math.sin((sincePunch / PUNCH_STEPS) * Math.PI)
+                : 0,
+          },
       detailed,
       camera.zoom,
     );
+    ctx.globalAlpha = 1;
   }
+}
+
+/**
+ * O ponto a `distance` do começo de um caminho de vários trechos, e para
+ * onde ele aponta ali. null se o caminho já acabou.
+ */
+function walkAlong(
+  path: readonly Vec[],
+  distance: number,
+): { at: Vec; facing: number } | null {
+  let left = distance;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1];
+    const b = path[i];
+    if (!a || !b) break;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= length) {
+      const t = length > 0 ? left / length : 1;
+      return {
+        at: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t },
+        facing: Math.atan2(b.y - a.y, b.x - a.x),
+      };
+    }
+    left -= length;
+  }
+  return null;
 }
 
 // ----------------------------------------------------- seleção e ordens
@@ -450,7 +522,8 @@ function drawHealthBars(ctx: CanvasRenderingContext2D, frame: Frame): void {
     bar(
       ctx,
       base.x,
-      base.y - half - 18 * scale,
+      // Logo acima da pintura, que sobe um pouco além do quadrado da base.
+      base.y - half - 14 - 6 * scale,
       world.config.base.size * Math.min(scale, 2),
       9 * scale,
       base.hp / base.maxHp,
@@ -498,14 +571,20 @@ function drawHud(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const out = world.eliminated.includes(gang);
     ctx.globalAlpha = out ? 0.4 : 1;
 
-    ctx.fillStyle = style.main;
-    ctx.beginPath();
-    ctx.arc(x + 18, y, 7, 0, Math.PI * 2);
-    ctx.fill();
+    // Logo da gangue; enquanto carrega, uma bolinha da cor dela.
     if (gang === player) {
-      ctx.strokeStyle = HIGHLIGHT;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.fillStyle = hexAlpha("#ffd23f", 0.22);
+      ctx.beginPath();
+      ctx.arc(x + 18, y, 14, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const logo = logoImage(gang);
+    if (logo) ctx.drawImage(logo, x + 7, y - 11, 22, 22);
+    else {
+      ctx.fillStyle = style.main;
+      ctx.beginPath();
+      ctx.arc(x + 18, y, 7, 0, Math.PI * 2);
+      ctx.fill();
     }
 
     ctx.fillStyle = "#eceef2";
