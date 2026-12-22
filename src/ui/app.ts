@@ -152,14 +152,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   window.addEventListener("keydown", (e) => {
-    if (e.key.toLowerCase() === "p" && !e.ctrlKey && !e.metaKey)
-      setPaused(!paused);
+    // defaultPrevented: o Esc já foi usado para cancelar o atacar andando.
+    if (e.key === "Escape" && !e.defaultPrevented) setPaused(!paused);
   });
-  // Trocou de aba no meio da partida: pausa, para o jogador não apanhar
-  // sozinho nem perder a briga que estava assistindo. O fundo do menu segue.
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) setPaused(true);
-  });
+  // Trocar de aba ou de programa não pausa: a partida segue (loop.ts).
 
   if (params.has("watch")) play("watch");
   else openMenu();

@@ -75,9 +75,9 @@ export const STRINGS: Record<Lang, Strings> = {
     pressureSoon: (time) => `As bases começam a desmoronar em ${time}`,
     pressureOn: "As bases estão desmoronando!",
     hint: [
-      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos · Esc: nenhum",
+      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos",
       "Botão direito: andar ou atacar (também no minimapa) · F + clique: atacar andando",
-      "WASD ou setas: câmera · roda: zoom · H: voltar para a base · P: pausa",
+      "WASD ou setas: câmera · roda: zoom · H: voltar para a base · Esc: pausa",
     ],
     tagline: "Quatro gangues, uma plataforma, só no soco.",
     chooseGang: "Escolha sua gangue",
@@ -121,9 +121,9 @@ export const STRINGS: Record<Lang, Strings> = {
     pressureSoon: (time) => `Bases start crumbling in ${time}`,
     pressureOn: "The bases are crumbling!",
     hint: [
-      "Drag: select · Shift: add · Ctrl+A: all · Esc: none",
+      "Drag: select · Shift: add · Ctrl+A: all",
       "Right click: move or attack (also on the minimap) · F + click: attack-move",
-      "WASD or arrows: camera · wheel: zoom · H: back to base · P: pause",
+      "WASD or arrows: camera · wheel: zoom · H: back to base · Esc: pause",
     ],
     tagline: "Four gangs, one platform, fists only.",
     chooseGang: "Choose your gang",

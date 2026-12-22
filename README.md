@@ -14,17 +14,17 @@ Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriiu
 
 ## Controles
 
-| Ação                      | Como                                         |
-| ------------------------- | -------------------------------------------- |
-| Selecionar bonecos        | Arrastar com o botão esquerdo                |
-| Somar à seleção           | Shift + arrastar ou clicar                   |
-| Selecionar todos / nenhum | Ctrl+A / Esc                                 |
-| Andar ou atacar           | Botão direito (também funciona no minimapa)  |
-| Atacar andando            | F + clique (briga com quem achar no caminho) |
-| Mover a câmera            | WASD, setas ou mouse na borda da tela        |
-| Zoom                      | Roda do mouse                                |
-| Voltar para a base        | H                                            |
-| Pausar                    | P                                            |
+| Ação               | Como                                         |
+| ------------------ | -------------------------------------------- |
+| Selecionar bonecos | Arrastar com o botão esquerdo                |
+| Somar à seleção    | Shift + arrastar ou clicar                   |
+| Selecionar todos   | Ctrl+A                                       |
+| Andar ou atacar    | Botão direito (também funciona no minimapa)  |
+| Atacar andando     | F + clique (briga com quem achar no caminho) |
+| Mover a câmera     | WASD, setas ou mouse na borda da tela        |
+| Zoom               | Roda do mouse                                |
+| Voltar para a base | H                                            |
+| Pausar             | Esc                                          |
 
 Também dá para só **assistir as IAs** jogando entre si, escolher a dificuldade e trocar o idioma (português ou inglês) no menu.
 

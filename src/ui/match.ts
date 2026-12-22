@@ -162,9 +162,6 @@ export function createMatch(
         for (const unit of world.units.values())
           if (unit.gang === player) selected.add(unit.id);
         return;
-      case "clear":
-        selected.clear();
-        return;
     }
   };
 

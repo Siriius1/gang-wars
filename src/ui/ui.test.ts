@@ -13,7 +13,7 @@ import {
 } from "./camera";
 import { Effects } from "./effects";
 import { STRINGS, detectLang } from "./i18n";
-import { MAX_FRAME_MS, STEP_MS, consumeSteps } from "./loop";
+import { MAX_FRAME_MS, MAX_HIDDEN_MS, STEP_MS, consumeSteps } from "./loop";
 import { minimapRect, minimapToWorld } from "./minimap";
 
 describe("loop de passo fixo", () => {
@@ -46,6 +46,22 @@ describe("loop de passo fixo", () => {
   it("um quadro travado não vira uma avalanche de passos", () => {
     expect(consumeSteps(0, 5000).steps).toBe(
       Math.floor(MAX_FRAME_MS / STEP_MS),
+    );
+  });
+
+  it("com a aba escondida, recupera todo o tempo que passou", () => {
+    // O Chrome chama o timer ~1 vez por segundo: 1 s vira 60 passos.
+    // (Um passo pode ficar no acumulador por arredondamento.)
+    const second = consumeSteps(0, 1000, MAX_HIDDEN_MS).steps;
+    expect(Math.abs(second - 60)).toBeLessThanOrEqual(1);
+    // Depois de 5 min escondida, ~1 vez por minuto: 1 min vira 3600 passos.
+    const minute = consumeSteps(0, 60_000, MAX_HIDDEN_MS).steps;
+    expect(Math.abs(minute - 3600)).toBeLessThanOrEqual(1);
+  });
+
+  it("mesmo escondida, uma volta muito longa tem limite", () => {
+    expect(consumeSteps(0, 3_600_000, MAX_HIDDEN_MS).steps).toBe(
+      Math.floor(MAX_HIDDEN_MS / STEP_MS),
     );
   });
 });
