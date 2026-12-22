@@ -180,7 +180,8 @@ export type GameConfig = {
 // inimigo, e o boneco forte sai na frente. O expoente veio do teste de
 // equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
 // HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%;
-// com a loja e o limite de 150: 30%, 20%, 31% e 20%.
+// com a loja e o limite de 150, depois do reajuste fino, em 2048 partidas:
+// 24%, 25%, 23% e 28%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
@@ -189,29 +190,29 @@ export const DEFAULT_CONFIG: GameConfig = {
   gangs: {
     green: {
       spawnInterval: 1.5,
-      hp: 45,
-      dps: 6.8,
+      hp: 44.12,
+      dps: 6.667,
       startingUnits: 8,
       bounty: 1,
     },
     gray: {
       spawnInterval: 3,
-      hp: 57.8,
-      dps: 8.72,
+      hp: 59.79,
+      dps: 9.021,
       startingUnits: 4,
       bounty: 2,
     },
     purple: {
       spawnInterval: 4.5,
-      hp: 79,
-      dps: 11.85,
+      hp: 78.49,
+      dps: 11.773,
       startingUnits: 3,
       bounty: 3,
     },
     red: {
       spawnInterval: 6,
-      hp: 98.4,
-      dps: 14.86,
+      hp: 99.24,
+      dps: 14.986,
       startingUnits: 2,
       bounty: 4,
     },
