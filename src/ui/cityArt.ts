@@ -87,7 +87,143 @@ export type CityPainter = {
     zoom: number,
     dpr: number,
   ): void;
+  /** O que mexe: semáforos e luz dos postes. seconds é o tempo da partida. */
+  drawLife(
+    ctx: CanvasRenderingContext2D,
+    bounds: Bounds,
+    zoom: number,
+    seconds: number,
+  ): void;
 };
+
+/** Um cruzamento de duas ruas que cortam o mapa, em pixels. */
+type Crossing = { left: number; top: number; right: number; bottom: number };
+
+/** Ciclo do semáforo, em segundos: verde, amarelo e vermelho de cada direção. */
+const LIGHT_CYCLE = 14;
+const GREEN = 5.5;
+const YELLOW = 1.5;
+/** Abaixo deste zoom, semáforo e poste não aparecem (pequenos demais). */
+const LIFE_ZOOM = 0.3;
+
+function findCrossings(city: City, runs: [number, number][]): Crossing[] {
+  const t = city.tile;
+  const road = (x: number, y: number): boolean =>
+    city.tiles[y * city.cols + x] === TILE.road;
+  const found: Crossing[] = [];
+  for (const [y0, y1] of runs) {
+    for (const [x0, x1] of runs) {
+      if (!road(x0, y0) || !road(x1, y1) || !road(x0, y1) || !road(x1, y0))
+        continue;
+      found.push({
+        left: x0 * t,
+        top: y0 * t,
+        right: (x1 + 1) * t,
+        bottom: (y1 + 1) * t,
+      });
+    }
+  }
+  return found;
+}
+
+/** Brilho redondo (centro claro, borda transparente), guardado por cor. */
+const glows = new Map<string, HTMLCanvasElement>();
+function glowSprite(color: string): HTMLCanvasElement {
+  let sprite = glows.get(color);
+  if (sprite) return sprite;
+  sprite = document.createElement("canvas");
+  sprite.width = sprite.height = 64;
+  const g = sprite.getContext("2d");
+  if (g) {
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+  }
+  glows.set(color, sprite);
+  return sprite;
+}
+
+/** A cor acesa de um lado do semáforo no instante t (em segundos do ciclo). */
+function lightAt(t: number): "green" | "yellow" | "red" {
+  const phase = ((t % LIGHT_CYCLE) + LIGHT_CYCLE) % LIGHT_CYCLE;
+  if (phase < GREEN) return "green";
+  if (phase < GREEN + YELLOW) return "yellow";
+  return "red";
+}
+
+const LIGHT_COLOR = {
+  green: "#5dff9a",
+  yellow: "#ffcf3f",
+  red: "#ff4a4a",
+} as const;
+
+function drawCityLife(
+  ctx: CanvasRenderingContext2D,
+  crossings: readonly Crossing[],
+  bounds: Bounds,
+  zoom: number,
+  seconds: number,
+): void {
+  if (zoom < LIFE_ZOOM) return;
+  const margin = 120;
+  const lamp = glowSprite("rgba(255,196,120,0.22)");
+  crossings.forEach((c, i) => {
+    if (
+      c.right < bounds.left - margin ||
+      c.left > bounds.right + margin ||
+      c.bottom < bounds.top - margin ||
+      c.top > bounds.bottom + margin
+    )
+      return;
+    // Um pouco de atraso de um cruzamento para o outro, para não piscarem
+    // todos juntos.
+    const t = seconds + i * 1.7;
+    // Nos cantos da calçada: ela avança 16 px na rua, então o canto fica
+    // dentro do cruzamento, e não em cima do prédio da esquina.
+    const corners = [
+      { x: c.left + 7, y: c.top + 7, vertical: true },
+      { x: c.right - 7, y: c.top + 7, vertical: false },
+      { x: c.left + 7, y: c.bottom - 7, vertical: false },
+      { x: c.right - 7, y: c.bottom - 7, vertical: true },
+    ];
+    // Luz quente do poste no chão (soma de luz, como um poste de verdade).
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const p of corners) ctx.drawImage(lamp, p.x - 70, p.y - 70, 140, 140);
+    ctx.restore();
+
+    for (const p of corners) {
+      // A direção vertical abre enquanto a horizontal fecha, e vice-versa.
+      const state = lightAt(p.vertical ? t : t + LIGHT_CYCLE / 2);
+      ctx.fillStyle = "#1c1e22";
+      ctx.fillRect(p.x - 4, p.y - 11, 8, 22);
+      ctx.fillStyle = "#3a3d44";
+      ctx.fillRect(p.x - 1, p.y + 11, 2, 8);
+      const order = ["red", "yellow", "green"] as const;
+      order.forEach((name, k) => {
+        const on = name === state;
+        ctx.fillStyle = on ? LIGHT_COLOR[name] : "rgba(255,255,255,0.08)";
+        ctx.beginPath();
+        ctx.arc(p.x, p.y - 6 + k * 6, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        if (on) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.drawImage(
+            glowSprite(LIGHT_COLOR[name]),
+            p.x - 12,
+            p.y - 6 + k * 6 - 12,
+            24,
+            24,
+          );
+          ctx.restore();
+        }
+      });
+    }
+  });
+}
 
 export function createCityPainter(city: City, map: Octagon): CityPainter {
   const runs = roadRuns();
@@ -96,24 +232,41 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   const chunks = new Map<string, HTMLCanvasElement>();
   let overview: HTMLCanvasElement | null = null;
 
-  // Carrega a arte dos prédios. Cada imagem que chega apaga o cache: os
-  // pedaços pintados antes dela tinham o prédio desenhado em código.
+  // Carrega a arte dos prédios: cada arquivo uma vez só, e o cache é apagado
+  // uma vez, quando todos chegam (até lá, vale o prédio desenhado em código).
+  // Apagar a cada imagem repintaria o mapa inteiro dezenas de vezes.
   const art = new Map<number, HTMLImageElement>();
+  const images = new Map<string, HTMLImageElement>();
+  const loads: Promise<unknown>[] = [];
   for (const [size, urls] of artBySize()) {
     for (const b of city.buildings) {
       if (`${b.w / city.tile}x${b.h / city.tile}` !== size) continue;
       const url = urls[b.id % urls.length];
       if (!url) continue;
-      const img = new Image();
-      img.onload = () => {
-        art.set(b.id, img);
-        chunks.clear();
-        overview = null;
-      };
-      img.src = url;
+      let img = images.get(url);
+      if (!img) {
+        img = new Image();
+        img.src = url;
+        images.set(url, img);
+        loads.push(img.decode().catch(() => undefined));
+      }
+      art.set(b.id, img);
     }
   }
-  const scene: Scene = { city, map, runs, inRun, art };
+  let artReady = loads.length === 0;
+  void Promise.all(loads).then(() => {
+    artReady = true;
+    chunks.clear();
+    overview = null;
+  });
+  const scene: Scene = {
+    city,
+    map,
+    runs,
+    inRun,
+    art,
+    artReady: () => artReady,
+  };
 
   function getOverview(): HTMLCanvasElement | null {
     if (overview) return overview;
@@ -121,7 +274,12 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
     return overview;
   }
 
+  const crossings = findCrossings(city, runs);
+
   return {
+    drawLife(ctx, bounds, zoom, seconds) {
+      drawCityLife(ctx, crossings, bounds, zoom, seconds);
+    },
     draw(ctx, bounds, zoom, dpr) {
       const pixels = zoom * dpr;
       const whole = getOverview();
@@ -191,8 +349,10 @@ type Scene = {
   runs: [number, number][];
   /** 1 se a linha/coluna i é de uma rua que corta o mapa (não viela). */
   inRun: Uint8Array;
-  /** Imagem pintada de cada prédio que tem uma (já carregada). */
+  /** Imagem pintada de cada prédio que tem uma. */
   art: ReadonlyMap<number, HTMLImageElement>;
+  /** Se as imagens já carregaram (antes disso, prédio desenhado em código). */
+  artReady: () => boolean;
 };
 
 /** Pinta o retângulo (x, y, w, h) do mundo num canvas novo. */
@@ -312,8 +472,9 @@ function paint(
   );
   for (const b of visible) drawShadow(ctx, b);
   for (const b of visible) {
-    const img = scene.art.get(b.id);
-    if (img) ctx.drawImage(img, b.x, b.y, b.w, b.h);
+    const img = scene.artReady() ? scene.art.get(b.id) : undefined;
+    if (img?.complete && img.naturalWidth > 0)
+      ctx.drawImage(img, b.x, b.y, b.w, b.h);
     else drawBuilding(ctx, b, scale);
   }
   ctx.restore();

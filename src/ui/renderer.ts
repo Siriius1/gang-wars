@@ -76,8 +76,15 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
       painter = createCityPainter(world.city, world.map);
       paintedCity = world.city;
     }
-    painter?.draw(ctx, visibleBounds(camera, view), camera.zoom, dpr);
+    const bounds = visibleBounds(camera, view);
+    painter?.draw(ctx, bounds, camera.zoom, dpr);
     drawTerritory(ctx, world);
+    painter?.drawLife(
+      ctx,
+      bounds,
+      camera.zoom,
+      (world.tick + frame.alpha) / STEPS_PER_SECOND,
+    );
     drawSelectionRings(ctx, frame);
     drawActors(ctx, frame);
     drawEffects(ctx, frame);
