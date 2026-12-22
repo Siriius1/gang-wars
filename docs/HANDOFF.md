@@ -74,6 +74,7 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 7. **Equilíbrio:** o teste das IAs jogando entre si, para ajustar os números.
 8. **Publicar no GitHub Pages**, para qualquer um jogar no navegador (bom para o portfólio).
 9. **Arte dos bonecos:** uma imagem por gangue, animada pelo código.
+10. **Loja:** moedas por boneco e por base derrubada, melhorias para a gangue inteira, IA comprando. Limite de bonecos sobe para 150.
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
@@ -83,7 +84,19 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entregas 1 a 8 mescladas na `main`. O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 9 (arte dos bonecos) na branch `feat/character-art`.
+Entregas 1 a 9 mescladas na `main`, mais as correções da câmera na borda (#11) e da pausa no Esc com a partida seguindo em segundo plano (#12). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 10 (loja) na branch `feat/shop`.
+
+Sobre a loja (entrega 10, branch `feat/shop`):
+
+- Ideia do Leo. Cada kill rende a recompensa da vítima, proporcional ao tempo de nascer (Verde 1, Cinza 2, Roxa 3, Vermelha 4: cada moeda vale 1,5 s de produção destruída). Leva quem deu o último golpe (soco ou flecha). Base derrubada na porrada rende 500 (pedido do Leo); se o último pedaço caiu pela pressão do tempo, ninguém leva.
+- Melhorias valem para a gangue inteira, os vivos e os que vão nascer (como a ferraria do Age of Empires). Item por boneco morreria com ele e exigiria escolher quem equipar no meio de 150 bonecos. Os efeitos são em porcentagem, para pesarem igual em todas as gangues.
+- Linhas e preços (`shop` em `config.ts`), nomes escolhidos com o Leo: Ataque (Luva de couro +10% 40, Soco inglês +25% 100, Soco inglês com espinhos +45% 200); Defesa (Jaqueta jeans +10% 40, Jaqueta de couro +25% 100, Colete +45% 200); Tênis +10% 30 e Tênis de corrida +20% 80; Recrutamento −15% no tempo de nascer 150; Muro reforçado +30% de vida da base 60 (cura na mesma proporção); Vigias treinados +50% no dano do arqueiro 80; Kit de primeiros socorros 2 de vida/s a até 450 px da base 70.
+- A vida extra entra também nos vivos, na mesma proporção (quem está com metade continua com metade).
+- O motor não muda a configuração: `src/sim/economy.ts` calcula dano, vida, velocidade, tempo de nascer e dano do arqueiro com as melhorias, e o `world.ts` pergunta lá.
+- A IA compra (`shop` em `ai.ts`): junta moedas para o item com o maior peso ÷ preço e só compra quando dá, sem gastar no barato da vez. A personalidade muda os pesos: a gananciosa puxa para o ataque, a caseira para a defesa e a base. A força que a IA usa para decidir (Lanchester) já conta as melhorias.
+- Tela: `src/ui/shop.ts`, painel HTML no canto de cima à direita, abre com B ou no botão. A partida não pausa. Com a loja aberta, o Esc só fecha a loja. O painel é montado uma vez e só atualizado (remontar a cada moeda trocaria o botão no meio do clique). Os botões não pegam foco, senão Espaço ou Enter comprariam de novo. O placar mostra as moedas de cada gangue, e as moedas do jogador sobem num "+N" amarelo onde ele matou.
+- Limite de bonecos: 150 (era 100). Com 100, se ninguém atacasse, todas chegavam ao teto, e 100 vermelhos são 4,8 vezes mais fortes que 100 verdes: a Verde perdia a única vantagem dela, o número. O limite por "peso" (vermelho ocupando 2,2 vagas) resolveria de vez; o Leo escolheu 150, mais simples, e a pressão do tempo (15 min) chega antes de a Vermelha encher.
+- Equilíbrio com a loja, em 256 partidas: Verde 30%, Cinza 20%, Roxa 31%, Vermelha 20% (antes: 27%, 27%, 30%, 15%). A Vermelha subiu; a Cinza caiu. Partidas de 10 min em média (antes 16): as moedas e o bônus de base aceleram o desfecho. Sem ajuste fino ainda.
 
 Sobre a arte dos bonecos (entrega 9):
 
@@ -106,7 +119,7 @@ Sobre o equilíbrio (entrega 7):
   4. As gangues se movem em duplas diagonais (Verde e Vermelha contra Cinza e Roxa), porque cada uma é vizinha da dupla oposta.
 - Números finais, em 256 partidas novas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%, sem empates, 16 min em média. Ainda muito sensível: 1,5% de mudança move 10 pontos.
 - Os testes de regra usam `src/sim/testConfig.ts` (números redondos fixos e personalidade neutra), para ajuste de equilíbrio não quebrar teste.
-- O limite de 100 bonecos não pesou: em partida normal ninguém chega a 100.
+- O limite de 100 bonecos não pesou entre IAs. Mas o Leo notou, jogando, que a Verde bate no teto cedo e perde a vantagem do número; o limite subiu para 150 na entrega 10.
 
 Sobre os menus (entrega 6):
 

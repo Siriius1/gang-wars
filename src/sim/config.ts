@@ -33,6 +33,30 @@ export type AiLevel = {
   playerFocus: number;
 };
 
+/** As linhas da loja. Cada uma tem níveis, comprados em sequência. */
+export type UpgradeId =
+  "attack" | "defense" | "speed" | "wall" | "watchmen" | "firstAid" | "recruit";
+
+/** Ordem fixa da loja (na tela e na IA). */
+export const UPGRADE_IDS: readonly UpgradeId[] = [
+  "attack",
+  "defense",
+  "speed",
+  "recruit",
+  "wall",
+  "watchmen",
+  "firstAid",
+];
+
+export type UpgradeLevel = {
+  price: number;
+  /**
+   * O efeito total com este nível comprado (não soma com o anterior). Em
+   * fração (0,25 = +25%), menos no primeiros socorros: vida por segundo.
+   */
+  value: number;
+};
+
 export type GangStats = {
   /** Segundos entre um boneco e o próximo. */
   spawnInterval: number;
@@ -41,6 +65,8 @@ export type GangStats = {
   dps: number;
   /** Bonecos com que a gangue começa. */
   startingUnits: number;
+  /** Moedas para quem matar um boneco desta gangue. */
+  bounty: number;
 };
 
 export type GameConfig = {
@@ -90,6 +116,13 @@ export type GameConfig = {
     /** Segundos entre uma flecha e a próxima. */
     interval: number;
   };
+  economy: {
+    /** Moedas para quem dá o último golpe numa base. */
+    baseBounty: number;
+    /** Até onde da base o primeiros socorros cura. */
+    firstAidRadius: number;
+  };
+  shop: Record<UpgradeId, UpgradeLevel[]>;
   /** Parte da IA que é igual em todos os níveis. */
   ai: {
     /** Onde o exército se junta: fração do caminho entre a base e o centro. */
@@ -113,6 +146,12 @@ export type GameConfig = {
     leaderRatio: number;
     /** Peso do líder na escolha do alvo: todos tendem a ir contra ele. */
     leaderFocus: number;
+    /**
+     * Quanto a IA gosta de cada linha da loja. Ela junta moedas para o item
+     * com o maior peso ÷ preço; a personalidade muda os pesos (a gananciosa
+     * puxa para o ataque, a caseira para a defesa e a base).
+     */
+    shopWeights: Record<UpgradeId, number>;
   };
   aiLevels: Record<Difficulty, AiLevel>;
   /**
@@ -140,18 +179,45 @@ export type GameConfig = {
 // quadrática de Lanchester); no corpo a corpo, só a linha da frente alcança o
 // inimigo, e o boneco forte sai na frente. O expoente veio do teste de
 // equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
-// HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%.
+// HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%;
+// com a loja e o limite de 150: 30%, 20%, 31% e 20%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
+// A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
+// 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
   map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31 },
   gangs: {
-    green: { spawnInterval: 1.5, hp: 45, dps: 6.8, startingUnits: 8 },
-    gray: { spawnInterval: 3, hp: 57.8, dps: 8.72, startingUnits: 4 },
-    purple: { spawnInterval: 4.5, hp: 79, dps: 11.85, startingUnits: 3 },
-    red: { spawnInterval: 6, hp: 98.4, dps: 14.86, startingUnits: 2 },
+    green: {
+      spawnInterval: 1.5,
+      hp: 45,
+      dps: 6.8,
+      startingUnits: 8,
+      bounty: 1,
+    },
+    gray: {
+      spawnInterval: 3,
+      hp: 57.8,
+      dps: 8.72,
+      startingUnits: 4,
+      bounty: 2,
+    },
+    purple: {
+      spawnInterval: 4.5,
+      hp: 79,
+      dps: 11.85,
+      startingUnits: 3,
+      bounty: 3,
+    },
+    red: {
+      spawnInterval: 6,
+      hp: 98.4,
+      dps: 14.86,
+      startingUnits: 2,
+      bounty: 4,
+    },
   },
   unit: {
-    maxPerGang: 100,
+    maxPerGang: 150,
     radius: 8,
     speed: 80,
     aggroRange: 150,
@@ -162,6 +228,29 @@ export const DEFAULT_CONFIG: GameConfig = {
   base: { size: 160, hp: 4000 },
   pressure: { startSeconds: 900, collapseSeconds: 600 },
   archer: { range: 300, damage: 10, interval: 1 },
+  economy: { baseBounty: 500, firstAidRadius: 450 },
+  // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
+  // inteira custa cerca de 1.200), então é preciso escolher um caminho.
+  shop: {
+    attack: [
+      { price: 40, value: 0.1 },
+      { price: 100, value: 0.25 },
+      { price: 200, value: 0.45 },
+    ],
+    defense: [
+      { price: 40, value: 0.1 },
+      { price: 100, value: 0.25 },
+      { price: 200, value: 0.45 },
+    ],
+    speed: [
+      { price: 30, value: 0.1 },
+      { price: 80, value: 0.2 },
+    ],
+    recruit: [{ price: 150, value: 0.15 }],
+    wall: [{ price: 60, value: 0.3 }],
+    watchmen: [{ price: 80, value: 0.5 }],
+    firstAid: [{ price: 70, value: 2 }],
+  },
   ai: {
     rallyFraction: 0.15,
     defenseRadius: 550,
@@ -172,6 +261,15 @@ export const DEFAULT_CONFIG: GameConfig = {
     joinFocus: 1.5,
     leaderRatio: 1.3,
     leaderFocus: 2,
+    shopWeights: {
+      attack: 1,
+      defense: 1,
+      speed: 0.4,
+      recruit: 0.9,
+      wall: 0.5,
+      watchmen: 0.4,
+      firstAid: 0.5,
+    },
   },
   personality: {
     caution: [0.75, 1.35],

@@ -6,6 +6,16 @@
 // Somar 1/60 várias vezes acumula erro de arredondamento; contar passos não.
 
 import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
+import {
+  archerDamage,
+  emptyUpgrades,
+  firstAidRate,
+  reward,
+  spawnInterval,
+  unitDps,
+  unitMaxHp,
+  unitSpeed,
+} from "./economy";
 import { SpatialGrid } from "./grid";
 import { basePositions, clampToMap, createOctagon } from "./map";
 import { createRandom } from "./random";
@@ -34,6 +44,7 @@ export function createWorld(
       destroyed: false,
       spawnCooldown: secondsToSteps(config.gangs[gang].spawnInterval),
       archerCooldown: 0,
+      lastHitBy: null,
     };
   }
 
@@ -49,6 +60,8 @@ export function createWorld(
     finished: false,
     winner: null,
     events: [],
+    coins: { green: 0, gray: 0, purple: 0, red: 0 },
+    upgrades: emptyUpgrades(),
   };
 
   for (const gang of GANG_IDS) {
@@ -68,18 +81,19 @@ export function addUnit(
   x: number,
   y: number,
 ): Unit {
-  const stats = world.config.gangs[gang];
+  const hp = unitMaxHp(world, gang);
   const p = clampToMap(world.map, x, y, world.config.unit.radius);
   const unit: Unit = {
     id: world.nextUnitId++,
     gang,
     x: p.x,
     y: p.y,
-    hp: stats.hp,
-    maxHp: stats.hp,
+    hp,
+    maxHp: hp,
     order: { kind: "idle" },
     anchor: { x: p.x, y: p.y },
     punchCooldown: 0,
+    lastHitBy: null,
   };
   world.units.set(unit.id, unit);
   return unit;
@@ -103,6 +117,7 @@ export function step(world: World): void {
   }
   removeDead(world);
   updateBases(world);
+  healNearBases(world);
   separateUnits(world, buildGrid(world, world.config.unit.radius * 4));
   keepUnitsInPlace(world);
   checkElimination(world);
@@ -124,9 +139,7 @@ function spawnUnits(world: World): void {
       alive[gang] < world.config.unit.maxPerGang
     ) {
       spawnUnit(world, gang);
-      base.spawnCooldown = secondsToSteps(
-        world.config.gangs[gang].spawnInterval,
-      );
+      base.spawnCooldown = secondsToSteps(spawnInterval(world, gang));
     }
   }
 }
@@ -161,7 +174,7 @@ function spawnUnit(world: World, gang: GangId): Unit {
 // ------------------------------------------------------------------ arqueiro
 
 function fireArchers(world: World, enemies: GangGrids): void {
-  const { range, damage, interval } = world.config.archer;
+  const { range, interval } = world.config.archer;
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
     if (base.destroyed) continue;
@@ -174,7 +187,8 @@ function fireArchers(world: World, enemies: GangGrids): void {
       (u) => u.gang !== gang,
     );
     if (!target) continue;
-    target.hp -= damage;
+    target.hp -= archerDamage(world, gang);
+    target.lastHitBy = gang;
     base.archerCooldown = secondsToSteps(interval);
     world.events.push({ kind: "arrow", from: gang, targetId: target.id });
   }
@@ -194,7 +208,7 @@ function actUnit(world: World, unit: Unit, enemies: GangGrids): void {
 
   switch (order.kind) {
     case "move":
-      if (moveToward(world, unit, order.x, order.y, stepDistance(world)))
+      if (moveToward(world, unit, order.x, order.y, stepDistance(world, unit)))
         becomeIdle(unit);
       return;
 
@@ -212,7 +226,9 @@ function actUnit(world: World, unit: Unit, enemies: GangGrids): void {
       // Sem coleira: quem está avançando não volta para trás por causa dela.
       const target = findNearbyEnemy(world, unit, enemies, false);
       if (target) engage(world, unit, target);
-      else if (moveToward(world, unit, order.x, order.y, stepDistance(world)))
+      else if (
+        moveToward(world, unit, order.x, order.y, stepDistance(world, unit))
+      )
         becomeIdle(unit);
       return;
     }
@@ -226,7 +242,7 @@ function actUnit(world: World, unit: Unit, enemies: GangGrids): void {
           unit,
           unit.anchor.x,
           unit.anchor.y,
-          stepDistance(world),
+          stepDistance(world, unit),
         );
       return;
     }
@@ -242,7 +258,7 @@ function engage(world: World, unit: Unit, target: Target): void {
     return;
   }
   // Para um pouco antes de encostar, para não entrar no alvo.
-  const distance = Math.min(stepDistance(world), gap - punchReach / 2);
+  const distance = Math.min(stepDistance(world, unit), gap - punchReach / 2);
   moveToward(
     world,
     unit,
@@ -255,7 +271,8 @@ function engage(world: World, unit: Unit, target: Target): void {
 
 function punch(world: World, unit: Unit, target: Target): void {
   const { punchInterval } = world.config.unit;
-  target.hp -= world.config.gangs[unit.gang].dps * punchInterval;
+  target.hp -= unitDps(world, unit.gang) * punchInterval;
+  target.lastHitBy = unit.gang;
   unit.punchCooldown = secondsToSteps(punchInterval);
   const ref: TargetRef = isUnit(target)
     ? { kind: "unit", id: target.id }
@@ -334,8 +351,8 @@ function becomeIdle(unit: Unit): void {
   unit.anchor = { x: unit.x, y: unit.y };
 }
 
-function stepDistance(world: World): number {
-  return world.config.unit.speed / STEPS_PER_SECOND;
+function stepDistance(world: World, unit: Unit): number {
+  return unitSpeed(world, unit.gang) / STEPS_PER_SECOND;
 }
 
 /**
@@ -486,6 +503,14 @@ function removeDead(world: World): void {
   const dead = [...world.units.values()].filter((u) => u.hp <= 0);
   for (const unit of dead) {
     world.units.delete(unit.id);
+    if (unit.lastHitBy)
+      reward(
+        world,
+        unit.lastHitBy,
+        world.config.gangs[unit.gang].bounty,
+        unit.x,
+        unit.y,
+      );
     world.events.push({
       kind: "unitDied",
       id: unit.id,
@@ -501,6 +526,9 @@ function updateBases(world: World): void {
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
     if (base.destroyed) continue;
+    // Quem derrubou na porrada leva o bônus. Se foi a pressão do tempo que
+    // deu o último pedaço, ninguém leva.
+    const knockedDown = base.hp <= 0;
     if (collapsing)
       base.hp -=
         base.maxHp / (world.config.pressure.collapseSeconds * STEPS_PER_SECOND);
@@ -508,6 +536,27 @@ function updateBases(world: World): void {
     base.hp = 0;
     base.destroyed = true;
     world.events.push({ kind: "baseDestroyed", gang });
+    if (knockedDown && base.lastHitBy)
+      reward(
+        world,
+        base.lastHitBy,
+        world.config.economy.baseBounty,
+        base.x,
+        base.y,
+      );
+  }
+}
+
+/** Primeiros socorros: bonecos perto da própria base recuperam vida. */
+function healNearBases(world: World): void {
+  const radius = world.config.economy.firstAidRadius;
+  for (const unit of world.units.values()) {
+    const rate = firstAidRate(world, unit.gang);
+    if (rate <= 0 || unit.hp >= unit.maxHp) continue;
+    const base = world.bases[unit.gang];
+    if (base.destroyed) continue;
+    if (Math.hypot(unit.x - base.x, unit.y - base.y) > radius) continue;
+    unit.hp = Math.min(unit.maxHp, unit.hp + rate / STEPS_PER_SECOND);
   }
 }
 

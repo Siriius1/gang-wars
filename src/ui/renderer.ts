@@ -391,6 +391,27 @@ function drawEffects(ctx: CanvasRenderingContext2D, frame: Frame): void {
         ctx.restore();
         break;
       }
+      case "coin": {
+        // Só as moedas do jogador: com quatro gangues, seria poluição demais.
+        if (effect.gang !== frame.player) break;
+        const big = effect.amount >= 100;
+        ctx.save();
+        ctx.globalAlpha = 1 - p * p;
+        ctx.font = big
+          ? "800 34px system-ui, sans-serif"
+          : "800 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineWidth = big ? 5 : 3;
+        ctx.strokeStyle = "rgba(14,15,19,0.85)";
+        const y = effect.at.y - p * (big ? 60 : 24);
+        const label = `+${effect.amount}`;
+        ctx.strokeText(label, effect.at.x, y);
+        ctx.fillStyle = HIGHLIGHT;
+        ctx.fillText(label, effect.at.x, y);
+        ctx.restore();
+        break;
+      }
       case "collapse": {
         const r = 60 + p * 260;
         ctx.fillStyle = `rgba(160,160,165,${0.45 * (1 - p)})`;
@@ -501,12 +522,18 @@ function drawHud(ctx: CanvasRenderingContext2D, frame: Frame): void {
       y + 8,
     );
 
+    // Moedas de cada gangue: dá para ver quem está juntando para a loja.
+    if (!out) {
+      ctx.textAlign = "right";
+      ctx.fillStyle = HIGHLIGHT;
+      ctx.fillText(`${Math.floor(world.coins[gang])} $`, x + width - 14, y - 7);
+    }
     if (!base.destroyed) {
       const bw = 64;
       ctx.fillStyle = "rgba(255,255,255,0.1)";
-      ctx.fillRect(x + width - bw - 14, y - 3, bw, 6);
+      ctx.fillRect(x + width - bw - 14, y + 5, bw, 6);
       ctx.fillStyle = healthColor(base.hp / base.maxHp);
-      ctx.fillRect(x + width - bw - 14, y - 3, (bw * base.hp) / base.maxHp, 6);
+      ctx.fillRect(x + width - bw - 14, y + 5, (bw * base.hp) / base.maxHp, 6);
     }
     ctx.globalAlpha = 1;
   });

@@ -4,6 +4,8 @@ Jogo de estratégia em tempo real no navegador. Quatro gangues (Verde, Cinza, Ro
 
 Cada gangue tem uma base que cria bonecos sozinha. As gangues diferem no ritmo: a Verde nasce rápido e é frágil, a Vermelha demora e é forte. Vence a última gangue com bonecos vivos.
 
+Cada boneco derrubado rende moedas (1 por verde, 2 por cinza, 3 por roxo, 4 por vermelho) e derrubar uma base rende 500. As moedas compram melhorias para a gangue inteira na **loja**: luva e soco inglês (dano), jaqueta e colete (vida), tênis (velocidade), recrutamento (nascer mais rápido) e melhorias da base. A loja inteira custa cerca de 1.200 moedas, mais do que uma partida costuma render: é preciso escolher um caminho.
+
 Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriius1)). Roda inteiro no navegador, sem servidor e sem serviços pagos.
 
 **[▶ Jogar no navegador](https://siriius1.github.io/gang-wars/)** · não precisa instalar nada.
@@ -24,6 +26,7 @@ Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriiu
 | Mover a câmera     | WASD, setas ou mouse na borda da tela        |
 | Zoom               | Roda do mouse                                |
 | Voltar para a base | H                                            |
+| Abrir a loja       | B (ou o botão no canto de cima)              |
 | Pausar             | Esc                                          |
 
 Também dá para só **assistir as IAs** jogando entre si, escolher a dificuldade e trocar o idioma (português ou inglês) no menu.
@@ -62,7 +65,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Equilíbrio
 
-Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas novas, a Verde venceu 27%, a Cinza 27%, a Roxa 30% e a Vermelha 15%, com partidas de 16 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas, já com a loja (as IAs também compram), a Verde venceu 30%, a Cinza 20%, a Roxa 31% e a Vermelha 20%, com partidas de 10 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Publicação
 

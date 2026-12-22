@@ -1,5 +1,5 @@
-// Efeitos de curta duração: flechas voando, faíscas de soco, bonecos caindo
-// e a poeira de uma base desmoronando. Nascem dos eventos do motor e somem
+// Efeitos de curta duração: flechas voando, faíscas de soco, bonecos caindo,
+// a poeira de uma base desmoronando e o "+N" das moedas ganhas. Nascem dos eventos do motor e somem
 // sozinhos. O tempo é contado em passos do motor, então pausar o jogo
 // também pausa os efeitos.
 
@@ -25,7 +25,15 @@ export type Effect =
       gang: GangId;
       facing: number;
     }
-  | { kind: "collapse"; start: number; life: number; at: Vec };
+  | { kind: "collapse"; start: number; life: number; at: Vec }
+  | {
+      kind: "coin";
+      start: number;
+      life: number;
+      at: Vec;
+      gang: GangId;
+      amount: number;
+    };
 
 const seconds = (s: number): number => Math.round(s * STEPS_PER_SECOND);
 
@@ -102,6 +110,16 @@ export class Effects {
           });
           break;
         }
+        case "reward":
+          this.list.push({
+            kind: "coin",
+            start: now,
+            life: seconds(event.amount >= 100 ? 2.5 : 1),
+            at: { x: event.x, y: event.y - 20 },
+            gang: event.gang,
+            amount: event.amount,
+          });
+          break;
         default:
           break;
       }

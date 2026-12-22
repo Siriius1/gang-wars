@@ -1,7 +1,7 @@
 // O formato do estado do jogo. É o contrato entre o motor e a tela: a tela só
 // lê estes dados; para mudar algo, chama as funções do motor.
 
-import type { GameConfig } from "./config";
+import type { GameConfig, UpgradeId } from "./config";
 import type { Octagon } from "./map";
 import type { Random } from "./random";
 
@@ -35,6 +35,8 @@ export type Unit = {
   anchor: Vec;
   /** Passos que faltam para poder socar de novo. */
   punchCooldown: number;
+  /** Quem bateu por último: leva a recompensa se o boneco morrer. */
+  lastHitBy: GangId | null;
 };
 
 export type Base = {
@@ -48,6 +50,8 @@ export type Base = {
   spawnCooldown: number;
   /** Passos que faltam para o arqueiro atirar de novo. */
   archerCooldown: number;
+  /** Quem bateu por último: leva o bônus se a base cair por golpe. */
+  lastHitBy: GangId | null;
 };
 
 /**
@@ -59,6 +63,8 @@ export type GameEvent =
   | { kind: "punch"; attackerId: number; target: TargetRef }
   | { kind: "unitDied"; id: number; gang: GangId; x: number; y: number }
   | { kind: "baseDestroyed"; gang: GangId }
+  /** Moedas ganhas por uma gangue (kill ou base derrubada), em (x, y). */
+  | { kind: "reward"; gang: GangId; amount: number; x: number; y: number }
   | { kind: "gangEliminated"; gang: GangId };
 
 export type World = {
@@ -77,4 +83,8 @@ export type World = {
   /** Última gangue de pé. null se ainda não acabou ou se as últimas caíram juntas. */
   winner: GangId | null;
   events: GameEvent[];
+  /** Moedas de cada gangue, para gastar na loja. */
+  coins: Record<GangId, number>;
+  /** Nível comprado de cada linha da loja (0 = nada). */
+  upgrades: Record<GangId, Record<UpgradeId, number>>;
 };
