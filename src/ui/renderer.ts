@@ -292,6 +292,10 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
             facing: look?.facing ?? 0,
             walked: look?.walked ?? 0,
             moving: look?.moving ?? false,
+            stride: look?.stride,
+            side: look?.side,
+            time: now / STEPS_PER_SECOND,
+            seed: item.unit.id,
             punch:
               sincePunch < PUNCH_STEPS
                 ? Math.sin((sincePunch / PUNCH_STEPS) * Math.PI)

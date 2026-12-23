@@ -120,26 +120,53 @@ export type RigPose = Record<PartName, number>;
 
 /**
  * Ângulo de cada parte (radianos; positivo gira no sentido do relógio na
- * tela). `phase` avança com a distância andada; `punch` vai de 0 a 1.
+ * tela). `stride` vai de 0 (parado) a 1 (andando), e cresce e diminui aos
+ * poucos, para o boneco não começar nem parar de uma vez. `phase` avança com
+ * a distância andada; `punch` vai de 0 a 1; `breath` (−1 a 1) balança de
+ * leve os braços de quem está parado.
  * O braço direito da imagem é o do soco: a imagem é espelhada para o lado
  * em que o boneco olha, então ele sempre fica do lado do alvo.
  */
 export function rigPose(
-  moving: boolean,
+  stride: number,
   phase: number,
   punch: number,
+  breath = 0,
 ): RigPose {
   // Parado, os braços descem da pose A para junto do corpo.
   const rest = 0.38;
-  const swing = moving ? Math.sin(phase) : 0;
-  const leg = swing * 0.34;
-  const arm = swing * 0.3;
+  // A arte é de frente: se as pernas girassem para lados opostos o tempo
+  // todo, na metade da passada elas se cruzariam em X. Então as duas metades
+  // abrem as pernas, e o que muda é qual pé sai do chão (footLift).
+  const leg = Math.abs(Math.sin(phase)) * 0.33 * stride;
+  // Os braços vão ao contrário das pernas, com um pouco de atraso: o
+  // balanço parece vir do corpo, e não de um motor.
+  const arm = Math.sin(phase - 0.45) * 0.36 * stride;
+  const idle = breath * 0.035 * (1 - stride);
   return {
     torso: 0,
     legL: leg,
     legR: -leg,
-    armL: -rest - arm,
+    armL: -rest - arm - idle,
     // No soco, o braço sobe até ficar quase na horizontal.
-    armR: rest - arm - punch * (rest + 1.1),
+    armR: rest - arm + idle - punch * (rest + 1.1),
+  };
+}
+
+/**
+ * Quanto cada pé sobe do chão (0 a 1): um pé em cada metade da passada,
+ * mais alto quando as pernas passam uma pela outra.
+ */
+export function footLift(
+  phase: number,
+  stride: number,
+): {
+  legL: number;
+  legR: number;
+} {
+  const c = Math.cos(phase);
+  return {
+    legL: Math.max(0, c) * stride,
+    legR: Math.max(0, -c) * stride,
   };
 }

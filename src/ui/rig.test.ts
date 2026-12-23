@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { layoutRig, PART_ORDER, rigPose, type PartName } from "./rig";
+import { footLift, layoutRig, PART_ORDER, rigPose, type PartName } from "./rig";
 
 /**
  * Boneco de teste em pose A, 40 x 100 px: cabeça, tronco, dois braços soltos
@@ -64,7 +64,7 @@ describe("layoutRig", () => {
 
 describe("rigPose", () => {
   it("parado: pernas retas e braços descidos junto ao corpo", () => {
-    const pose = rigPose(false, 1.2, 0);
+    const pose = rigPose(0, 1.2, 0);
     expect(pose.legL).toBeCloseTo(0);
     expect(pose.legR).toBeCloseTo(0);
     expect(pose.armL).toBeLessThan(0);
@@ -72,12 +72,27 @@ describe("rigPose", () => {
   });
 
   it("andando: as pernas vão para lados opostos", () => {
-    const pose = rigPose(true, Math.PI / 2, 0);
+    const pose = rigPose(1, Math.PI / 2, 0);
     expect(pose.legL).toBeGreaterThan(0);
     expect(pose.legR).toBeLessThan(0);
   });
 
+  it("começando a andar: o passo cresce aos poucos", () => {
+    const half = rigPose(0.5, Math.PI / 2, 0);
+    const full = rigPose(1, Math.PI / 2, 0);
+    expect(half.legL).toBeGreaterThan(0);
+    expect(half.legL).toBeLessThan(full.legL);
+  });
+
+  it("andando: um pé de cada vez sai do chão", () => {
+    const lift = footLift(0, 1);
+    expect(lift.legL).toBeGreaterThan(0);
+    expect(lift.legR).toBe(0);
+    expect(footLift(Math.PI, 1).legR).toBeGreaterThan(0);
+    expect(footLift(0, 0).legL).toBe(0);
+  });
+
   it("socando: o braço do golpe sobe", () => {
-    expect(rigPose(false, 0, 1).armR).toBeLessThan(rigPose(false, 0, 0).armR);
+    expect(rigPose(0, 0, 1).armR).toBeLessThan(rigPose(0, 0, 0).armR);
   });
 });
