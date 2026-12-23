@@ -228,7 +228,7 @@ export type GameConfig = {
 // 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%;
 // com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%. Com a base
 // do tamanho do lote e a IA que não volta inteira, em 1536: 22%, 27%, 26% e 25%.
-// Com o mapa de 6800 e o fliperama, em 768: 27%, 24%, 26% e 22%. O modo às
+// Com o mapa de 6800 e o fliperama, em 1280: 23%, 24%, 27% e 26%. O modo às
 // escuras tem a própria tabela (vision.ts).
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
@@ -238,29 +238,29 @@ export const DEFAULT_CONFIG: GameConfig = {
   gangs: {
     green: {
       spawnInterval: 1.5,
-      hp: 41.8,
-      dps: 6.31,
+      hp: 41.7,
+      dps: 6.296,
       startingUnits: 8,
       bounty: 1,
     },
     gray: {
       spawnInterval: 3,
-      hp: 61.3,
-      dps: 9.245,
+      hp: 61.25,
+      dps: 9.238,
       startingUnits: 4,
       bounty: 2,
     },
     purple: {
       spawnInterval: 4.5,
-      hp: 78.6,
-      dps: 11.79,
+      hp: 78.5,
+      dps: 11.773,
       startingUnits: 3,
       bounty: 3,
     },
     red: {
       spawnInterval: 6,
-      hp: 101.2,
-      dps: 15.28,
+      hp: 101.65,
+      dps: 15.348,
       startingUnits: 2,
       bounty: 4,
     },
