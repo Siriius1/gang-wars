@@ -78,6 +78,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       mode,
       player: prefs.gang,
       difficulty: prefs.difficulty,
+      blackout: prefs.blackout,
       text: STRINGS[prefs.lang],
       sound,
     });

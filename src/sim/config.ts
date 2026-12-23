@@ -149,6 +149,11 @@ export type GameConfig = {
     payout: number;
     payoutSeconds: number;
   };
+  /**
+   * Até onde cada boneco e cada base enxergam no modo às escuras (vision.ts).
+   * Com unit em 0, todo mundo vê o mapa inteiro.
+   */
+  vision: { unit: number; base: number };
   shop: Record<UpgradeId, UpgradeLevel[]>;
   /** Parte da IA que é igual em todos os níveis. */
   ai: {
@@ -280,6 +285,7 @@ export const DEFAULT_CONFIG: GameConfig = {
     payout: 5,
     payoutSeconds: 10,
   },
+  vision: { unit: 0, base: 0 },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {

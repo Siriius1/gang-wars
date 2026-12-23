@@ -28,6 +28,7 @@ import {
 } from "./nav";
 import { createRandom } from "./random";
 import type { Base, GangId, TargetRef, Unit, Vec, World } from "./types";
+import { loseHiddenTargets } from "./vision";
 
 export const STEPS_PER_SECOND = 60;
 
@@ -134,6 +135,7 @@ export function step(world: World): void {
   for (const unit of world.units.values()) {
     if (unit.hp > 0) actUnit(world, unit, enemies);
   }
+  loseHiddenTargets(world);
   removeDead(world);
   updateBases(world);
   healNearBases(world);

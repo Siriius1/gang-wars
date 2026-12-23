@@ -36,6 +36,8 @@ export type Strings = {
   wins: (gang: string) => string;
   draw: string;
   selected: (count: number) => string;
+  /** No painel às escuras, no lugar do número de bonecos do rival. */
+  unknown: string;
   /** Aviso antes de as bases começarem a desmoronar. */
   pressureSoon: (time: string) => string;
   /** Aviso enquanto as bases desmoronam. */
@@ -69,6 +71,10 @@ export type Strings = {
   chooseGang: string;
   difficulty: string;
   language: string;
+  mode: string;
+  modeNormal: string;
+  modeBlackout: string;
+  blackoutInfo: string;
   play: string;
   watch: string;
   statSpawn: string;
@@ -130,6 +136,7 @@ export const STRINGS: Record<Lang, Strings> = {
     wins: (gang) => `A gangue ${gang} venceu!`,
     draw: "Empate: ninguém sobrou",
     selected: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
+    unknown: "? bonecos",
     pressureSoon: (time) => `As bases começam a desmoronar em ${time}`,
     pressureOn: "As bases estão desmoronando!",
     hint: [
@@ -169,6 +176,11 @@ export const STRINGS: Record<Lang, Strings> = {
     chooseGang: "Escolha sua gangue",
     difficulty: "Dificuldade",
     language: "Idioma",
+    mode: "Modo",
+    modeNormal: "Normal",
+    modeBlackout: "Às escuras",
+    blackoutInfo:
+      "Às escuras: ninguém vê o mapa, só o que está perto dos próprios bonecos.",
     play: "Jogar",
     watch: "Assistir as IAs",
     statSpawn: "Nasce",
@@ -224,6 +236,7 @@ export const STRINGS: Record<Lang, Strings> = {
     wins: (gang) => `The ${gang} gang wins!`,
     draw: "Draw: nobody is left",
     selected: (n) => `${n} selected`,
+    unknown: "? fighters",
     pressureSoon: (time) => `Bases start crumbling in ${time}`,
     pressureOn: "The bases are crumbling!",
     hint: [
@@ -263,6 +276,11 @@ export const STRINGS: Record<Lang, Strings> = {
     chooseGang: "Choose your gang",
     difficulty: "Difficulty",
     language: "Language",
+    mode: "Mode",
+    modeNormal: "Normal",
+    modeBlackout: "Blackout",
+    blackoutInfo:
+      "Blackout: nobody sees the map, only what is near their own fighters.",
     play: "Play",
     watch: "Watch the AIs",
     statSpawn: "Spawns",

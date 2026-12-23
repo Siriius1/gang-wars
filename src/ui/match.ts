@@ -7,7 +7,8 @@
 // - watch: as quatro são IA e o jogador mexe só na câmera.
 
 import { createAi, updateAi } from "../sim/ai";
-import { GANG_IDS, type Difficulty } from "../sim/config";
+import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
+import { BLACKOUT } from "../sim/vision";
 import type { GangId, World } from "../sim/types";
 import { createWorld, step } from "../sim/world";
 import { Animations } from "./animation";
@@ -44,6 +45,7 @@ export type MatchOptions = {
   /** A gangue do jogador (no watch, só decide onde a câmera começa). */
   player: GangId;
   difficulty: Difficulty;
+  blackout: boolean;
   text: Strings;
   sound: Sound;
 };
@@ -73,7 +75,10 @@ export function createMatch(
   options: MatchOptions,
 ): Match {
   const { mode, player, text, sound } = options;
-  const world = createWorld(options.seed);
+  const world = createWorld(
+    options.seed,
+    options.blackout ? { ...DEFAULT_CONFIG, vision: BLACKOUT } : DEFAULT_CONFIG,
+  );
   const humanGang = mode === "play" ? player : null;
   const ais = GANG_IDS.filter((gang) => gang !== humanGang).map((gang) =>
     createAi(world, gang, options.difficulty, humanGang),

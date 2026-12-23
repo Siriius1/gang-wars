@@ -96,6 +96,14 @@ export function createScreens(root: HTMLElement): Screens {
           pick: () => change({ difficulty: d }),
         })),
       );
+      const mode = segmented(
+        text.mode,
+        [false, true].map((blackout) => ({
+          label: blackout ? text.modeBlackout : text.modeNormal,
+          active: blackout === prefs.blackout,
+          pick: () => change({ blackout }),
+        })),
+      );
       const language = segmented(
         text.language,
         (["pt", "en"] as Lang[]).map((lang) => ({
@@ -119,8 +127,9 @@ export function createScreens(root: HTMLElement): Screens {
         title,
         el("p", "tagline", text.tagline),
         gangs,
+        ...(prefs.blackout ? [el("p", "mode-info", text.blackoutInfo)] : []),
         el("div", "menu-bar", "", [
-          difficulty,
+          el("div", "menu-side", "", [mode, difficulty]),
           el("div", "actions", "", [watch, play]),
           language,
         ]),

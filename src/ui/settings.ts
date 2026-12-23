@@ -11,6 +11,8 @@ export type Prefs = {
   lang: Lang;
   gang: GangId;
   difficulty: Difficulty;
+  /** Modo às escuras: cada um só vê em volta dos próprios bonecos. */
+  blackout: boolean;
   /** Volumes de 0 a 1. Os padrões são baixos de propósito. */
   sound: number;
   music: number;
@@ -25,6 +27,7 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
     lang: defaultLang,
     gang: "green",
     difficulty: "normal",
+    blackout: false,
     sound: 0.5,
     music: 0.4,
   };
@@ -40,6 +43,7 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   if (GANG_IDS.includes(s.gang as GangId)) prefs.gang = s.gang as GangId;
   if (DIFFICULTIES.includes(s.difficulty as Difficulty))
     prefs.difficulty = s.difficulty as Difficulty;
+  if (typeof s.blackout === "boolean") prefs.blackout = s.blackout;
   if (isVolume(s.sound)) prefs.sound = s.sound;
   if (isVolume(s.music)) prefs.music = s.music;
   return prefs;
