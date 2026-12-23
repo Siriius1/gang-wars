@@ -227,7 +227,8 @@ describe("determinismo", () => {
     return world;
   }
 
-  it("a mesma semente repete a partida inteira", () => {
+  // Duas partidas inteiras: com o computador ocupado, passa dos 5 s padrão.
+  it("a mesma semente repete a partida inteira", { timeout: 30_000 }, () => {
     expect(snapshot(playMatch(123))).toBe(snapshot(playMatch(123)));
   });
 

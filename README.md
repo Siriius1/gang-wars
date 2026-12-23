@@ -4,19 +4,23 @@ Jogo de estratégia em tempo real no navegador. Quatro gangues (Verde, Cinza, Ro
 
 Cada gangue tem uma base que cria bonecos sozinha. As gangues diferem no ritmo: a Verde nasce rápido e é frágil, a Vermelha demora e é forte. Vence a última gangue com bonecos vivos.
 
-O mapa é uma cidade: avenidas, vielas, praças, parques e prédios, cercados pela baía. Os bonecos andam só pelas ruas e acham o caminho sozinhos; cada base fica numa praça pintada com a marca da gangue, e o centro é um grande cruzamento em X.
+O mapa é uma cidade: avenidas, vielas, praças, parques e prédios, cercados pela baía. Os bonecos andam só pelas ruas e acham o caminho sozinhos; cada base fica numa praça pintada com a marca da gangue, e no centro fica o **fliperama**: a gangue que toma conta dele ganha moedas até perder o lugar. A cidade tem dia, noite e chuva.
 
 Cada gangue tem um logo e um esconderijo próprio: a Verde, uma estufa abandonada tomada pelo mato; a Cinza, um galpão de ferro-velho na neve; a Roxa, um clube de luta com neon; a Vermelha, um quartel de bombeiros virado forja. Fogo, fumaça e neon são animados por cima da pintura, cada boneco novo sai pela porta da base, e base derrubada desmorona e vira ruína.
 
-Os bonecos são esqueletos com peças pintadas, animados em código: andam, correm, montam guarda, dão uma sequência de quatro golpes, caem nocauteados e comemoram a vitória. O que a gangue compra na loja aparece no corpo deles.
+Os bonecos são esqueletos com peças pintadas, animados em código: andam, correm, montam guarda, dão uma sequência de quatro golpes, caem nocauteados e comemoram a vitória. O último boneco de uma gangue cai num combo em câmera lenta. O que a gangue compra na loja aparece no corpo deles.
 
 Cada boneco derrubado rende moedas (1 por verde, 2 por cinza, 3 por roxo, 4 por vermelho) e derrubar uma base rende 500. As moedas compram melhorias para a gangue inteira na **loja**: luva e soco inglês (dano), jaqueta e colete (vida), tênis (velocidade), recrutamento (nascer mais rápido) e melhorias da base. A loja inteira custa cerca de 1.200 moedas, mais do que uma partida costuma render: é preciso escolher um caminho.
+
+No modo **às escuras**, ninguém vê o mapa, só o que está perto dos próprios bonecos, e isso vale também para o computador.
+
+Nunca jogou? O menu tem um **tutorial** de uns 3 minutos, jogando. As **conquistas** e os recordes ficam guardados no próprio navegador, sem conta.
 
 Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriius1)). Roda inteiro no navegador, sem servidor e sem serviços pagos.
 
 **[▶ Jogar no navegador](https://siriius1.github.io/gang-wars/)** · não precisa instalar nada.
 
-![Verdes e Cinzas se enfrentando perto da base Cinza](public/screenshot.jpg)
+![As quatro gangues disputando o fliperama no centro da cidade](public/screenshot.jpg)
 
 > Em desenvolvimento. O plano das entregas está em [docs/HANDOFF.md](docs/HANDOFF.md).
 
@@ -75,7 +79,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Equilíbrio
 
-Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 1.536 partidas na cidade, já com a loja (as IAs também compram) e com as bases do tamanho dos prédios, a Verde venceu 21,5%, a Cinza 27,0%, a Roxa 26,2% e a Vermelha 25,2%, com partidas de 11 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+Os números das gangues não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 768 partidas no mapa atual, com a loja e o fliperama (as IAs também compram e disputam o prédio), a Verde venceu 27,3%, a Cinza 24,3%, a Roxa 26,4% e a Vermelha 21,6%, com partidas de 11 a 12 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Publicação
 
