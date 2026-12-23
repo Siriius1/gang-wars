@@ -94,9 +94,16 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entregas 1 a 22 mescladas na `main` (as últimas: #23, visual novo, e #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial).
+Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez).
 
-Ruínas e fluidez, branch `feat/gang-ruins`:
+Revisão do Sirius no PR #24, branch `fix/blackout-and-base-credit`:
+
+- **Às escuras, a perseguição usa o último lugar visto.** A ordem de atacar guarda onde a gangue viu o alvo (`seen`). Antes, quando ele sumia, o boneco ia até a posição atual dele, até 40 px além do que tinha visto. A conferência continua a cada 1/3 de segundo: fazer a cada passo custaria caro, e nesse tempo o alvo anda no máximo uns 40 px.
+- **Base fora de vista aparece inteira e parada.** O lugar das quatro bases continua visível de propósito: é fixo, e o computador também conhece. O que vazava era o estrago (fogo e rachaduras, bem fracos sob o véu). Também passou a valer enxergar qualquer pedaço da base, e não só o centro: quem socava pela quina não via a barra de vida.
+- **Quem derrubou a base vem no evento** (`baseDestroyed.by`), e é `null` se foi a pressão do tempo. A cena e a medalha de derrubar as três bases olhavam o último soco, que podia ter sido minutos antes, e davam o crédito errado. As moedas já estavam certas.
+- **Equilíbrio às escuras refeito** com os mesmos números, porque a perseguição mudou: Verde 25,4%, Cinza 23,2%, Roxa 25,8% e Vermelha 24,8% em 512 partidas (sementes 80001+). Não precisou de ajuste. Quatro partidas passaram do limite de tempo sem vencedor (antes, duas). O modo normal não muda.
+
+Ruínas e fluidez, branch `feat/gang-ruins` (#25):
 
 - **Cada base tem a própria ruína** (`ruinArt.ts`, `assets/ruins/`). Antes, as quatro viravam o mesmo monte de entulho, sem relação com o que estava ali. Agora a pintura é a mesma base, destruída, no mesmo enquadramento da inteira, então ela continua encaixada no lote. Fuligem e pedaços espalhados na praça ligam a ruína ao chão, e o letreiro caído, a brasa e a fumaça são de cada gangue. Os muros do lote não caem na animação: só o prédio.
 - **De onde vinham as engasgadas**, medido quadro a quadro no Chrome: a placa de vídeo prepara cada tipo de desenho na primeira vez que ele aparece (100 a 185 ms), a música era composta na mesma linha que desenha o jogo, as imagens só eram decodificadas na hora de aparecer, e o chão da cidade era repintado a cada partida.
