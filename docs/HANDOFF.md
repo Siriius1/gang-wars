@@ -94,7 +94,7 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entregas 1 a 14 mescladas na `main`, mais o arqueiro animado (#19), o andar mais suave (#20) e as roupas da loja nos bonecos (#21).
+Entregas 1 a 15 mescladas na `main` (as últimas: #22, base e equilíbrio, e #23, visual novo).
 
 Defesa e colisão da base, branch `fix/base-defense-and-collision`:
 
@@ -110,6 +110,37 @@ Defesa e colisão da base, branch `fix/base-defense-and-collision`:
   | 46,64 / 7,047 | 61,28 / 9,246 | igual       | igual          | 1024     | 20,5 / 22,9 / 28,5 / 27,9 |
 
   Ficou a primeira linha, a que chega mais perto de 25% para todas. A Verde não ganha mais quando fica mais forte (1,5% a mais de vida e dano não mudou nada), então o próximo ajuste dela não deve ser por aí: olhar o limite de 150 bonecos e contra quem a IA dela briga primeiro. O mapa maior vai exigir refazer o equilíbrio de qualquer jeito.
+
+Entregas 16 a 22 (pedidos do Leo de 23/12/2026), empilhadas numa sequência de branches que termina em `feat/tutorial`:
+
+- **Virada dos bonecos** (`heading.ts`, `fighter.ts`): 8 direções, com arte pintada de frente e de costas, passo que acompanha a velocidade e inércia ao parar. A folha de quadros tem um teto fixo de páginas na memória: passou do teto, a menos usada sai.
+- **Som** (`src/ui/audio/`): tudo gerado por código, sem arquivo de áudio nenhum, então não há licença para cuidar nem download. Volumes de fábrica baixos, a pedido do Leo. Muitos socos juntos não viram barulho: cada som tem um intervalo mínimo e há um teto de vozes.
+- **Grupos:** Ctrl+1 a 9 guarda, 1 a 9 chama, duas vezes leva a câmera.
+- **Mapa maior:** 5400 → 6800 px, com bonecos, bases, alcances e velocidade cerca de 20% a 25% maiores, para tudo crescer junto e a partida não ficar mais lenta. No centro, uma praça no lugar do cruzamento.
+- **Fliperama** (`src/sim/arcade.ts`): o prédio do centro, à mesma distância das quatro bases (há teste para isso). Quem fica sozinho em volta por 12 s toma conta e ganha 5 moedas a cada 10 s. Rende moeda, e não bonecos ou dano, porque a moeda ainda passa pela loja: quem domina o centro precisa escolher o que fazer com a vantagem. A força da conquista é medida em segundos de produção, para 4 verdes e 1 vermelho tomarem no mesmo tempo. A IA manda no máximo 40% do exército.
+- **Cenas** (`cinema.ts`, `cinemaArt.ts`): um combo quando cai o último boneco de uma gangue, e a base desmoronando em câmera lenta. O combo congela o motor e a queda da base só o deixa mais devagar; **a cena nunca muda o resultado**, e dá para pular. Só aparece se for com o jogador ou se for o fim.
+- **Às escuras** (`src/sim/vision.ts`): cada gangue só vê perto dos próprios bonecos. Vale **para as IAs também**: elas decidem com o que veem ou lembram. Seria fácil só escurecer a tela, mas aí as rivais estariam trapaceando.
+- **Dia, noite, chuva e murais** (`atmosphere.ts`, `graffiti.ts`): só desenho, função da semente e do tempo. A chuva desenhada gota a gota custava 78 ms por quadro; virou uma textura pronta que se repete, e caiu para uns 6 ms.
+- **Conquistas e recordes** (`records.ts`, `trophies.ts`): 16 medalhas, guardadas no `localStorage`, sem conta. O que vem do navegador é conferido campo a campo.
+- **Tutorial** (`src/sim/training.ts`, `lessons.ts`, `coach.ts`, `guideArt.ts`): 11 lições na cidade de verdade, com os rivais parados. Cada uma pede uma coisa só e espera o jogador fazer. Usa o mesmo motor, com outra configuração, para não existir uma segunda versão das regras. Os testes jogam as lições de rua com as quatro gangues.
+
+**Equilíbrio** com o mapa maior e o fliperama (vida / dano por segundo; os números antigos davam 40% de vitórias à Verde):
+
+| Verde        | Cinza        | Roxa         | Vermelha      | Partidas | Resultado (V/C/R/Vm)      |
+| ------------ | ------------ | ------------ | ------------- | -------- | ------------------------- |
+| 45,95 / 6,94 | 62,1 / 9,37  | 78,0 / 11,70 | 98,24 / 14,84 | 192      | 39,6 / 19,3 / 18,2 / 21,9 |
+| 42,0 / 6,34  | 62,7 / 9,46  | 78,8 / 11,82 | 98,24 / 14,84 | 192      | 22,4 / 35,9 / 23,4 / 18,2 |
+| 42,2 / 6,37  | 60,6 / 9,14  | 78,6 / 11,79 | 100,0 / 15,10 | 192      | 31,8 / 24,5 / 22,4 / 21,4 |
+| 41,9 / 6,33  | 60,8 / 9,17  | 78,8 / 11,82 | 100,5 / 15,17 | 384      | 32,0 / 19,5 / 27,1 / 21,1 |
+| 41,8 / 6,31  | 61,3 / 9,245 | 78,6 / 11,79 | 101,2 / 15,28 | 768      | 27,3 / 24,3 / 26,4 / 21,6 |
+
+Ficou a última. Aprendizado: a Verde responde mais à força da Cinza do que à própria. Com 192 partidas, o erro é de uns 3 pontos para cada lado; não vale ajustar por diferença menor que isso.
+
+**Equilíbrio às escuras:** o modo tem a própria tabela de vida e dano (`blackoutConfig` em `vision.ts`). Com os números do modo normal, a Vermelha vencia 47% e a Roxa 6% (96 partidas). Com a tabela, em 256 partidas: Verde 32,0%, Cinza 24,6%, Roxa 23,4%, Vermelha 19,1%, com 16 minutos em média. Para medir de novo, passe `--set vision.unit=260 --set vision.base=490` e os números da tabela no `npm run balance`.
+
+O teste também achou um defeito: 7% das partidas às escuras não acabavam (18 em 256). A IA procurava os escondidos trocando de destino a cada 25 s, menos do que leva para atravessar a cidade, e um dos pontos caía dentro do fliperama. Agora ela só muda de ponto depois de ver o atual; sobraram 2 em 256 que passam de uma hora.
+
+O que vem depois, já combinado: o modo online fica para mais tarde (precisa de servidor, e a regra do projeto é não ter; conversar antes). As ideias de estratégia (chefe da gangue, golpe especial, eventos da cidade, recuar e patrulhar) estão **paradas a pedido do Leo**.
 
 Visual novo (entrega 15), branch `feat/visual-overhaul`:
 

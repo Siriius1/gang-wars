@@ -77,7 +77,7 @@ export type GameConfig = {
     cornerCut: number;
     /**
      * Distância de cada base ao centro, em fração do lado, nos dois eixos.
-     * 0,30556 × 5400 = 1650: a base fica no meio da praça dela.
+     * 0,34559 × 6800 = 2350: a base fica no meio da praça dela.
      */
     baseOffset: number;
     /**
@@ -137,6 +137,23 @@ export type GameConfig = {
     /** Até onde do centro da base o primeiros socorros cura (cresceu com a base). */
     firstAidRadius: number;
   };
+  /** O fliperama do centro: quem toma ganha moedas até perder. */
+  arcade: {
+    /** Distância da parede em que um boneco conta para a conquista. */
+    range: number;
+    /** Segundos para tomar, com o bando na força cheia. */
+    captureSeconds: number;
+    /** Segundos de produção em volta do prédio para tomar na velocidade cheia. */
+    fullForce: number;
+    /** Moedas de cada pagamento, e o intervalo entre eles. */
+    payout: number;
+    payoutSeconds: number;
+  };
+  /**
+   * Até onde cada boneco e cada base enxergam no modo às escuras (vision.ts).
+   * Com unit em 0, todo mundo vê o mapa inteiro.
+   */
+  vision: { unit: number; base: number };
   shop: Record<UpgradeId, UpgradeLevel[]>;
   /** Parte da IA que é igual em todos os níveis. */
   ai: {
@@ -165,6 +182,10 @@ export type GameConfig = {
     siegeRatio: number;
     /** Peso, na escolha do alvo, de uma base que outra gangue já está atacando. */
     joinFocus: number;
+    /** Parte do exército que a IA pode mandar para o fliperama, no máximo. */
+    arcadeShare: number;
+    /** Força do bando do fliperama, em vezes a força de quem está lá. */
+    arcadeRatio: number;
     /** Uma gangue é "líder" se tiver esta vezes a força da segunda maior. */
     leaderRatio: number;
     /** Peso do líder na escolha do alvo: todos tendem a ir contra ele. */
@@ -207,54 +228,66 @@ export type GameConfig = {
 // 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%;
 // com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%. Com a base
 // do tamanho do lote e a IA que não volta inteira, em 1536: 22%, 27%, 26% e 25%.
+// Com o mapa de 6800 e o fliperama, em 768: 27%, 24%, 26% e 22%. O modo às
+// escuras tem a própria tabela (vision.ts).
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
-  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.30556, buildings: true },
+  map: { size: 6800, cornerCut: 0.2, baseOffset: 0.34559, buildings: true },
   gangs: {
     green: {
       spawnInterval: 1.5,
-      hp: 45.95,
-      dps: 6.942,
+      hp: 41.8,
+      dps: 6.31,
       startingUnits: 8,
       bounty: 1,
     },
     gray: {
       spawnInterval: 3,
-      hp: 62.1,
-      dps: 9.37,
+      hp: 61.3,
+      dps: 9.245,
       startingUnits: 4,
       bounty: 2,
     },
     purple: {
       spawnInterval: 4.5,
-      hp: 78,
-      dps: 11.7,
+      hp: 78.6,
+      dps: 11.79,
       startingUnits: 3,
       bounty: 3,
     },
     red: {
       spawnInterval: 6,
-      hp: 98.24,
-      dps: 14.835,
+      hp: 101.2,
+      dps: 15.28,
       startingUnits: 2,
       bounty: 4,
     },
   },
   unit: {
     maxPerGang: 150,
-    radius: 8,
-    speed: 80,
-    aggroRange: 150,
-    leashRange: 300,
-    punchReach: 4,
+    radius: 10,
+    speed: 100,
+    aggroRange: 180,
+    leashRange: 360,
+    punchReach: 5,
     punchInterval: 0.5,
   },
-  base: { size: 350, hp: 4000 },
+  base: { size: 420, hp: 4000 },
   pressure: { startSeconds: 900, collapseSeconds: 600 },
-  archer: { range: 395, damage: 10, interval: 1 },
-  economy: { baseBounty: 500, firstAidRadius: 545 },
+  archer: { range: 465, damage: 10, interval: 1 },
+  economy: { baseBounty: 500, firstAidRadius: 650 },
+  // 30 moedas por minuto: dominar o centro por uns 5 minutos paga um item
+  // médio da loja, mais ou menos o que 75 bonecos derrubados rendem.
+  arcade: {
+    range: 110,
+    captureSeconds: 12,
+    fullForce: 18,
+    payout: 5,
+    payoutSeconds: 10,
+  },
+  vision: { unit: 0, base: 0 },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {
@@ -279,14 +312,16 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   ai: {
     rallyFraction: 0.18,
-    defenseRadius: 550,
+    defenseRadius: 660,
     homeDefense: 4,
     awayDefense: 1.2,
     minArmySeconds: 30,
     fullArmy: 0.9,
-    battleRadius: 400,
+    battleRadius: 480,
     siegeRatio: 1.4,
     joinFocus: 1.5,
+    arcadeShare: 0.4,
+    arcadeRatio: 1.3,
     leaderRatio: 1.3,
     leaderFocus: 2,
     shopWeights: {

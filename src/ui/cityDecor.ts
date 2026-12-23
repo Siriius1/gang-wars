@@ -6,6 +6,7 @@
 // transparente. As posições são sorteadas uma vez, sempre iguais para a mesma
 // cidade; o movimento é função do tempo, então a pausa para tudo.
 
+import type { Light } from "./atmosphere";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import type { Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
@@ -265,6 +266,26 @@ export function openPlazas(city: City, bases: readonly Rect[]): Rect[] {
   );
 }
 
+/** A praça central inteira, com o marco no meio (undefined sem marco). */
+export function centralSquare(city: City): Rect | undefined {
+  const mark = city.landmark;
+  if (!mark) return undefined;
+  const t = city.tile;
+  const plaza = (x: number, y: number): boolean =>
+    city.tiles[Math.floor(y / t) * city.cols + Math.floor(x / t)] ===
+    TILE.plaza;
+  let top = mark.y;
+  while (plaza(mark.x + 1, top - 1)) top -= t;
+  let left = mark.x;
+  while (plaza(left - 1, mark.y + 1)) left -= t;
+  return {
+    x: left,
+    y: top,
+    w: (mark.x - left) * 2 + mark.w,
+    h: (mark.y - top) * 2 + mark.h,
+  };
+}
+
 /** Centro das quatro bases como retângulos sem tamanho (para openPlazas). */
 export function baseSpots(map: Octagon, offset: number): Rect[] {
   const d = map.size * offset;
@@ -322,6 +343,9 @@ export function placeProps(city: City, plazas: readonly Rect[]): Prop[] {
     }
   }
 
+  const square = centralSquare(city);
+  if (square) squareProps(square, add);
+
   const parks = areasOf(city, TILE.park);
   const inFullPark = (x: number, y: number): boolean =>
     parks.some(
@@ -350,7 +374,9 @@ export function placeProps(city: City, plazas: readonly Rect[]): Prop[] {
     }
   }
 
-  for (const b of city.buildings) shopProps(b, random, add);
+  // O fliperama já tem os vasos e as lanternas pintados na fachada.
+  for (const b of city.buildings)
+    if (b !== city.landmark) shopProps(b, random, add);
   return props.sort((a, b) => a.y - b.y);
 }
 
@@ -428,6 +454,33 @@ function parkProps(p: Rect, i: number, random: Random, add: Add): void {
   }
 }
 
+/**
+ * A praça central: um jardim em cada quina, espelhado nos dois eixos, e
+ * lanternas marcando as quatro entradas. O caminho até o marco fica livre.
+ */
+function squareProps(p: Rect, add: Add): void {
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const flip = sx > 0;
+      const x = (d: number): number => cx + sx * (p.w / 2 - d);
+      // Os pés ficam embaixo da arte: a metade de cima desce um pouco.
+      const y = (d: number): number =>
+        cy + sy * (p.h / 2 - d) + (sy < 0 ? 34 : 14);
+      add("bentSakura", x(150), y(150), 1.35, flip);
+      add("sakura", x(74), y(196), 1.1, flip);
+      add("sakura", x(200), y(74), 1.1, flip);
+      add("flowers", x(150), y(210), 1.05, flip);
+      add("flowers", x(222), y(150), 0.95, !flip);
+      add("bench", x(300), y(120), 1, flip);
+      add("bench", x(120), y(300), 1, flip);
+      add("stoneLantern", cx + sx * 128, y(40), 1.1, flip);
+      add("stoneLantern", x(40), cy + sy * 128 + 20, 1.1, flip);
+    }
+  }
+}
+
 /** Na calçada da frente dos prédios: máquinas de bebida, vasos e lanternas. */
 function shopProps(b: Building, random: Random, add: Add): void {
   const y = b.y + b.h + 13;
@@ -490,6 +543,28 @@ const LIGHTS: Partial<Record<PieceName, [string, number, number, number]>> = {
   stoneLantern: ["255,200,100", 0.58, 20, 0.55],
   vending: ["150,225,255", 0.55, 20, 0.4],
 };
+
+/** As luzes dos enfeites para o mapa de luz da noite (atmosphere.ts). */
+export function propGlows(props: readonly Prop[]): Light[] {
+  const glows: Light[] = [];
+  for (const p of props) {
+    const light = LIGHTS[p.piece];
+    if (!light) continue;
+    const [rgb, at, radius] = light;
+    const lamp = p.piece === "lamp";
+    const lift = HEIGHT[p.piece] * p.size * at;
+    glows.push({
+      x: p.x,
+      // O poste ilumina o chão em volta; a lanterna, o que está perto dela.
+      y: p.y - lift * (lamp ? 0.35 : 0.7),
+      rx: lamp ? 128 : radius * 2.8,
+      ry: lamp ? 96 : radius * 2.4,
+      rgb,
+      force: lamp ? 0.85 : 0.75,
+    });
+  }
+  return glows;
+}
 
 export function drawPropLights(
   ctx: CanvasRenderingContext2D,

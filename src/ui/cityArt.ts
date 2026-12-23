@@ -9,17 +9,21 @@
 // terreno de um prédio, nenhum boneco fica atrás de parede, e o prédio pode
 // morar no cache do chão, embaixo dos bonecos.
 
-import { DEFAULT_CONFIG } from "../sim/config";
+import type { Light } from "./atmosphere";
+import { drawMural, loadMurals, placeMurals, type Mural } from "./graffiti";
+import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
-import type { Octagon } from "../sim/map";
+import { basePositions, type Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
 import type { Bounds } from "./camera";
 import {
   areasOf,
   baseSpots,
+  centralSquare,
   drawBoats,
   drawPetals,
   drawProp,
+  propGlows,
   drawPropLights,
   drawPropShadow,
   drawSea,
@@ -118,6 +122,8 @@ export type CityPainter = {
     zoom: number,
     dpr: number,
   ): void;
+  /** Tudo o que acende de noite. */
+  lights: readonly Light[];
   /** O que mexe no chão: baía, semáforos, vitrines. seconds: tempo da partida. */
   drawLife(
     ctx: CanvasRenderingContext2D,
@@ -369,15 +375,26 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
     artReady: () => artReady,
     props,
     plazas,
+    square: centralSquare(city),
     parks: areasOf(city, TILE.park).filter(
       (p) => Math.min(p.w, p.h) >= 4 * city.tile,
     ),
     manholes: placeManholes(city),
+    murals: placeMurals(
+      findCrossings(city, runs),
+      GANG_IDS.map((gang) => ({
+        gang,
+        ...basePositions(map, BASE_OFFSET)[gang],
+      })),
+      map.center,
+    ),
   };
-  loadDecor(() => {
+  const repaint = (): void => {
     chunks.clear();
     overview = null;
-  });
+  };
+  loadDecor(repaint);
+  loadMurals(repaint);
 
   function getOverview(): HTMLCanvasElement | null {
     if (overview) return overview;
@@ -391,7 +408,28 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   // balanço de uma árvore de poucos pixels não apareceria mesmo.
   const live = (zoom: number, dpr: number): boolean => zoom * dpr > 0.6;
 
+  const lights: Light[] = [
+    ...propGlows(props),
+    // Vitrines na calçada, e as janelas do prédio inteiro, bem de leve.
+    ...city.buildings.flatMap((b): Light[] => {
+      const x = b.x + b.w / 2;
+      const rgb = b.id % 3 === 0 ? "255,140,200" : "255,196,120";
+      return [
+        { x, y: b.y + b.h, rx: b.w * 0.62, ry: 84, rgb, force: 0.8 },
+        {
+          x,
+          y: b.y + b.h / 2,
+          rx: b.w * 0.72,
+          ry: b.h * 0.72,
+          rgb: "255,214,170",
+          force: 0.34,
+        },
+      ];
+    }),
+  ];
+
   return {
+    lights,
     drawLife(ctx, bounds, zoom, seconds, dpr) {
       drawSea(ctx, map, shore, bounds, zoom, seconds);
       drawBoats(ctx, map, bounds, seconds, zoom * dpr);
@@ -494,8 +532,12 @@ type Scene = {
   artReady: () => boolean;
   /** Enfeites de pé (cityDecor.ts). */
   props: readonly Prop[];
+  /** O que cada gangue pintou nos cruzamentos do bairro dela. */
+  murals: readonly Mural[];
   /** Praças abertas do centro e parques inteiros, com desenho próprio. */
   plazas: readonly Rect[];
+  /** A praça central, com o marco no meio. */
+  square: Rect | undefined;
   parks: readonly Rect[];
   /** Bueiros: pintados no chão e, em alguns, vapor subindo. */
   manholes: readonly { x: number; y: number }[];
@@ -647,7 +689,17 @@ function paint(
   }
   for (const p of scene.parks) if (touches(p, area)) drawPark(ctx, p);
   for (const p of scene.plazas) if (touches(p, area)) drawMosaic(ctx, p);
+  if (scene.square && touches(scene.square, area))
+    drawSquare(ctx, scene.square, city.landmark!);
   drawScramble(ctx, scene);
+  for (const m of scene.murals)
+    if (
+      touches(
+        { x: m.x - m.size, y: m.y - m.size, w: 2 * m.size, h: 2 * m.size },
+        area,
+      )
+    )
+      drawMural(ctx, m);
   const pattern = scale >= 0.5 ? grainPattern(ctx) : null;
   if (pattern) {
     ctx.fillStyle = pattern;
@@ -876,18 +928,31 @@ function zebra(
 }
 
 /**
- * O cruzamento do centro, onde as avenidas largas se encontram. As faixas
- * dos quatro lados já vêm das ruas; aqui entram as duas em X, para
- * atravessar na diagonal.
+ * Os quatro cruzamentos nas quinas da praça central. As faixas dos quatro
+ * lados já vêm das ruas; aqui entram as duas em X, para atravessar na
+ * diagonal.
  */
 function drawScramble(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const { city, runs } = scene;
   const t = city.tile;
-  const widest = runs.reduce((w, r) => (r[1] - r[0] > w[1] - w[0] ? r : w));
-  const a = widest[0] * t;
-  const size = (widest[1] + 1) * t - a;
+  // As duas avenidas em volta da praça central: as mais perto do meio, sem
+  // contar a que passa por ele.
+  const middle = city.cols / 2;
+  const ring = runs.filter(([a, b]) => b > a && !(a < middle && b >= middle));
+  const near = ring.filter(([a, b]) => Math.abs((a + b + 1) / 2 - middle) < 8);
+  for (const [x] of near)
+    for (const [y] of near) diagonals(ctx, x * t, y * t, 2 * t);
+}
+
+/** Duas faixas de pedestre em X no cruzamento que começa em (x, y). */
+function diagonals(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+): void {
   ctx.save();
-  ctx.translate(a + size / 2, a + size / 2);
+  ctx.translate(x + size / 2, y + size / 2);
   ctx.fillStyle = C.zebra;
   const half = size * 0.6;
   for (const angle of [Math.PI / 4, -Math.PI / 4]) {
@@ -1002,6 +1067,101 @@ function drawPark(ctx: CanvasRenderingContext2D, p: Rect): void {
       Math.PI * 2,
     );
     ctx.fill();
+  }
+}
+
+/**
+ * O piso da praça central: moldura de pedra, alamedas das quatro entradas até
+ * o marco, um canteiro redondo em cada quina e uma faixa em xadrez de
+ * fliperama em volta do prédio.
+ */
+function drawSquare(ctx: CanvasRenderingContext2D, p: Rect, mark: Rect): void {
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  const frame = (inset: number, width: number, color: string): void => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeRect(p.x + inset, p.y + inset, p.w - 2 * inset, p.h - 2 * inset);
+  };
+  // Alamedas de pedra clara, das entradas até o marco.
+  for (const [grow, color] of [
+    [8, "#80797c"],
+    [0, "#d5c9b6"],
+  ] as const) {
+    ctx.fillStyle = color;
+    const w = 100 + grow;
+    ctx.fillRect(cx - w, p.y, 2 * w, p.h);
+    ctx.fillRect(p.x, cy - w, p.w, 2 * w);
+  }
+  // Setas de pedra na alameda, apontando para o prédio.
+  ctx.strokeStyle = "rgba(140,85,96,0.5)";
+  ctx.lineWidth = 9;
+  ctx.lineJoin = "miter";
+  for (let side = 0; side < 4; side++) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((side * Math.PI) / 2);
+    const near = (side % 2 ? mark.w : mark.h) / 2 + 95;
+    const far = (side % 2 ? p.w : p.h) / 2 - 60;
+    for (let d = near; d < far; d += 52) {
+      ctx.beginPath();
+      ctx.moveTo(-46, -d - 20);
+      ctx.lineTo(0, -d + 16);
+      ctx.lineTo(46, -d - 20);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  frame(20, 14, "#80797c");
+  frame(20, 6, "#cdbca6");
+
+  // Canteiros redondos das quinas.
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const x = cx + sx * (p.w / 2 - 160);
+      const y = cy + sy * (p.h / 2 - 160);
+      for (const [r, color] of [
+        [128, "#80797c"],
+        [122, "#d8c9b4"],
+        [106, "#8c5560"],
+        [100, "#6a9142"],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(190,225,110,0.16)";
+      ctx.beginPath();
+      ctx.arc(x - 18, y - 20, 70, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Tapete em xadrez em volta do marco, com fio de néon na beirada.
+  const cell = 20;
+  const wide = 5 * cell;
+  const x0 = mark.x - wide;
+  const y0 = mark.y - wide;
+  const nx = (mark.w + 2 * wide) / cell;
+  const ny = (mark.h + 2 * wide) / cell;
+  ctx.fillStyle = "#1c2533";
+  ctx.fillRect(x0 - 8, y0 - 8, nx * cell + 16, ny * cell + 16);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const ring = Math.min(i, j, nx - 1 - i, ny - 1 - j);
+      if (ring > 4) continue;
+      ctx.fillStyle = (i + j) % 2 ? "#2b394d" : "#566c88";
+      ctx.fillRect(x0 + i * cell, y0 + j * cell, cell, cell);
+    }
+  }
+  for (const [width, color] of [
+    [10, "rgba(255,95,200,0.25)"],
+    [3, "#ff8fdc"],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeRect(x0 - 4, y0 - 4, nx * cell + 8, ny * cell + 8);
   }
 }
 

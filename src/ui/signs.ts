@@ -11,6 +11,7 @@ type Panel = { x: number; y: number; w: number; h: number; vertical?: true };
 
 const PANELS: Record<string, Panel> = {
   "5x4-arcade": { x: 0.205, y: 0.322, w: 0.592, h: 0.109 },
+  "6x4-palace": { x: 0.124, y: 0.682, w: 0.752, h: 0.076 },
   "5x5-store": { x: 0.095, y: 0.633, w: 0.817, h: 0.094 },
   "2x5-bar": { x: 0.808, y: 0.647, w: 0.102, h: 0.122, vertical: true },
 };

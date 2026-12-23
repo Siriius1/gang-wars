@@ -4,6 +4,7 @@
 
 import { attack, attackMove, moveUnits } from "../sim/commands";
 import { walkablePoint } from "../sim/nav";
+import { sightOf } from "../sim/vision";
 import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
 
 /**
@@ -72,7 +73,15 @@ export function targetAt(
   y: number,
   slack: number,
 ): TargetRef | undefined {
-  const unit = unitAt(world, x, y, slack, (u) => u.gang !== player);
+  // Às escuras, só dá para mirar em quem está à vista.
+  const sight = sightOf(world, [player]);
+  const unit = unitAt(
+    world,
+    x,
+    y,
+    slack,
+    (u) => u.gang !== player && sight(u) > 0,
+  );
   if (unit) return { kind: "unit", id: unit.id };
   const half = world.config.base.size / 2 + slack;
   for (const base of Object.values(world.bases)) {

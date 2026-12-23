@@ -11,6 +11,13 @@ export type Prefs = {
   lang: Lang;
   gang: GangId;
   difficulty: Difficulty;
+  /** Modo às escuras: cada um só vê em volta dos próprios bonecos. */
+  blackout: boolean;
+  /** Já abriu o tutorial: o convite do menu para de piscar. */
+  taught: boolean;
+  /** Volumes de 0 a 1. Os padrões são baixos de propósito. */
+  sound: number;
+  music: number;
 };
 
 const KEY = "gang-wars:prefs";
@@ -22,6 +29,10 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
     lang: defaultLang,
     gang: "green",
     difficulty: "normal",
+    blackout: false,
+    taught: false,
+    sound: 0.5,
+    music: 0.4,
   };
   let saved: unknown;
   try {
@@ -35,8 +46,15 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   if (GANG_IDS.includes(s.gang as GangId)) prefs.gang = s.gang as GangId;
   if (DIFFICULTIES.includes(s.difficulty as Difficulty))
     prefs.difficulty = s.difficulty as Difficulty;
+  if (typeof s.blackout === "boolean") prefs.blackout = s.blackout;
+  if (typeof s.taught === "boolean") prefs.taught = s.taught;
+  if (isVolume(s.sound)) prefs.sound = s.sound;
+  if (isVolume(s.music)) prefs.music = s.music;
   return prefs;
 }
+
+const isVolume = (value: unknown): value is number =>
+  typeof value === "number" && value >= 0 && value <= 1;
 
 export function savePrefs(storage: Storage | null, prefs: Prefs): void {
   try {

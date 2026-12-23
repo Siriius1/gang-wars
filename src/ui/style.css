@@ -980,6 +980,109 @@ body:has(.title-screen) .fullscreen-toggle {
   background: rgba(30, 32, 40, 0.95);
 }
 
+.sound {
+  position: fixed;
+  right: calc(clamp(110px, 22vmin, 200px) + 32px);
+  bottom: 66px;
+  z-index: 3;
+}
+
+body:has(.title-screen) .sound {
+  top: 16px;
+  right: 58px;
+  bottom: auto;
+}
+
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(14, 15, 19, 0.82);
+  cursor: pointer;
+}
+
+.sound-toggle:hover {
+  background: rgba(30, 32, 40, 0.95);
+}
+
+.sound-toggle svg {
+  width: 20px;
+  fill: none;
+  stroke: #eceef2;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-panel {
+  position: absolute;
+  font-family: system-ui, sans-serif;
+  right: 0;
+  bottom: 42px;
+  width: 220px;
+  box-sizing: border-box;
+  padding: 14px 16px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(34, 38, 58, 0.96),
+    rgba(12, 13, 22, 0.97)
+  );
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+body:has(.title-screen) .sound-panel {
+  top: 42px;
+  bottom: auto;
+}
+
+.sound-panel[hidden] {
+  display: none;
+}
+
+.sound-panel label {
+  display: block;
+  margin-bottom: 12px;
+  color: #dfe3ec;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sound-panel input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 9px 0 0;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    #ffd23f var(--fill, 50%),
+    rgba(255, 255, 255, 0.16) var(--fill, 50%)
+  );
+  cursor: pointer;
+}
+
+.sound-panel input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.sound-panel p {
+  margin: 0;
+  color: #98a0b3;
+  font-size: 11px;
+}
+
 /* Quem pede menos movimento no sistema fica sem chuva e sem saltos. */
 @media (prefers-reduced-motion: reduce) {
   .title-screen::before,
@@ -994,4 +1097,771 @@ body:has(.title-screen) .fullscreen-toggle {
 .panel.end.result h2 {
   font-size: 30px;
   line-height: 1.15;
+}
+
+/* ------------------------------------------------------------- cenas */
+
+/* No combo final e na queda de uma base, só o canvas aparece. */
+.in-scene .shop,
+.in-scene .sound,
+.in-scene .fullscreen-toggle {
+  visibility: hidden;
+}
+
+.menu-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.mode-info {
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 210, 63, 0.35);
+  border-radius: 10px;
+  background: rgba(8, 9, 18, 0.82);
+  font-size: 14px;
+  color: #ffe08a;
+}
+
+/* ------------------------------------------------------- conquistas */
+
+.medal {
+  display: inline-block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  background-size: 400% 400%;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+}
+
+.medal.locked {
+  filter: grayscale(1) brightness(0.42);
+}
+
+/* O botão no canto da tela inicial. */
+.corner {
+  position: fixed;
+  z-index: 1;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.trophy-button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px 5px 6px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.trophy-button .medal {
+  width: 34px;
+  height: 34px;
+}
+
+/* O aviso de medalha nova, no alto e no meio. */
+.toasts {
+  position: fixed;
+  top: 92px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-family: system-ui, sans-serif;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 26px 10px 12px;
+  border: 1px solid rgba(255, 210, 63, 0.6);
+  border-radius: 16px;
+  background: linear-gradient(
+    100deg,
+    rgba(46, 32, 8, 0.96),
+    rgba(14, 16, 28, 0.96) 60%
+  );
+  box-shadow:
+    0 0 34px rgba(255, 196, 60, 0.35),
+    0 12px 30px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  animation: toast 4.6s ease both;
+}
+
+.toast .medal {
+  width: 74px;
+  height: 74px;
+  animation: medal-spin 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.toast div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toast strong {
+  font-size: 21px;
+}
+
+.toast-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #ffd23f;
+}
+
+.toast-how {
+  font-size: 13px;
+  color: #c6ccdb;
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.92);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes medal-spin {
+  from {
+    transform: rotateY(540deg) scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast .medal,
+  .earned .medal {
+    transition: scale 0.16s cubic-bezier(0.2, 1.5, 0.4, 1);
+    animation: none;
+  }
+}
+
+/* O quadro com todas. */
+.title-screen.board-screen {
+  place-items: center;
+  background:
+    linear-gradient(rgba(6, 7, 16, 0.62), rgba(6, 7, 16, 0.78)),
+    var(--art) center top / cover no-repeat #070914;
+}
+
+.panel.trophies .actions {
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.panel.trophies {
+  width: min(1080px, 94vw);
+  max-height: 94vh;
+  overflow: auto;
+}
+
+.trophy-board {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  text-align: center;
+}
+
+.fact strong {
+  font-size: 22px;
+  color: #ffd23f;
+}
+
+.fact span {
+  font-size: 11.5px;
+  color: #b9c0d0;
+}
+
+.gang-wins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gang-wins span {
+  padding: 4px 14px;
+  border: 1px solid var(--gang);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gang) 22%, transparent);
+  font-size: 13px;
+}
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trophy-grid li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 210, 63, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 196, 60, 0.16),
+    rgba(255, 255, 255, 0.03)
+  );
+  text-align: left;
+}
+
+.trophy-grid li.locked {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.trophy-grid li div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trophy-grid strong {
+  font-size: 15px;
+}
+
+.trophy-grid li div span {
+  font-size: 12.5px;
+  color: #b9c0d0;
+}
+
+.trophy-grid li.locked strong {
+  color: #97a0b3;
+}
+
+/* As que saíram na partida, na tela de fim. */
+.earned {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin-bottom: 16px;
+}
+
+.earned .medal {
+  animation: medal-spin 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.earned figure {
+  width: 84px;
+  margin: 0;
+  text-align: center;
+}
+
+.earned figure {
+  position: relative;
+  outline: none;
+  cursor: help;
+}
+
+.earned figure:hover .medal,
+.earned figure:focus-visible .medal {
+  scale: 1.14;
+}
+
+/* O balão: o que o jogador fez para ganhar aquela medalha. */
+.medal-tip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 2;
+  width: max-content;
+  max-width: 200px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 210, 63, 0.65);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #3a2a0c, #171522);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 6px) scale(0.95);
+  transition:
+    opacity 0.12s,
+    transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.medal-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: rgba(255, 210, 63, 0.75);
+  transform: translateX(-50%);
+}
+
+.earned figure:hover .medal-tip,
+.earned figure:focus-visible .medal-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.earned figcaption {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd23f;
+}
+
+/* -------------------------------------------------------- tutorial */
+
+.learn-button {
+  padding: 11px 20px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+/* O convite de quem nunca jogou: dourado e respirando. */
+.learn-button.inviting {
+  border-color: #ffd23f;
+  color: #ffe9a3;
+  animation: invite 1.8s ease-in-out infinite;
+}
+
+@keyframes invite {
+  50% {
+    box-shadow: 0 0 26px rgba(255, 210, 63, 0.6);
+    background: rgba(92, 66, 12, 0.92);
+  }
+}
+
+.coach {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  z-index: 1;
+  width: min(820px, calc(100vw - 32px));
+  box-sizing: border-box;
+  --shift: -50%;
+  transform: translateX(var(--shift));
+  border: 1px solid color-mix(in srgb, var(--gang) 60%, transparent);
+  border-radius: 20px;
+  background:
+    radial-gradient(
+      46% 130% at 0% 60%,
+      color-mix(in srgb, var(--gang) 48%, transparent),
+      transparent
+    ),
+    linear-gradient(180deg, rgba(28, 31, 48, 0.96), rgba(11, 12, 21, 0.97));
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.55),
+    0 0 26px color-mix(in srgb, var(--gang) 26%, transparent);
+  color: #eceef2;
+  font-family: system-ui, sans-serif;
+}
+
+/* Os grupos ficam no meio de baixo: a partir da lição deles, o cartão sobe. */
+.coach.raised {
+  bottom: 76px;
+}
+
+.coach.pop {
+  animation: coach-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+
+@keyframes coach-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--shift), 34px) scale(0.97);
+  }
+}
+
+.coach.praising {
+  border-color: #ffd23f;
+  box-shadow:
+    0 18px 50px rgba(0, 0, 0, 0.55),
+    0 0 44px rgba(255, 210, 63, 0.45);
+}
+
+.coach-row {
+  display: grid;
+  grid-template-columns: 96px 1fr auto auto;
+  align-items: center;
+  gap: 18px;
+  min-height: 112px;
+  padding: 0 18px 0 8px;
+}
+
+.coach-face {
+  align-self: end;
+  height: 112px;
+}
+
+.coach-words {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.coach-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--gang) 60%, #fff);
+}
+
+.coach-title {
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.praising .coach-title {
+  font-size: 32px;
+  font-style: italic;
+  color: #ffd23f;
+}
+
+.coach-body {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.42;
+  color: #d3d8e4;
+}
+
+.coach-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.coach-button {
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12px;
+  white-space: nowrap;
+  color: #c6ccdb;
+}
+
+.coach-button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.coach-steps {
+  display: flex;
+  gap: 5px;
+  padding: 0 18px 12px;
+}
+
+.coach-steps i {
+  flex: 1;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.coach-steps b {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: #ffd23f;
+  transition: width 0.2s;
+}
+
+.coach-steps .done b {
+  width: 100% !important;
+  background: var(--gang);
+}
+
+/* As teclas e o mouse se mexendo. */
+.coach-demo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 118px;
+}
+
+.key {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #fbfbfd, #cfd4e0);
+  box-shadow:
+    0 4px 0 #7e859b,
+    0 6px 10px rgba(0, 0, 0, 0.4);
+  color: #1c2030;
+  font:
+    800 14px system-ui,
+    sans-serif;
+}
+
+.key.tap {
+  animation: key-tap 1.5s ease-in-out infinite;
+}
+
+.key.late {
+  animation-delay: 0.75s;
+}
+
+@keyframes key-tap {
+  0%,
+  30%,
+  60%,
+  100% {
+    transform: none;
+  }
+  42%,
+  50% {
+    transform: translateY(4px);
+    background: #ffd23f;
+    box-shadow:
+      0 0 0 #7e859b,
+      0 0 18px rgba(255, 210, 63, 0.8);
+  }
+}
+
+.key-cross {
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  grid-template-areas: ". u ." "l d r";
+  gap: 7px 5px;
+}
+
+.key-cross .key {
+  padding: 0;
+  animation: key-tap 2.8s ease-in-out infinite;
+}
+
+.key-cross .up {
+  grid-area: u;
+}
+
+.key-cross .left {
+  grid-area: l;
+  animation-delay: 0.7s;
+}
+
+.key-cross .down {
+  grid-area: d;
+  animation-delay: 1.4s;
+}
+
+.key-cross .right {
+  grid-area: r;
+  animation-delay: 2.1s;
+}
+
+.demo-sign {
+  margin: 0 3px;
+  font-size: 20px;
+  font-weight: 800;
+  color: #8f98ad;
+}
+
+.mouse {
+  width: 46px;
+  height: 64px;
+  overflow: visible;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.45));
+}
+
+.mouse .shell {
+  fill: #eef0f6;
+  stroke: #6d7489;
+  stroke-width: 2.5;
+}
+
+.mouse .click {
+  fill: #cdd3e0;
+}
+
+.mouse .wheel {
+  fill: #5b6277;
+}
+
+.mouse.left .l,
+.mouse.right .r {
+  animation: click 1.3s ease-in-out infinite;
+}
+
+@keyframes click {
+  0%,
+  35%,
+  75%,
+  100% {
+    fill: #cdd3e0;
+  }
+  45%,
+  62% {
+    fill: #ffb21f;
+  }
+}
+
+.mouse.drag + .demo-sign {
+  margin-left: 16px;
+}
+
+.mouse.drag {
+  animation: mouse-drag 2.2s ease-in-out infinite;
+}
+
+.mouse.drag .l {
+  fill: #ffb21f;
+}
+
+@keyframes mouse-drag {
+  0%,
+  12% {
+    transform: translate(-12px, -7px);
+  }
+  62%,
+  82% {
+    transform: translate(12px, 7px);
+  }
+  100% {
+    transform: translate(-12px, -7px);
+  }
+}
+
+.mouse.wheel .wheel {
+  fill: #ff9a1c;
+  animation: wheel 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes wheel {
+  from {
+    transform: translateY(-3px);
+  }
+  to {
+    transform: translateY(5px);
+  }
+}
+
+.check {
+  width: 66px;
+  height: 66px;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.check circle {
+  fill: #ffd23f;
+  animation: check-in 0.35s cubic-bezier(0.2, 1.7, 0.4, 1) both;
+  transform-origin: center;
+}
+
+.check path {
+  stroke: #3a2400;
+  stroke-width: 7;
+  stroke-dasharray: 44;
+  animation: check-draw 0.35s 0.18s ease-out both;
+}
+
+@keyframes check-in {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 44;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Na lição da loja, o botão dela chama. */
+[data-lesson="shop"] .shop-toggle {
+  border-color: #ffd23f;
+  animation: invite 1.1s ease-in-out infinite;
+}
+
+.in-scene .coach {
+  visibility: hidden;
+}
+
+.panel.end .tip {
+  margin: 0 0 12px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #d3d8e4;
+}
+
+/* Sem espaço no meio, o cartão encosta na esquerda e livra o minimapa. */
+@media (max-width: 1390px) {
+  .coach {
+    --shift: 0%;
+    right: calc(clamp(110px, 22vmin, 200px) + 90px);
+    left: 16px;
+    width: auto;
+  }
+}
+
+@media (max-width: 1000px) {
+  .coach-row {
+    grid-template-columns: 1fr auto;
+    padding: 12px 14px;
+  }
+
+  .coach-face,
+  .coach-demo {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coach *,
+  .coach.pop,
+  .learn-button.inviting,
+  [data-lesson="shop"] .shop-toggle {
+    animation: none;
+  }
 }

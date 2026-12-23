@@ -2,17 +2,26 @@
 // O app cria uma partida nova a cada "Jogar" e descarta a anterior com
 // dispose(), que solta os ouvintes de mouse e teclado.
 //
-// Dois modos:
+// Três modos:
 // - play: o jogador comanda a gangue dele; as outras três são IA;
-// - watch: as quatro são IA e o jogador mexe só na câmera.
+// - watch: as quatro são IA e o jogador mexe só na câmera;
+// - learn: o tutorial, com os rivais parados e um treinador dando as lições.
 
 import { createAi, updateAi } from "../sim/ai";
-import { GANG_IDS, type Difficulty } from "../sim/config";
+import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
+import { trainingConfig } from "../sim/training";
+import { blackoutConfig } from "../sim/vision";
 import type { GangId, World } from "../sim/types";
-import { createWorld, step } from "../sim/world";
+import { STEPS_PER_SECOND, createWorld, step } from "../sim/world";
+import { weatherAt } from "./atmosphere";
 import { Animations } from "./animation";
 import { screenToWorld, type Camera, type View } from "./camera";
+import { createCoach, type Coach } from "./coach";
+import { Course, framing } from "./lessons";
+import { Cinema, restingPlace, sceneFor, type Scene } from "./cinema";
 import { Effects } from "./effects";
+import type { Sound } from "./audio/sound";
+import { Groups, middleOf } from "./groups";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
 import { createShop, type Shop } from "./shop";
@@ -22,6 +31,7 @@ import {
   type OrderAction,
   type OrderInput,
 } from "./orderInput";
+import type { Feats } from "./records";
 import type { Frame } from "./renderer";
 import {
   Markers,
@@ -33,7 +43,7 @@ import {
   unitsInBox,
 } from "./selection";
 
-export type MatchMode = "play" | "watch";
+export type MatchMode = "play" | "watch" | "learn";
 
 export type MatchOptions = {
   seed: number;
@@ -41,7 +51,11 @@ export type MatchOptions = {
   /** A gangue do jogador (no watch, só decide onde a câmera começa). */
   player: GangId;
   difficulty: Difficulty;
+  blackout: boolean;
   text: Strings;
+  sound: Sound;
+  /** O botão de sair do tutorial. */
+  onQuit?: () => void;
 };
 
 /** Contagem por gangue, para a tela de fim. */
@@ -55,6 +69,13 @@ export type Match = {
   readonly mode: MatchMode;
   readonly player: GangId;
   readonly stats: MatchStats;
+  /** O que o jogador fez até agora, para as conquistas. null assistindo. */
+  feats(): Feats | null;
+  /** Há uma cena passando (combo final, queda de base). */
+  inScene(): boolean;
+  skipScene(): void;
+  /** O tutorial chegou ao fim. */
+  learned(): boolean;
   step(): void;
   frame(alpha: number, seconds: number, view: View, dpr: number): void;
   dispose(): void;
@@ -65,15 +86,39 @@ export function createMatch(
   draw: (frame: Frame) => void,
   options: MatchOptions,
 ): Match {
-  const { mode, player, text } = options;
-  const world = createWorld(options.seed);
-  const humanGang = mode === "play" ? player : null;
-  const ais = GANG_IDS.filter((gang) => gang !== humanGang).map((gang) =>
-    createAi(world, gang, options.difficulty, humanGang),
+  const { mode, player, text, sound } = options;
+  const world = createWorld(
+    options.seed,
+    mode === "learn"
+      ? trainingConfig(player)
+      : options.blackout
+        ? blackoutConfig()
+        : DEFAULT_CONFIG,
   );
+  const humanGang = mode === "watch" ? null : player;
+  const ais = GANG_IDS.filter(
+    (gang) => mode !== "learn" && gang !== humanGang,
+  ).map((gang) => createAi(world, gang, options.difficulty, humanGang));
   const animations = new Animations();
   const effects = new Effects();
   const stats: MatchStats = { born: zeros(), lost: zeros() };
+  let knockouts = 0;
+  let bases = 0;
+  let arcadeTicks = 0;
+  /** Anota os feitos do jogador neste passo. */
+  const countFeats = (): void => {
+    if (!humanGang) return;
+    if (world.arcade?.owner === humanGang && !world.finished) arcadeTicks++;
+    const fallen = world.events.filter((e) => e.kind === "unitDied");
+    for (const e of world.events) {
+      if (e.kind === "baseDestroyed") {
+        if (world.bases[e.gang].lastHitBy === humanGang) bases++;
+      } else if (e.kind === "reward" && e.gang === humanGang) {
+        // Moeda paga onde alguém acabou de cair: foi a gangue dele.
+        if (fallen.some((f) => f.x === e.x && f.y === e.y)) knockouts++;
+      }
+    }
+  };
   let lastSeenId = 0;
   const countBirths = (): void => {
     // Os ids crescem sempre: quem tem id maior que o último visto é novo.
@@ -93,14 +138,14 @@ export function createMatch(
       y: base.y + (world.map.center - base.y) * 0.06,
       // A mesma altura de cidade em qualquer monitor: numa tela grande, os
       // bonecos não começam minúsculos.
-      zoom: Math.min(2, Math.max(1, canvas.clientHeight / 760)),
+      zoom: Math.min(2, Math.max(1, canvas.clientHeight / 700)),
     };
   };
   let camera = home();
 
   const input: CameraInput = createCameraInput(canvas, world.map.size, home);
   const orders: OrderInput | null =
-    mode === "play"
+    mode !== "watch"
       ? createOrderInput(canvas, {
           toWorld: (sx, sy) => screenToWorld(camera, view, sx, sy),
           minimap: (sx, sy) => minimapToWorld(view, world.map.size, sx, sy),
@@ -109,9 +154,22 @@ export function createMatch(
 
   // A loja é só de quem joga.
   const shop: Shop | null =
-    mode === "play" ? createShop(world, player, text) : null;
+    mode !== "watch"
+      ? createShop(world, player, text, () => sound.ui("buy"))
+      : null;
+
+  const course = mode === "learn" ? new Course(world, player) : null;
+  const coach: Coach | null =
+    course &&
+    createCoach(player, text, {
+      onSkip: () => course.skip(),
+      onQuit: () => options.onQuit?.(),
+    });
+  /** A câmera indo sozinha até o lugar da lição. */
+  let glide: { from: Camera; to: Camera; t: number } | null = null;
 
   const selected = new Set<number>();
+  const groups = new Groups();
   const markers = new Markers();
   let clock = 0;
   let cursor = "";
@@ -122,6 +180,7 @@ export function createMatch(
   const slack = (): number => 6 / camera.zoom;
 
   const apply = (action: OrderAction): void => {
+    course?.note(action);
     switch (action.kind) {
       case "box":
         if (!action.additive) selected.clear();
@@ -156,6 +215,11 @@ export function createMatch(
         );
         if (done) {
           markers.add(done, clock);
+          sound.ui(
+            done.kind === "attack" || action.kind === "attackMove"
+              ? "attack"
+              : "move",
+          );
           commanded = true;
         }
         return;
@@ -164,8 +228,62 @@ export function createMatch(
         for (const unit of world.units.values())
           if (unit.gang === player) selected.add(unit.id);
         return;
+      case "saveGroup":
+        if (selected.size === 0) return;
+        groups.save(action.slot, selected);
+        sound.ui("group");
+        return;
+      case "group": {
+        const found = groups.recall(action.slot, world, clock);
+        if (!found) return;
+        if (!action.additive) selected.clear();
+        for (const id of found.ids) selected.add(id);
+        sound.ui("tick");
+        const middle = found.double ? middleOf(world, found.ids) : null;
+        if (middle) camera = { ...camera, ...middle };
+        return;
+      }
     }
   };
+
+  // As cenas. A do combo segura a partida; a da base roda junto, devagar.
+  const cinema = new Cinema();
+  /** Passos que a câmera lenta está devendo. */
+  let owed = 0;
+  let staged: Scene | null = null;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const openScene = (): void => {
+    // Uma cena por vez, e nenhuma com a aba escondida: ninguém veria.
+    if (cinema.active || document.hidden || calm.matches) return;
+    const scene = sceneFor(world, humanGang);
+    if (!scene) return;
+    cinema.start(scene, camera);
+    staged = scene;
+    owed = 0;
+    if (scene.kind === "finisher")
+      effects.stage(scene.loser.gang, animations.tick);
+    document.body.classList.add("in-scene");
+  };
+  /** Fecha a cena que acabou de passar e devolve a rua como ela ficou. */
+  const closeScene = (): void => {
+    if (!staged) return;
+    if (staged.kind === "finisher")
+      effects.layDown(
+        staged.loser.gang,
+        restingPlace(staged),
+        staged.side,
+        animations.tick,
+      );
+    staged = null;
+    document.body.classList.remove("in-scene");
+  };
+  const skipByMouse = (): void => cinema.skip();
+  const skipByKey = (e: KeyboardEvent): void => {
+    if (e.key === " " && cinema.active) cinema.skip();
+  };
+  canvas.addEventListener("mousedown", skipByMouse);
+  window.addEventListener("keydown", skipByKey);
 
   const setCursor = (wanted: string): void => {
     if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
@@ -177,24 +295,89 @@ export function createMatch(
     player,
     stats,
 
+    feats: () =>
+      mode !== "play" || !humanGang
+        ? null
+        : {
+            gang: humanGang,
+            difficulty: options.difficulty,
+            blackout: options.blackout,
+            won: world.finished && world.winner === humanGang,
+            seconds: world.tick / STEPS_PER_SECOND,
+            knockouts,
+            bases,
+            homeless: world.bases[humanGang].destroyed,
+            arcadeSeconds: arcadeTicks / STEPS_PER_SECOND,
+            fullyDressed: (["attack", "defense"] as const).every(
+              (id) =>
+                world.upgrades[humanGang][id] >= world.config.shop[id].length,
+            ),
+          },
+
+    inScene: () => cinema.active,
+    skipScene: () => cinema.skip(),
+    learned: () => course?.finished ?? false,
+
     step() {
+      if (cinema.active) {
+        if (document.hidden) {
+          cinema.scene = null;
+          closeScene();
+        } else if (cinema.holds()) return;
+        else {
+          owed += cinema.pace();
+          if (owed < 1) return;
+          owed -= 1;
+        }
+      }
       for (const ai of ais) updateAi(world, ai);
       animations.beforeStep(world);
       step(world);
       for (const event of world.events)
         if (event.kind === "unitDied") stats.lost[event.gang]++;
+      countFeats();
       countBirths();
       animations.afterStep(world);
       effects.addFromEvents(world, animations.tick);
+      sound.hearWorld(world, humanGang, camera, view);
+      openScene();
     },
 
     frame(alpha, seconds, nextView, dpr) {
       view = nextView;
       clock += seconds;
 
-      camera = input.update(camera, view, seconds);
+      const playing = cinema.active;
+      const moved = input.update(camera, view, seconds);
+      if (playing) {
+        // A cena manda na câmera; o que o jogador apertou nela se perde.
+        if (!cinema.holds()) alpha = Math.min(1, owed + alpha * cinema.pace());
+        for (const cue of cinema.advance(seconds)) sound.scene(cue);
+        camera = cinema.camera(view) ?? camera;
+        orders?.take();
+        if (!cinema.active) closeScene();
+      } else if (
+        moved.x !== camera.x ||
+        moved.y !== camera.y ||
+        moved.zoom !== camera.zoom
+      ) {
+        // Quem está com a mão na câmera manda nela.
+        course?.cameraMoved(camera, moved);
+        glide = null;
+        camera = moved;
+      } else if (glide) {
+        glide.t = Math.min(1, glide.t + seconds / 0.9);
+        const u = glide.t * glide.t * (3 - 2 * glide.t);
+        const { from, to } = glide;
+        camera = {
+          x: from.x + (to.x - from.x) * u,
+          y: from.y + (to.y - from.y) * u,
+          zoom: from.zoom + (to.zoom - from.zoom) * u,
+        };
+        if (glide.t === 1) glide = null;
+      }
 
-      if (orders) {
+      if (orders && !playing) {
         for (const action of orders.take()) apply(action);
         pruneSelection(world, selected);
         // Mira sobre um inimigo quando há bonecos para mandar atacar.
@@ -207,6 +390,31 @@ export function createMatch(
         setCursor(aiming ? "crosshair" : "default");
       }
 
+      if (course && coach && !playing) {
+        if (course.update(camera, selected, seconds)) sound.ui("group");
+        if (course.look) {
+          const to = framing(course.look, camera, view);
+          // Perto, a câmera desliza; do outro lado do mapa, corta direto:
+          // atravessar a cidade num segundo seria só um borrão.
+          if (Math.hypot(to.x - camera.x, to.y - camera.y) > 1800) camera = to;
+          else glide = { from: camera, to, t: 0 };
+          course.look = null;
+        }
+        if (course.lesson) {
+          coach.show(course.lesson, course.praise > 0);
+          coach.progress(course.progress(camera, selected));
+        } else coach.hide();
+      }
+
+      // Na aula, sempre dia claro: nada de chuva em cima das setas.
+      const weather =
+        mode === "learn"
+          ? undefined
+          : weatherAt(
+              options.seed,
+              (animations.tick + alpha) / STEPS_PER_SECOND,
+            );
+      sound.weather(weather?.rain ?? 0, weather?.flash ?? 0);
       shop?.update();
       effects.trackTargets(world);
       draw({
@@ -220,17 +428,26 @@ export function createMatch(
         player: humanGang,
         text,
         selected,
+        groups: humanGang ? groups.list(world) : [],
         box: orders?.box() ?? null,
         markers: markers.list(world, clock),
         // A dica some depois que o jogador mexeu na câmera e deu uma ordem.
+        scene: cinema.scene && { now: cinema.scene, t: cinema.t },
+        weather,
+        guide: course?.guide(selected) ?? null,
         showHint: mode === "play" && !(input.used() && commanded),
       });
     },
 
     dispose() {
       input.dispose();
+      sound.weather(0, 0);
+      canvas.removeEventListener("mousedown", skipByMouse);
+      window.removeEventListener("keydown", skipByKey);
+      document.body.classList.remove("in-scene");
       orders?.dispose();
       shop?.dispose();
+      coach?.dispose();
       setCursor("default");
     },
   };

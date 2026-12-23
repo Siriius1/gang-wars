@@ -75,10 +75,10 @@ describe("caminho pela cidade", () => {
     });
     const from = world.bases.purple;
     const to = world.bases.gray;
-    const unit = addUnit(world, "purple", from.x + 200, from.y + 200);
-    const goal = { x: to.x - 200, y: to.y - 200 };
+    const unit = addUnit(world, "purple", from.x + 280, from.y + 280);
+    const goal = { x: to.x - 280, y: to.y - 280 };
     moveUnits(world, [unit.id], goal.x, goal.y);
-    // Em linha reta seriam ~4700 px; a 80 px/s, sobra tempo para contornar.
+    // Em linha reta seriam ~5900 px; a 100 px/s, sobra tempo para contornar.
     for (let i = 0; i < 60 * 120 && unit.order.kind === "move"; i++) {
       step(world);
       expect(insideBuilding(world.city, unit)).toBeUndefined();

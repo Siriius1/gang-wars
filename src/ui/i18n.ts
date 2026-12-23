@@ -5,7 +5,36 @@
 import type { Difficulty, UpgradeId } from "../sim/config";
 import type { GangId } from "../sim/types";
 
+import type { LessonId } from "./lessons";
+import type { GOALS, TrophyId } from "./records";
+
 export type Lang = "pt" | "en";
+
+export type ArcadeText = {
+  name: string;
+  free: string;
+  contested: string;
+  taking: (gang: string) => string;
+};
+
+/** O que o treinador fala em cada lição do tutorial. */
+export type CoachText = {
+  step: (now: number, total: number) => string;
+  skip: string;
+  quit: string;
+  praise: string[];
+  lessons: Record<LessonId, { title: string; body: string }>;
+};
+
+/** Os letreiros das cenas (o combo final e a queda de uma base). */
+export type SceneText = {
+  knockout: string;
+  eliminated: (gang: string) => string;
+  baseDown: string;
+  baseOf: (gang: string) => string;
+  hits: string;
+  skip: string;
+};
 
 export type Strings = {
   gangs: Record<GangId, string>;
@@ -19,10 +48,16 @@ export type Strings = {
   wins: (gang: string) => string;
   draw: string;
   selected: (count: number) => string;
+  /** No painel às escuras, no lugar do número de bonecos do rival. */
+  unknown: string;
   /** Aviso antes de as bases começarem a desmoronar. */
   pressureSoon: (time: string) => string;
   /** Aviso enquanto as bases desmoronam. */
   pressureOn: string;
+  /** A plaquinha do fliperama. */
+  arcade: ArcadeText;
+  scenes: SceneText;
+  coach: CoachText;
   /** Linhas da dica de controles. */
   hint: string[];
 
@@ -49,8 +84,18 @@ export type Strings = {
   chooseGang: string;
   difficulty: string;
   language: string;
+  mode: string;
+  modeNormal: string;
+  modeBlackout: string;
+  blackoutInfo: string;
   play: string;
   watch: string;
+  learn: string;
+  /** O convite para quem ainda não abriu o tutorial. */
+  learnFirst: string;
+  learnedTitle: string;
+  learnedTips: string[];
+  learnedPlay: string;
   statSpawn: string;
   statHp: string;
   statPunch: string;
@@ -60,6 +105,10 @@ export type Strings = {
   fullscreen: string;
   exitFullscreen: string;
   resume: string;
+  sound: string;
+  soundEffects: string;
+  music: string;
+  muteHint: string;
   quit: string;
 
   // Fim de partida
@@ -73,11 +122,100 @@ export type Strings = {
   colGang: string;
   colBorn: string;
   colLost: string;
+
+  // Conquistas e recordes
+  trophiesTitle: string;
+  trophyUnlocked: string;
+  trophies: Record<
+    TrophyId,
+    { name: string; how: (goals: typeof GOALS) => string }
+  >;
+  close: string;
+  factWins: string;
+  factStreak: string;
+  factBestKnockouts: string;
+  factKnockouts: string;
+  factFastest: (difficulty: string) => string;
+  winsShort: (wins: number) => string;
 };
 
 export const STRINGS: Record<Lang, Strings> = {
   pt: {
     gangs: { green: "Verde", gray: "Cinza", purple: "Roxa", red: "Vermelha" },
+    arcade: {
+      name: "Fliperama",
+      free: "sem dono",
+      contested: "em disputa",
+      taking: (gang) => `${gang} tomando`,
+    },
+    scenes: {
+      knockout: "NOCAUTE!",
+      eliminated: (gang) => `Gangue ${gang} eliminada`,
+      baseDown: "BASE NO CHÃO!",
+      baseOf: (gang) => `A ${gang} perdeu a casa`,
+      hits: "GOLPES",
+      skip: "Clique ou espaço para pular",
+    },
+    coach: {
+      step: (now, total) => `Lição ${now} de ${total}`,
+      skip: "Pular lição",
+      quit: "Sair",
+      praise: ["Boa!", "Isso aí!", "Mandou bem!", "É assim que se faz!"],
+      lessons: {
+        look: {
+          title: "Dá uma volta pela rua",
+          body: "Use WASD, as setas, ou encoste o mouse na borda da tela. Perdeu a base de vista? Aperte H.",
+        },
+        zoom: {
+          title: "Chega mais perto",
+          body: "Gire a roda do mouse para aproximar e afastar.",
+        },
+        select: {
+          title: "Junta a turma",
+          body: "Segure o botão esquerdo e arraste uma caixa em volta dos seus bonecos.",
+        },
+        move: {
+          title: "Bora andar",
+          body: "Com a turma selecionada, clique com o botão direito no círculo dourado.",
+        },
+        fight: {
+          title: "Primeira briga",
+          body: "Tem rival na avenida! Clique com o botão direito em cima de um deles.",
+        },
+        charge: {
+          title: "Avança batendo",
+          body: "Aperte F e clique lá na frente: a turma vai até lá e briga com quem aparecer no caminho.",
+        },
+        shop: {
+          title: "Hora das compras",
+          body: "Cada nocaute dá moedas. Abra a loja com B e compre um item: a gangue inteira passa a usar.",
+        },
+        groups: {
+          title: "Grupo na tecla",
+          body: "Selecione alguns bonecos e aperte Ctrl + 1. Depois, é só apertar 1 para chamar o grupo.",
+        },
+        minimap: {
+          title: "A cidade inteira",
+          body: "Clique no quadrado rosa do minimapa, no canto, para ir direto até lá.",
+        },
+        arcade: {
+          title: "Toma o fliperama",
+          body: "Leve esta turma para perto do prédio e fique em volta. Quem toma conta ganha moedas sem parar.",
+        },
+        siege: {
+          title: "Derruba a base",
+          body: "Selecione a turma e clique com o botão direito na base rival. Sem base, eles não nascem mais!",
+        },
+      },
+    },
+    learn: "Tutorial",
+    learnFirst: "Novo por aqui? Aprenda em 3 minutos",
+    learnedTitle: "Tá pronto!",
+    learnedTips: [
+      "Vence a última gangue de pé: derrube as bases e nocauteie quem sobrar.",
+      "Não deixe a sua base sozinha, e compre na loja sempre que der.",
+    ],
+    learnedPlay: "Jogar pra valer",
     gangInfo: {
       green: "Muitos e frágeis. Ganha no número.",
       gray: "Equilibrada: nem tantos, nem tão fortes.",
@@ -92,10 +230,11 @@ export const STRINGS: Record<Lang, Strings> = {
     wins: (gang) => `A gangue ${gang} venceu!`,
     draw: "Empate: ninguém sobrou",
     selected: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
+    unknown: "? bonecos",
     pressureSoon: (time) => `As bases começam a desmoronar em ${time}`,
     pressureOn: "As bases estão desmoronando!",
     hint: [
-      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos",
+      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos · Ctrl+1 a 9: criar grupo · 1 a 9: chamar",
       "Botão direito: andar ou atacar (também no minimapa) · F + clique: atacar andando",
       "WASD ou setas: câmera · roda: zoom · H: voltar para a base · B: loja · Esc: pausa",
     ],
@@ -131,6 +270,11 @@ export const STRINGS: Record<Lang, Strings> = {
     chooseGang: "Escolha sua gangue",
     difficulty: "Dificuldade",
     language: "Idioma",
+    mode: "Modo",
+    modeNormal: "Normal",
+    modeBlackout: "Às escuras",
+    blackoutInfo:
+      "Às escuras: ninguém vê o mapa, só o que está perto dos próprios bonecos.",
     play: "Jogar",
     watch: "Assistir as IAs",
     statSpawn: "Nasce",
@@ -140,6 +284,10 @@ export const STRINGS: Record<Lang, Strings> = {
     fullscreen: "Tela cheia",
     exitFullscreen: "Sair da tela cheia",
     resume: "Continuar",
+    sound: "Som",
+    soundEffects: "Efeitos",
+    music: "Música",
+    muteHint: "M liga e desliga o som",
     quit: "Sair para o menu",
     victory: "Vitória!",
     defeat: "Derrota",
@@ -151,9 +299,138 @@ export const STRINGS: Record<Lang, Strings> = {
     colGang: "Gangue",
     colBorn: "Nasceram",
     colLost: "Morreram",
+    trophiesTitle: "Conquistas",
+    trophyUnlocked: "Conquista desbloqueada",
+    trophies: {
+      firstWin: { name: "Dono da rua", how: () => "Vença uma partida" },
+      greenWin: { name: "Veneno", how: () => "Vença com a Verde" },
+      grayWin: { name: "Alcateia", how: () => "Vença com a Cinza" },
+      purpleWin: { name: "Estouro da boiada", how: () => "Vença com a Roxa" },
+      redWin: { name: "Fogo na rua", how: () => "Vença com a Vermelha" },
+      allGangs: {
+        name: "Quatro coroas",
+        how: () => "Vença com as quatro gangues",
+      },
+      hardWin: { name: "Casca-grossa", how: () => "Vença no Difícil" },
+      blackoutWin: { name: "Olhos de gato", how: () => "Vença às escuras" },
+      fastWin: {
+        name: "Relâmpago",
+        how: (g) => `Vença em até ${g.fastSeconds / 60} minutos`,
+      },
+      homelessWin: {
+        name: "Sem teto",
+        how: () => "Vença depois de perder a base",
+      },
+      streak: {
+        name: "Pegando fogo",
+        how: (g) => `Vença ${g.streak} partidas seguidas`,
+      },
+      punches: {
+        name: "Punho de ferro",
+        how: (g) => `Derrube ${g.punches} inimigos numa partida`,
+      },
+      legend: {
+        name: "Lenda do bairro",
+        how: (g) => `Derrube ${g.legend} inimigos ao todo`,
+      },
+      wrecker: {
+        name: "Bola de demolição",
+        how: (g) => `Derrube as ${g.wrecker} bases rivais numa partida`,
+      },
+      arcade: {
+        name: "Ficha infinita",
+        how: (g) =>
+          `Seja dono do fliperama por ${g.arcadeSeconds / 60} minutos`,
+      },
+      dressed: {
+        name: "Na estica",
+        how: () => "Compre o ataque e a defesa completos",
+      },
+    },
+    close: "Fechar",
+    factWins: "Vitórias",
+    factStreak: "Maior sequência",
+    factBestKnockouts: "Nocautes numa partida",
+    factKnockouts: "Nocautes ao todo",
+    factFastest: (level) => `Mais rápida no ${level}`,
+    winsShort: (n) => (n === 1 ? "1 vitória" : `${n} vitórias`),
   },
   en: {
     gangs: { green: "Green", gray: "Gray", purple: "Purple", red: "Red" },
+    arcade: {
+      name: "Arcade",
+      free: "unclaimed",
+      contested: "contested",
+      taking: (gang) => `${gang} taking over`,
+    },
+    scenes: {
+      knockout: "KNOCKOUT!",
+      eliminated: (gang) => `${gang} gang eliminated`,
+      baseDown: "BASE DOWN!",
+      baseOf: (gang) => `${gang} lost its home`,
+      hits: "HITS",
+      skip: "Click or press space to skip",
+    },
+    coach: {
+      step: (now, total) => `Lesson ${now} of ${total}`,
+      skip: "Skip lesson",
+      quit: "Leave",
+      praise: ["Nice!", "That's it!", "Well done!", "Just like that!"],
+      lessons: {
+        look: {
+          title: "Take a look around",
+          body: "Use WASD, the arrow keys, or push the mouse against the screen edge. Lost your base? Press H.",
+        },
+        zoom: {
+          title: "Get closer",
+          body: "Turn the mouse wheel to zoom in and out.",
+        },
+        select: {
+          title: "Gather the crew",
+          body: "Hold the left button and drag a box around your fighters.",
+        },
+        move: {
+          title: "Let's walk",
+          body: "With the crew selected, right-click the golden circle.",
+        },
+        fight: {
+          title: "First fight",
+          body: "Rivals on the avenue! Right-click one of them.",
+        },
+        charge: {
+          title: "Charge ahead",
+          body: "Press F and click further ahead: the crew goes there and fights whoever gets in the way.",
+        },
+        shop: {
+          title: "Shopping time",
+          body: "Every knockout pays coins. Open the shop with B and buy an item: the whole gang wears it.",
+        },
+        groups: {
+          title: "A crew on a key",
+          body: "Select some fighters and press Ctrl + 1. From then on, just press 1 to call them.",
+        },
+        minimap: {
+          title: "The whole city",
+          body: "Click the pink square on the minimap, in the corner, to jump straight there.",
+        },
+        arcade: {
+          title: "Take the arcade",
+          body: "Bring this crew next to the building and stay around it. Whoever owns it keeps earning coins.",
+        },
+        siege: {
+          title: "Bring the base down",
+          body: "Select the crew and right-click the rival base. No base, no more fighters for them!",
+        },
+      },
+    },
+    learn: "Tutorial",
+    learnFirst: "New here? Learn in 3 minutes",
+    learnedTitle: "You're ready!",
+    learnedTips: [
+      "The last gang standing wins: bring the bases down and knock out whoever is left.",
+      "Don't leave your base alone, and shop whenever you can.",
+    ],
+    learnedPlay: "Play for real",
     gangInfo: {
       green: "Many and fragile. Wins by numbers.",
       gray: "Balanced: not too many, not too strong.",
@@ -168,10 +445,11 @@ export const STRINGS: Record<Lang, Strings> = {
     wins: (gang) => `The ${gang} gang wins!`,
     draw: "Draw: nobody is left",
     selected: (n) => `${n} selected`,
+    unknown: "? fighters",
     pressureSoon: (time) => `Bases start crumbling in ${time}`,
     pressureOn: "The bases are crumbling!",
     hint: [
-      "Drag: select · Shift: add · Ctrl+A: all",
+      "Drag: select · Shift: add · Ctrl+A: all · Ctrl+1 to 9: save group · 1 to 9: recall",
       "Right click: move or attack (also on the minimap) · F + click: attack-move",
       "WASD or arrows: camera · wheel: zoom · H: back to base · B: shop · Esc: pause",
     ],
@@ -207,6 +485,11 @@ export const STRINGS: Record<Lang, Strings> = {
     chooseGang: "Choose your gang",
     difficulty: "Difficulty",
     language: "Language",
+    mode: "Mode",
+    modeNormal: "Normal",
+    modeBlackout: "Blackout",
+    blackoutInfo:
+      "Blackout: nobody sees the map, only what is near their own fighters.",
     play: "Play",
     watch: "Watch the AIs",
     statSpawn: "Spawns",
@@ -216,6 +499,10 @@ export const STRINGS: Record<Lang, Strings> = {
     fullscreen: "Full screen",
     exitFullscreen: "Exit full screen",
     resume: "Resume",
+    sound: "Sound",
+    soundEffects: "Effects",
+    music: "Music",
+    muteHint: "M turns the sound on and off",
     quit: "Quit to menu",
     victory: "Victory!",
     defeat: "Defeat",
@@ -227,6 +514,57 @@ export const STRINGS: Record<Lang, Strings> = {
     colGang: "Gang",
     colBorn: "Spawned",
     colLost: "Died",
+    trophiesTitle: "Trophies",
+    trophyUnlocked: "Trophy unlocked",
+    trophies: {
+      firstWin: { name: "Street owner", how: () => "Win a match" },
+      greenWin: { name: "Venom", how: () => "Win with Green" },
+      grayWin: { name: "Wolf pack", how: () => "Win with Gray" },
+      purpleWin: { name: "Stampede", how: () => "Win with Purple" },
+      redWin: { name: "Street fire", how: () => "Win with Red" },
+      allGangs: { name: "Four crowns", how: () => "Win with all four gangs" },
+      hardWin: { name: "Tough as nails", how: () => "Win on Hard" },
+      blackoutWin: { name: "Cat eyes", how: () => "Win a blackout match" },
+      fastWin: {
+        name: "Lightning",
+        how: (g) => `Win within ${g.fastSeconds / 60} minutes`,
+      },
+      homelessWin: {
+        name: "Homeless",
+        how: () => "Win after losing your base",
+      },
+      streak: {
+        name: "On fire",
+        how: (g) => `Win ${g.streak} matches in a row`,
+      },
+      punches: {
+        name: "Iron fist",
+        how: (g) => `Knock out ${g.punches} enemies in one match`,
+      },
+      legend: {
+        name: "Neighborhood legend",
+        how: (g) => `Knock out ${g.legend} enemies in total`,
+      },
+      wrecker: {
+        name: "Wrecking ball",
+        how: (g) => `Destroy all ${g.wrecker} rival bases in one match`,
+      },
+      arcade: {
+        name: "Endless token",
+        how: (g) => `Own the arcade for ${g.arcadeSeconds / 60} minutes`,
+      },
+      dressed: {
+        name: "Dressed to win",
+        how: () => "Buy full attack and defense",
+      },
+    },
+    close: "Close",
+    factWins: "Wins",
+    factStreak: "Best streak",
+    factBestKnockouts: "Knockouts in a match",
+    factKnockouts: "Total knockouts",
+    factFastest: (level) => `Fastest on ${level}`,
+    winsShort: (n) => (n === 1 ? "1 win" : `${n} wins`),
   },
 };
 

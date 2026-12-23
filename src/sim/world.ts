@@ -16,6 +16,7 @@ import {
   unitMaxHp,
   unitSpeed,
 } from "./economy";
+import { createArcade, updateArcade } from "./arcade";
 import { SpatialGrid } from "./grid";
 import { createCity, tileIndex } from "./city";
 import { basePositions, clampToMap, createOctagon } from "./map";
@@ -27,6 +28,7 @@ import {
 } from "./nav";
 import { createRandom } from "./random";
 import type { Base, GangId, TargetRef, Unit, Vec, World } from "./types";
+import { loseHiddenTargets } from "./vision";
 
 export const STEPS_PER_SECOND = 60;
 
@@ -67,6 +69,7 @@ export function createWorld(
     nextUnitId: 1,
     units: new Map(),
     bases,
+    arcade: createArcade(city.landmark),
     eliminated: [],
     finished: false,
     winner: null,
@@ -132,11 +135,13 @@ export function step(world: World): void {
   for (const unit of world.units.values()) {
     if (unit.hp > 0) actUnit(world, unit, enemies);
   }
+  loseHiddenTargets(world);
   removeDead(world);
   updateBases(world);
   healNearBases(world);
   separateUnits(world, buildGrid(world, world.config.unit.radius * 4));
   keepUnitsInPlace(world);
+  updateArcade(world, STEPS_PER_SECOND);
   checkElimination(world);
   world.tick++;
 }

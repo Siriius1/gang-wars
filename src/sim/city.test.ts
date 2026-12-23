@@ -36,15 +36,35 @@ describe("cidade", () => {
     }
   });
 
-  it("liga todas as ruas: de qualquer casa livre se chega ao centro", () => {
+  it("liga todas as ruas: de qualquer casa livre se chega à praça central", () => {
     const nav = createNavigator(city);
-    const center = tileIndex(city, map.center, map.center);
-    const field = distanceField(nav, center);
+    const square = tileIndex(city, map.center, map.center - 3 * city.tile);
+    const field = distanceField(nav, square);
     for (let i = 0; i < city.tiles.length; i++) {
       const kind = city.tiles[i];
       if (kind === TILE.building || kind === TILE.water) continue;
       expect(field[i]).toBeLessThan(0xffff);
     }
+  });
+
+  it("põe o marco no meio exato, à mesma distância das quatro bases", () => {
+    const mark = city.landmark!;
+    expect(mark.x + mark.w / 2).toBe(map.center);
+    expect(mark.y + mark.h / 2).toBe(map.center);
+    // Andando pela rua, e não em linha reta: o caminho também é igual.
+    const nav = createNavigator(city);
+    const door = (side: number): Uint16Array =>
+      distanceField(
+        nav,
+        tileIndex(city, map.center, map.center + side * (mark.h / 2 + 50)),
+      );
+    const walks = Object.values(basePositions(map, baseOffset)).map((b) => {
+      const near = b.y < map.center ? door(-1) : door(1);
+      return near[tileIndex(city, b.x, b.y)]!;
+    });
+    // Uma casa de folga: a porta fica entre duas colunas do meio.
+    expect(Math.max(...walks) - Math.min(...walks)).toBeLessThanOrEqual(10);
+    expect(createCity(map, false).landmark).toBeUndefined();
   });
 
   it("separa os prédios por pelo menos uma rua", () => {

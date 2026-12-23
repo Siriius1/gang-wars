@@ -6,15 +6,17 @@
 // A cada decisão (no nível normal, 1 por segundo), a IA olha o mapa e escolhe, nesta ordem:
 // 1. defender: inimigo perto da base. Vai só quem é preciso para vencer; o
 //    resto do exército segue para as decisões abaixo;
-// 2. recuar: a briga da linha de frente está perdida;
-// 3. atacar: manda os reforços para o alvo;
-// 4. juntar: reúne os bonecos na frente da base e, quando estiver forte o
+// 2. fliperama: um bando toma o prédio do centro e fica de guarda;
+// 3. recuar: a briga da linha de frente está perdida;
+// 4. atacar: manda os reforços para o alvo;
+// 5. juntar: reúne os bonecos na frente da base e, quando estiver forte o
 //    bastante, escolhe um alvo e passa a atacar. Para atacar uma base de pé,
 //    exige força extra, a não ser que outra gangue já esteja cercando a
 //    mesma base; e todos tendem a ir contra quem estiver disparado na frente.
 // Antes disso, passa na loja: junta moedas para o item de que mais gosta e
 // compra quando dá.
 
+import { arcadeDoor, inArcadeZone, rivalsNearArcade } from "./arcade";
 import { attackMove, moveUnits } from "./commands";
 import {
   GANG_IDS,
@@ -26,6 +28,7 @@ import {
 } from "./config";
 import { buyUpgrade, nextOffer, unitDps, unitMaxHp } from "./economy";
 import type { GangId, Unit, Vec, World } from "./types";
+import { inBlackout, sightOf, type Sight } from "./vision";
 import { secondsToSteps } from "./world";
 
 export type AiMode = "gather" | "attack" | "retreat";
@@ -43,11 +46,19 @@ export type Ai = {
   target: GangId | null;
   /** O jeito desta IA: quanto da força do alvo ela precisa para atacar. */
   attackRatio: number;
+  /** Bonecos (ids) que estão cuidando do fliperama, fora do exército. */
+  crew: Set<number>;
   /** Pesos da escolha do alvo, sorteados com a personalidade. */
   greed: number;
   homeliness: number;
   /** Quanto esta IA gosta de cada linha da loja. */
   shopWeights: Record<UpgradeId, number>;
+  /** O que ela enxerga agora, refeito a cada decisão. */
+  sight: Sight;
+  /** Às escuras: a última vez que viu cada gangue, onde e com que força. */
+  lastSeen: Partial<Record<GangId, { at: Vec; power: number }>>;
+  /** Às escuras, em que ponto da ronda ela está. */
+  patrol: number;
 };
 
 export function createAi(
@@ -94,10 +105,15 @@ export function createAi(
     player,
     mode: "gather",
     target: null,
+    crew: new Set(),
     attackRatio,
     greed,
     homeliness,
     shopWeights,
+    sight: () => 1,
+    lastSeen: {},
+    // Cada gangue começa a ronda por um canto.
+    patrol: 2 * GANG_IDS.indexOf(gang) + 1,
   };
 }
 
@@ -130,13 +146,16 @@ export function power(world: World, units: readonly Unit[]): number {
 
 function think(world: World, ai: Ai): void {
   shop(world, ai);
+  look(world, ai);
   const all = unitsOf(world, ai.gang);
   if (all.length === 0) return;
   const rally = rallyPoint(world, ai, all);
 
   // Quem foi defender já tem ordem; as decisões abaixo são para os outros.
   const defenders = defend(world, ai, all);
-  const mine = defenders.size ? all.filter((u) => !defenders.has(u)) : all;
+  const free = defenders.size ? all.filter((u) => !defenders.has(u)) : all;
+  const crew = holdArcade(world, ai, free, rally);
+  const mine = crew.size ? free.filter((u) => !crew.has(u)) : free;
   if (mine.length === 0) return;
 
   if (ai.mode === "attack") {
@@ -186,8 +205,8 @@ function defend(world: World, ai: Ai, mine: Unit[]): ReadonlySet<Unit> {
   const base = world.bases[ai.gang];
   if (base.destroyed) return new Set();
   const { defenseRadius, homeDefense, awayDefense } = ai.settings;
-  const threats = [...world.units.values()].filter(
-    (u) => u.gang !== ai.gang && distance(u, base) <= defenseRadius,
+  const threats = enemies(world, ai).filter(
+    (u) => distance(u, base) <= defenseRadius,
   );
   if (threats.length === 0) return new Set();
 
@@ -220,6 +239,78 @@ function defend(world: World, ai: Ai, mine: Unit[]): ReadonlySet<Unit> {
   return defenders;
 }
 
+/**
+ * O fliperama. A IA separa um bando do tamanho certo para vencer quem está
+ * lá (no máximo uma parte do exército), toma o prédio e fica de guarda. Se
+ * chega uma força bem maior, o bando volta para casa.
+ */
+function holdArcade(
+  world: World,
+  ai: Ai,
+  mine: Unit[],
+  rally: Vec,
+): ReadonlySet<Unit> {
+  const { arcade } = world;
+  const none: ReadonlySet<Unit> = new Set();
+  // Sem base não nasce mais ninguém: o que resta é brigar.
+  if (!arcade || world.bases[ai.gang].destroyed) {
+    ai.crew.clear();
+    return none;
+  }
+  const { arcadeShare, arcadeRatio, battleRadius, retreatRatio } = ai.settings;
+  const { x, y, w, h } = arcade.building;
+  const arcadeCenter = { x: x + w / 2, y: y + h / 2 };
+  const crew = mine.filter((u) => ai.crew.has(u.id));
+  const rivals = rivalsNearArcade(world, ai.gang, battleRadius).filter(
+    (u) => ai.sight(u) > 0,
+  );
+  const threat = power(world, rivals);
+
+  if (crew.length && threat > power(world, crew) * retreatRatio) {
+    moveUnits(world, ids(crew), rally.x, rally.y);
+    ai.crew.clear();
+    return none;
+  }
+
+  // Reforça até bastar: para tomar, uns 12 s de produção; e sempre com folga
+  // sobre quem está lá.
+  const stats = world.config.gangs[ai.gang];
+  const enough = Math.ceil(12 / stats.spawnInterval);
+  const wanted = (group: readonly Unit[]): boolean =>
+    group.length < enough || power(world, group) < threat * arcadeRatio;
+  if (wanted(crew)) {
+    const limit = Math.floor(mine.length * arcadeShare);
+    const reserves = mine
+      .filter((u) => !ai.crew.has(u.id) && u.order.kind === "idle")
+      .sort((a, b) => distance(a, arcadeCenter) - distance(b, arcadeCenter));
+    const next = [...crew];
+    for (const unit of reserves) {
+      if (next.length >= limit || !wanted(next)) break;
+      next.push(unit);
+    }
+    // Só sai de casa se o grupo der conta: aos poucos, morreria no caminho.
+    if (!wanted(next)) crew.splice(0, crew.length, ...next);
+  }
+  if (crew.length === 0) {
+    ai.crew.clear();
+    return none;
+  }
+  ai.crew = new Set(ids(crew));
+
+  const waiting = crew.filter((u) => u.order.kind === "idle");
+  if (arcade.contested) {
+    // Rivais dos dois lados do prédio não se enxergam: vai atrás deles.
+    const intruder = rivals.find((u) => inArcadeZone(world, u));
+    if (intruder && waiting.length)
+      attackMove(world, ids(waiting), intruder.x, intruder.y);
+  } else {
+    const door = arcadeDoor(arcade, world.bases[ai.gang]);
+    const away = waiting.filter((u) => !inArcadeZone(world, u));
+    if (away.length) attackMove(world, ids(away), door.x, door.y);
+  }
+  return new Set(crew);
+}
+
 /** A linha de frente está apanhando de uma força bem maior? */
 function losingBattle(world: World, ai: Ai, mine: Unit[]): boolean {
   const front = mine.filter(
@@ -228,10 +319,8 @@ function losingBattle(world: World, ai: Ai, mine: Unit[]): boolean {
   if (front.length === 0) return false;
   const { battleRadius, retreatRatio } = ai.settings;
   const c = centroid(front);
-  const enemies = [...world.units.values()].filter(
-    (u) => u.gang !== ai.gang && distance(u, c) <= battleRadius,
-  );
-  return power(world, enemies) > power(world, front) * retreatRatio;
+  const near = enemies(world, ai).filter((u) => distance(u, c) <= battleRadius);
+  return power(world, near) > power(world, front) * retreatRatio;
 }
 
 /**
@@ -263,7 +352,7 @@ function pressAttack(
       : base.destroyed || u.order.kind === "idle",
   );
   if (going.length === 0) return;
-  const to = base.destroyed ? centroid(unitsOf(world, target)) : base;
+  const to = whereIs(world, ai, target);
   attackMove(world, ids(going), to.x, to.y);
 }
 
@@ -277,15 +366,15 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
   const ours = power(world, mine);
   if (ours < minimumArmy(world, ai)) return;
 
-  const home = homeOf(world, ai.gang, mine);
+  const base = world.bases[ai.gang];
+  const home = base.destroyed ? centroid(mine) : base;
   const leader = leaderOf(world, ai);
   const { siegeRatio, joinFocus, leaderFocus, fullArmy } = ai.settings;
   const full = mine.length >= world.config.unit.maxPerGang * fullArmy;
   let best: { gang: GangId; score: number } | undefined;
   for (const gang of GANG_IDS) {
     if (gang === ai.gang || world.eliminated.includes(gang)) continue;
-    const theirs = unitsOf(world, gang);
-    const theirPower = power(world, theirs);
+    const theirPower = strengthOf(world, ai, gang);
     const base = world.bases[gang];
 
     // Base de pé pede força extra. Mas se outra gangue já está batendo
@@ -297,7 +386,7 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
     if (ours + allies < needed && !full) continue;
 
     // Prefere quem está fraco e perto, quem já está sendo cercado e o líder.
-    const where = homeOf(world, gang, theirs);
+    const where = whereIs(world, ai, gang);
     let score =
       Math.pow(ours / (theirPower + 1), ai.greed) /
       Math.pow(0.5 + distance(home, where) / world.map.size, ai.homeliness);
@@ -311,8 +400,7 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
   ai.mode = "attack";
   ai.target = best.gang;
   // Na largada, vão todos juntos.
-  const base = world.bases[best.gang];
-  const to = base.destroyed ? centroid(unitsOf(world, best.gang)) : base;
+  const to = whereIs(world, ai, best.gang);
   attackMove(world, ids(mine), to.x, to.y);
 }
 
@@ -344,6 +432,87 @@ function isBaseUpgrade(id: UpgradeId): boolean {
   );
 }
 
+// ------------------------------------------------------- o que a IA enxerga
+// No modo normal, ela vê tudo, como o jogador. Às escuras, só o que está
+// perto dos bonecos e da base dela; o resto é lembrança ou palpite.
+
+function look(world: World, ai: Ai): void {
+  if (!inBlackout(world)) return;
+  ai.sight = sightOf(world, [ai.gang]);
+  for (const gang of GANG_IDS) {
+    if (gang === ai.gang) continue;
+    const seen = unitsOf(world, gang).filter((u) => ai.sight(u) > 0);
+    if (seen.length)
+      ai.lastSeen[gang] = { at: centroid(seen), power: power(world, seen) };
+  }
+}
+
+function enemies(world: World, ai: Ai): Unit[] {
+  return [...world.units.values()].filter(
+    (u) => u.gang !== ai.gang && ai.sight(u) > 0,
+  );
+}
+
+/** Parte do que uma gangue já produziu que a IA imagina ainda estar de pé. */
+const GUESS_ALIVE = 0.4;
+
+/** A força de uma gangue: a de verdade ou, às escuras, a que dá para supor. */
+function strengthOf(world: World, ai: Ai, gang: GangId): number {
+  if (gang === ai.gang || !inBlackout(world))
+    return power(world, unitsOf(world, gang));
+  const seen = ai.lastSeen[gang]?.power ?? 0;
+  if (world.bases[gang].destroyed) return seen;
+  // Todo mundo sabe em que ritmo cada gangue cresce.
+  const { spawnInterval, startingUnits } = world.config.gangs[gang];
+  const made = startingUnits + world.tick / secondsToSteps(spawnInterval);
+  const alive = Math.min(made * GUESS_ALIVE, world.config.unit.maxPerGang);
+  const guess = alive * unitMaxHp(world, gang) * (alive * unitDps(world, gang));
+  return Math.max(seen, guess);
+}
+
+/** Para onde ir atrás de uma gangue: a base dela ou, sem base, os bonecos. */
+function whereIs(world: World, ai: Ai, gang: GangId): Vec {
+  const base = world.bases[gang];
+  if (!base.destroyed) return base;
+  const known = unitsOf(world, gang).filter((u) => ai.sight(u) > 0);
+  if (known.length) return centroid(known);
+  const last = ai.lastSeen[gang];
+  // Já chegou lá e não tinha ninguém: esquece e sai procurando. Basta ver um
+  // pouco do lugar: o meio de um bando pode cair dentro de um prédio.
+  if (last && ai.sight(last.at) === 0) return last.at;
+  delete ai.lastSeen[gang];
+  return nextStop(world, ai);
+}
+
+/**
+ * A ronda atrás de quem se esconde: o centro, as praças das bases e as
+ * avenidas entre elas. Só passa para o ponto seguinte depois de ver o atual.
+ * Trocar por tempo não serve: um exército grande leva mais para atravessar a
+ * cidade do que o prazo, e ficava indo e voltando sem chegar a lugar nenhum.
+ */
+function nextStop(world: World, ai: Ai): Vec {
+  const { center } = world.map;
+  const { green, gray, purple, red } = world.bases;
+  const stops: Vec[] = [
+    // Na frente do fliperama: dentro dele ninguém chega.
+    { x: center, y: center + 320 },
+    green,
+    { x: center, y: green.y },
+    gray,
+    { x: gray.x, y: center },
+    red,
+    { x: center, y: red.y },
+    purple,
+    { x: purple.x, y: center },
+  ];
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[ai.patrol % stops.length]!;
+    if (ai.sight(stop) === 0) return stop;
+    ai.patrol++;
+  }
+  return stops[0]!;
+}
+
 // --------------------------------------------------------------- apoio
 
 /**
@@ -353,9 +522,8 @@ function isBaseUpgrade(id: UpgradeId): boolean {
 function siegeHelp(world: World, ai: Ai, target: GangId): number {
   const base = world.bases[target];
   const radius = ai.settings.defenseRadius * 1.5;
-  const besiegers = [...world.units.values()].filter(
-    (u) =>
-      u.gang !== ai.gang && u.gang !== target && distance(u, base) <= radius,
+  const besiegers = enemies(world, ai).filter(
+    (u) => u.gang !== target && distance(u, base) <= radius,
   );
   return power(world, besiegers);
 }
@@ -363,7 +531,7 @@ function siegeHelp(world: World, ai: Ai, target: GangId): number {
 /** A gangue rival bem mais forte que todas as outras, se houver. */
 function leaderOf(world: World, ai: Ai): GangId | null {
   const ranked = GANG_IDS.filter((g) => !world.eliminated.includes(g))
-    .map((gang) => ({ gang, power: power(world, unitsOf(world, gang)) }))
+    .map((gang) => ({ gang, power: strengthOf(world, ai, gang) }))
     .sort((a, b) => b.power - a.power);
   const [first, second] = ranked;
   if (!first || !second || first.gang === ai.gang) return null;
@@ -381,12 +549,6 @@ function minimumArmy(world: World, ai: Ai): number {
 
 function unitsOf(world: World, gang: GangId): Unit[] {
   return [...world.units.values()].filter((u) => u.gang === gang);
-}
-
-/** A base, ou o meio do bando se a base já caiu. */
-function homeOf(world: World, gang: GangId, units: readonly Unit[]): Vec {
-  const base = world.bases[gang];
-  return base.destroyed && units.length ? centroid(units) : base;
 }
 
 function rallyPoint(world: World, ai: Ai, mine: readonly Unit[]): Vec {

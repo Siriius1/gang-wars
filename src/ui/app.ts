@@ -2,13 +2,23 @@ import "./style.css";
 
 import { STEPS_PER_SECOND } from "../sim/world";
 import type { View } from "./camera";
+import { createSound } from "./audio/sound";
 import { createFullscreenButton } from "./fullscreen";
 import { STRINGS, detectLang } from "./i18n";
 import { startLoop } from "./loop";
 import { createMatch, ranking, type Match, type MatchMode } from "./match";
+import {
+  addMatch,
+  loadRecords,
+  newTrophies,
+  saveRecords,
+  type TrophyId,
+} from "./records";
+import { createToasts } from "./trophies";
 import { createScreens, type EndInfo } from "./menu";
 import { createRenderer } from "./renderer";
 import { loadPrefs, savePrefs, type Prefs } from "./settings";
+import { createSoundButton } from "./soundButton";
 
 // Liga tudo: o loop, a partida atual e as telas de menu, pausa e fim.
 // Endereço aceita ?seed=123 (repetir uma partida), ?lang=en (forçar idioma)
@@ -45,11 +55,50 @@ export function startApp(canvas: HTMLCanvasElement): void {
       : Math.floor(Math.random() * 1_000_000) + 1;
 
   createFullscreenButton(() => STRINGS[prefs.lang]);
+  const sound = createSound(prefs);
+  createSoundButton(
+    () => STRINGS[prefs.lang],
+    { sound: prefs.sound, music: prefs.music },
+    (volumes) => {
+      prefs = { ...prefs, ...volumes };
+      savePrefs(storage, prefs);
+      sound.setVolumes(volumes);
+    },
+  );
 
   const root = document.createElement("div");
   root.className = "screens";
   document.body.append(root);
   const screens = createScreens(root);
+
+  let records = loadRecords(storage);
+  const toasts = createToasts(() => sound.ui("trophy"));
+  /** As que saíram nesta partida, para a tela de fim. */
+  let earned: TrophyId[] = [];
+  /** Se o resultado desta partida já entrou nos recordes. */
+  let counted = false;
+
+  /** Dá as conquistas que o jogador já merece nesta partida. */
+  const award = (): void => {
+    const feats = match?.feats();
+    if (!feats) return;
+    const fresh = newTrophies(records, feats);
+    if (!fresh.length) return;
+    records = { ...records, trophies: [...records.trophies, ...fresh] };
+    earned.push(...fresh);
+    saveRecords(storage, records);
+    toasts.show(fresh, STRINGS[prefs.lang]);
+  };
+  /** Soma a partida aos recordes, uma vez só: na derrota ou no fim. */
+  const countMatch = (): void => {
+    const feats = match?.feats();
+    if (!feats || counted) return;
+    counted = true;
+    records = { ...records, totals: addMatch(records.totals, feats) };
+    saveRecords(storage, records);
+    award();
+  };
+  let sinceAward = 0;
 
   /** null com o menu aberto: não há partida nenhuma rodando atrás dele. */
   let match: Match | null = null;
@@ -66,28 +115,42 @@ export function startApp(canvas: HTMLCanvasElement): void {
       mode,
       player: prefs.gang,
       difficulty: prefs.difficulty,
+      blackout: prefs.blackout,
       text: STRINGS[prefs.lang],
+      sound,
+      onQuit: openMenu,
     });
+    sound.setScene("match");
     paused = false;
     defeatShown = false;
     endShown = false;
+    earned = [];
+    counted = false;
   };
 
   const openMenu = (): void => {
     match?.dispose();
     match = null;
     paused = false;
+    sound.setScene("menu");
     screens.showMenu(prefs, {
       onChange(next) {
-        prefs = next;
+        // O menu guarda uma cópia: os volumes de agora são os do botão.
+        prefs = { ...next, sound: prefs.sound, music: prefs.music };
         savePrefs(storage, prefs);
       },
       onPlay: () => play("play"),
       onWatch: () => play("watch"),
+      onLearn: () => {
+        prefs = { ...prefs, taught: true };
+        savePrefs(storage, prefs);
+        play("learn");
+      },
+      records: () => records,
     });
   };
 
-  const play = (mode: "play" | "watch"): void => {
+  const play = (mode: MatchMode): void => {
     begin(mode);
     screens.hide();
   };
@@ -97,6 +160,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     kind: EndInfo["kind"],
     canKeepWatching: boolean,
   ): void => {
+    toasts.clear();
     screens.showEnd(
       {
         kind,
@@ -107,6 +171,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
         born: stats.born,
         lost: stats.lost,
         canKeepWatching,
+        trophies: earned,
       },
       STRINGS[prefs.lang],
       {
@@ -119,8 +184,22 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   /** Confere, a cada quadro, se a partida acabou para o jogador. */
   const checkEnd = (): void => {
-    if (!match) return;
+    // A cena final passa antes do resultado.
+    if (!match || match.inScene()) return;
     const { world, mode } = match;
+    if (mode === "learn") {
+      if (!match.learned() || endShown) return;
+      endShown = true;
+      sound.setScene("end");
+      sound.finish(true);
+      screens.showLearned(
+        match.player,
+        STRINGS[prefs.lang],
+        () => play("play"),
+        openMenu,
+      );
+      return;
+    }
     if (world.finished && !endShown) {
       endShown = true;
       const kind =
@@ -129,6 +208,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
           : world.winner === match.player
             ? "victory"
             : "defeat";
+      sound.setScene("end");
+      // Quem já caiu ouviu a derrota na hora.
+      if (!defeatShown) sound.finish(kind !== "defeat");
+      countMatch();
       showEnd(match, kind, false);
       return;
     }
@@ -139,16 +222,19 @@ export function startApp(canvas: HTMLCanvasElement): void {
       world.eliminated.includes(match.player)
     ) {
       defeatShown = true;
+      sound.finish(false);
+      countMatch();
       showEnd(match, "defeat", true);
     }
   };
 
   const setPaused = (value: boolean): void => {
-    if (!match || match.world.finished) return;
+    if (!match || match.world.finished || match.learned()) return;
     if (value === paused) return;
     // Não pausa por cima da tela de fim.
     if (value && screens.visible()) return;
     paused = value;
+    sound.setScene(value ? "paused" : "match");
     if (paused)
       screens.showPause(STRINGS[prefs.lang], () => setPaused(false), openMenu);
     else screens.hide();
@@ -156,7 +242,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   window.addEventListener("keydown", (e) => {
     // defaultPrevented: o Esc já foi usado para cancelar o atacar andando.
-    if (e.key === "Escape" && !e.defaultPrevented) setPaused(!paused);
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    // Numa cena, o Esc pula a cena em vez de pausar.
+    if (match?.inScene()) match.skipScene();
+    else setPaused(!paused);
   });
   // Trocar de aba ou de programa não pausa: a partida segue (loop.ts).
 
@@ -170,6 +259,12 @@ export function startApp(canvas: HTMLCanvasElement): void {
     frame(alpha, seconds) {
       match?.frame(paused ? 1 : alpha, seconds, view, dpr);
       checkEnd();
+      // As do meio da partida saem na hora, conferidas uma vez por segundo.
+      sinceAward += seconds;
+      if (sinceAward > 1 && !counted && !match?.inScene()) {
+        sinceAward = 0;
+        award();
+      }
     },
   });
 }
