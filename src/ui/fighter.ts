@@ -10,15 +10,19 @@
 
 import type { GangId } from "../sim/types";
 import grayArt from "./assets/fighters/gray.webp";
+import grayTurnArt from "./assets/fighters/gray-turn.webp";
 import greenArt from "./assets/fighters/green.webp";
+import greenTurnArt from "./assets/fighters/green-turn.webp";
 import handsArt from "./assets/fighters/hands.webp";
 import jacketsArt from "./assets/fighters/jackets.webp";
 import purpleArt from "./assets/fighters/purple.webp";
+import purpleTurnArt from "./assets/fighters/purple-turn.webp";
 import redArt from "./assets/fighters/red.webp";
+import redTurnArt from "./assets/fighters/red-turn.webp";
 import type { Gear } from "./gear";
 import { GANG_STYLE } from "./palette";
 import { drawGround } from "./sprites";
-import { viewAt, viewOf, type View } from "./heading";
+import { viewAt, viewOf, VIEWS, type View } from "./heading";
 import {
   cheerPose,
   guardPose,
@@ -38,7 +42,7 @@ export const FIGHTER_HEIGHT = 36;
 
 // ------------------------------------------------------------- as peças
 
-type SheetName = GangId | "hands" | "jackets";
+type SheetName = GangId | `${GangId}Turn` | "hands" | "jackets";
 
 const SHEETS: Record<SheetName, { url: string; width: number }> = {
   // width: largura da folha original, em que os números abaixo foram medidos.
@@ -46,6 +50,11 @@ const SHEETS: Record<SheetName, { url: string; width: number }> = {
   gray: { url: grayArt, width: 1536 },
   purple: { url: purpleArt, width: 1536 },
   red: { url: redArt, width: 1536 },
+  // De frente e de costas: cabeça, tronco e quadril.
+  greenTurn: { url: greenTurnArt, width: 1536 },
+  grayTurn: { url: grayTurnArt, width: 1536 },
+  purpleTurn: { url: purpleTurnArt, width: 1536 },
+  redTurn: { url: redTurnArt, width: 1536 },
   hands: { url: handsArt, width: 1536 },
   jackets: { url: jacketsArt, width: 1254 },
 };
@@ -54,7 +63,7 @@ type XY = readonly [x: number, y: number];
 
 /** Uma peça: onde está na folha, onde ela prende e para onde aponta. */
 type Piece = {
-  sheet: SheetName | "gang";
+  sheet: SheetName | "gang" | "turn";
   /** x, y, largura e altura na folha. */
   rect: readonly [number, number, number, number];
   /** O ponto que prende na articulação de cima. */
@@ -125,6 +134,76 @@ const BODY = {
     scale: 1.05,
   },
 } as const satisfies Record<string, Piece>;
+
+/** Tronco e quadril de frente e de costas (folhas *-turn). */
+const TURNED: Record<"front" | "back", { torso: Piece; pelvis: Piece }> = {
+  front: {
+    torso: {
+      sheet: "turn",
+      rect: [68, 516, 312, 440],
+      pivot: [224, 912],
+      scale: 1.02,
+    },
+    pelvis: {
+      sheet: "turn",
+      rect: [790, 700, 320, 222],
+      pivot: [950, 741],
+      scale: 0.92,
+    },
+  },
+  back: {
+    torso: {
+      sheet: "turn",
+      rect: [434, 516, 312, 440],
+      pivot: [590, 908],
+      scale: 1.02,
+    },
+    pelvis: {
+      sheet: "turn",
+      rect: [1160, 700, 322, 222],
+      pivot: [1321, 741],
+      scale: 0.92,
+    },
+  },
+};
+
+const HEAD_BACK: Piece = {
+  sheet: "turn",
+  rect: [1190, 84, 266, 300],
+  pivot: [1320, 338],
+  scale: 1.07,
+};
+const HEAD_BACK_SIDE: Piece = {
+  sheet: "turn",
+  rect: [816, 84, 266, 300],
+  pivot: [944, 334],
+  scale: 1.07,
+};
+const HEAD_FRONT_SIDE: Piece = {
+  sheet: "turn",
+  rect: [452, 84, 272, 312],
+  pivot: [578, 340],
+  scale: 1.07,
+};
+const HEAD_FRONT: Piece = {
+  sheet: "turn",
+  rect: [92, 84, 256, 312],
+  pivot: [225, 344],
+  scale: 1.07,
+};
+
+/** Uma cabeça por vista, de costas (-VIEWS) até de frente (VIEWS). */
+const HEADS: readonly Piece[] = [
+  HEAD_BACK,
+  HEAD_BACK_SIDE,
+  HEAD_BACK_SIDE,
+  BODY.head,
+  BODY.head,
+  HEAD_FRONT_SIDE,
+  HEAD_FRONT_SIDE,
+  HEAD_FRONT_SIDE,
+  HEAD_FRONT,
+];
 
 /** Jaquetas, por nível de defesa: tronco, manga de cima e antebraço. */
 const JACKETS: readonly { torso: Piece; upperArm: Piece; forearm: Piece }[] = [
@@ -341,18 +420,30 @@ type TurnPieces = { head: Piece; torso: Piece; pelvis: Piece };
 
 /** Cabeça, tronco e quadril desta vista. Sem a arte dela, vale a de lado. */
 function turnArt(
-  gang: GangId,
   gear: Gear,
   view: View,
 ): TurnPieces & { torsoSize: XY; pelvisSize: XY } {
-  void gang;
-  void view;
+  const { index } = view;
+  const head = HEADS[index + VIEWS] ?? BODY.head;
+  const jacket = JACKETS[gear.defense - 1];
+  if (index > -2 && index < 2)
+    return {
+      head,
+      torso: jacket?.torso ?? BODY.torso,
+      pelvis: BODY.pelvis,
+      torsoSize: [1, 1],
+      pelvisSize: [1, 1],
+    };
+  // Entre o lado e a frente, a arte de frente (ou de costas) mais estreita:
+  // é o que se vê de um corpo na diagonal.
+  const side = index > 0 ? "front" : "back";
+  const wide = Math.abs(index) === 2 ? 0.86 : 1;
   return {
-    head: BODY.head,
-    torso: JACKETS[gear.defense - 1]?.torso ?? BODY.torso,
-    pelvis: BODY.pelvis,
-    torsoSize: [1, 1],
-    pelvisSize: [1, 1],
+    head,
+    torso: TURNED[side].torso,
+    pelvis: TURNED[side].pelvis,
+    torsoSize: [wide, 1],
+    pelvisSize: [wide, 1],
   };
 }
 
@@ -533,7 +624,12 @@ function assemble(
     // Giro da peça dentro dela mesma, antes de esticar (ossos).
     own = 0,
   ): void => {
-    const name = piece.sheet === "gang" ? gang : piece.sheet;
+    const name: SheetName =
+      piece.sheet === "gang"
+        ? gang
+        : piece.sheet === "turn"
+          ? `${gang}Turn`
+          : piece.sheet;
     const sheet = sheets.get(name);
     if (!sheet) return;
     const [x, y, w, h] = piece.rect;
@@ -622,7 +718,7 @@ function assemble(
   const armF = (far: boolean): void => arm(shoulderF, elbowF, handF, far);
   const legN = (): void => leg(hipN, kneeN, ankleN, footN, false);
   const legF = (far: boolean): void => leg(hipF, kneeF, ankleF, footF, far);
-  const parts = turnArt(gang, gear, view);
+  const parts = turnArt(gear, view);
   const trunk = (): void => {
     draw(parts.pelvis, waist, lean * 0.35, false, parts.pelvisSize);
     draw(
@@ -785,10 +881,19 @@ const CELL_H = FIGHTER_HEIGHT * 1.55;
 const CELL_FOOT = FIGHTER_HEIGHT * 1.3;
 const PAGE = 1024;
 /** Memória máxima dos quadros, em folhas de 1024 × 1024 (4 MB cada). */
-const MAX_PAGES = 44;
+const MAX_PAGES = 48;
 
+type Page = {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D;
+  /** Quadros já pintados nesta folha, para apagar todos quando ela sair. */
+  keys: string[];
+  owner: Wardrobe;
+  /** Quando foi usada por último, na contagem de desenhos. */
+  usedAt: number;
+};
 type Cell = {
-  page: HTMLCanvasElement;
+  page: Page;
   x: number;
   y: number;
   /** Quanto o corpo avança (golpe) e sobe (pulo) neste quadro, em pixels. */
@@ -799,43 +904,57 @@ type Wardrobe = {
   tier: number;
   cellW: number;
   cellH: number;
-  pages: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }[];
-  used: number;
+  /** A folha que está sendo preenchida, e quantos quadros já tem. */
+  open: Page | null;
   cells: Map<string, Cell>;
 };
 
 /** Uma coleção de quadros por gangue, roupa e resolução. */
 const wardrobes = new Map<string, Wardrobe>();
+/** Todas as folhas, de todas as coleções. */
+const pages = new Set<Page>();
+let draws = 0;
 let scratch: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
 
 function wardrobeOf(gang: GangId, gear: Gear, tier: number): Wardrobe {
   const key = `${gang}${gear.attack}${gear.defense}${gear.speed}:${tier}`;
   let wardrobe = wardrobes.get(key);
-  if (wardrobe) {
-    // Usada agora: vai para o fim da fila (o começo é o que sai).
-    wardrobes.delete(key);
-  } else {
+  if (!wardrobe) {
     wardrobe = {
       tier,
       cellW: Math.ceil(CELL_W * tier),
       cellH: Math.ceil(CELL_H * tier),
-      pages: [],
-      used: 0,
+      open: null,
       cells: new Map(),
     };
+    wardrobes.set(key, wardrobe);
   }
-  wardrobes.set(key, wardrobe);
   return wardrobe;
 }
 
-function trimPages(): void {
-  let pages = 0;
-  for (const w of wardrobes.values()) pages += w.pages.length;
-  for (const [key, w] of wardrobes) {
-    if (pages <= MAX_PAGES || wardrobes.size <= 4) return;
-    pages -= w.pages.length;
-    wardrobes.delete(key);
+/**
+ * Uma folha limpa. No limite, reaproveita a que está há mais tempo sem uso
+ * (roupa antiga, zoom antigo, ângulo raro): a memória tem teto certo, e o
+ * que sair é pintado de novo se voltar a aparecer.
+ */
+function newPage(owner: Wardrobe): Page | null {
+  let page: Page | null = null;
+  if (pages.size >= MAX_PAGES) {
+    for (const p of pages) if (!page || p.usedAt < page.usedAt) page = p;
   }
+  if (page) {
+    for (const key of page.keys) page.owner.cells.delete(key);
+    if (page.owner.open === page) page.owner.open = null;
+    page.ctx.clearRect(0, 0, PAGE, PAGE);
+    page.keys = [];
+    page.owner = owner;
+    return page;
+  }
+  const made = canvasOf(PAGE, PAGE);
+  if (!made) return null;
+  page = { canvas: made[0], ctx: made[1], keys: [], owner, usedAt: draws };
+  pages.add(page);
+  return page;
 }
 
 function cellOf(
@@ -853,14 +972,11 @@ function cellOf(
   const { cellW, cellH, tier } = wardrobe;
   const columns = Math.floor(PAGE / cellW);
   const perPage = columns * Math.floor(PAGE / cellH);
-  const slot = wardrobe.used % perPage;
-  if (slot === 0) {
-    const made = canvasOf(PAGE, PAGE);
-    if (!made) return null;
-    wardrobe.pages.push({ canvas: made[0], ctx: made[1] });
-    trimPages();
-  }
-  const page = wardrobe.pages[wardrobe.pages.length - 1]!;
+  if (!wardrobe.open || wardrobe.open.keys.length >= perPage)
+    wardrobe.open = newPage(wardrobe);
+  const page = wardrobe.open;
+  if (!page) return null;
+  const slot = page.keys.length;
 
   // Monta num rascunho e carimba na folha com o contorno escuro em volta: é
   // o que separa o boneco do chão, principalmente os cinzas no asfalto.
@@ -882,7 +998,7 @@ function cellOf(
   assemble(dctx, gang, gear, pose, k, view);
 
   const cell: Cell = {
-    page: page.canvas,
+    page,
     x: (slot % columns) * cellW,
     y: Math.floor(slot / columns) * cellH,
     dx: pose.dx * FIGHTER_HEIGHT * view.across,
@@ -925,7 +1041,7 @@ function cellOf(
   ctx.drawImage(draft, cell.x, cell.y);
   ctx.restore();
 
-  wardrobe.used++;
+  page.keys.push(key);
   wardrobe.cells.set(key, cell);
   return cell;
 }
@@ -957,6 +1073,7 @@ export function drawFighter(
       : viewOf(heading);
   const cell = cellOf(wardrobe, gang, gear, move, moveFrame(move, t), view);
   if (!cell) return;
+  cell.page.usedAt = ++draws;
   const w = wardrobe.cellW / tier;
   const h = wardrobe.cellH / tier;
   const side = mirrored ? -1 : 1;
@@ -967,7 +1084,7 @@ export function drawFighter(
   const moved = mirrored || sway !== 0;
   if (moved) ctx.transform(side, 0, -sway, 1, px, py);
   ctx.drawImage(
-    cell.page,
+    cell.page.canvas,
     cell.x,
     cell.y,
     wardrobe.cellW,
@@ -980,4 +1097,9 @@ export function drawFighter(
   // Inversa de [side 0 -sway 1 px py], com side = ±1.
   if (moved)
     ctx.transform(side, 0, side * sway, 1, -side * (px + sway * py), -py);
+}
+
+/** Folhas em uso (para medir a memória). */
+export function atlasPages(): number {
+  return pages.size;
 }
