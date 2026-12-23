@@ -69,6 +69,10 @@ export type Strings = {
   fullscreen: string;
   exitFullscreen: string;
   resume: string;
+  sound: string;
+  soundEffects: string;
+  music: string;
+  muteHint: string;
   quit: string;
 
   // Fim de partida
@@ -110,7 +114,7 @@ export const STRINGS: Record<Lang, Strings> = {
     pressureSoon: (time) => `As bases começam a desmoronar em ${time}`,
     pressureOn: "As bases estão desmoronando!",
     hint: [
-      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos",
+      "Arrastar: selecionar · Shift: somar · Ctrl+A: todos · Ctrl+1 a 9: criar grupo · 1 a 9: chamar",
       "Botão direito: andar ou atacar (também no minimapa) · F + clique: atacar andando",
       "WASD ou setas: câmera · roda: zoom · H: voltar para a base · B: loja · Esc: pausa",
     ],
@@ -155,6 +159,10 @@ export const STRINGS: Record<Lang, Strings> = {
     fullscreen: "Tela cheia",
     exitFullscreen: "Sair da tela cheia",
     resume: "Continuar",
+    sound: "Som",
+    soundEffects: "Efeitos",
+    music: "Música",
+    muteHint: "M liga e desliga o som",
     quit: "Sair para o menu",
     victory: "Vitória!",
     defeat: "Derrota",
@@ -192,7 +200,7 @@ export const STRINGS: Record<Lang, Strings> = {
     pressureSoon: (time) => `Bases start crumbling in ${time}`,
     pressureOn: "The bases are crumbling!",
     hint: [
-      "Drag: select · Shift: add · Ctrl+A: all",
+      "Drag: select · Shift: add · Ctrl+A: all · Ctrl+1 to 9: save group · 1 to 9: recall",
       "Right click: move or attack (also on the minimap) · F + click: attack-move",
       "WASD or arrows: camera · wheel: zoom · H: back to base · B: shop · Esc: pause",
     ],
@@ -237,6 +245,10 @@ export const STRINGS: Record<Lang, Strings> = {
     fullscreen: "Full screen",
     exitFullscreen: "Exit full screen",
     resume: "Resume",
+    sound: "Sound",
+    soundEffects: "Effects",
+    music: "Music",
+    muteHint: "M turns the sound on and off",
     quit: "Quit to menu",
     victory: "Victory!",
     defeat: "Defeat",

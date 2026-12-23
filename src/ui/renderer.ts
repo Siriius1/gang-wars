@@ -62,6 +62,8 @@ export type Frame = {
   text: Strings;
   /** Bonecos do jogador selecionados. */
   selected: ReadonlySet<number>;
+  /** Grupos com tecla (Ctrl+número) que ainda têm gente. */
+  groups: readonly { slot: number; count: number }[];
   /** Retângulo de seleção sendo arrastado, no mundo. */
   box: { a: Vec; b: Vec } | null;
   markers: MarkerView[];
@@ -143,6 +145,7 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     drawHud(ctx, frame);
     drawClock(ctx, frame);
     drawSelectionCount(ctx, frame);
+    drawGroups(ctx, frame);
     drawMinimap(ctx, frame);
     if (frame.showHint) drawHint(ctx, frame);
   };
@@ -1043,6 +1046,32 @@ function drawSelectionCount(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.fillText(label, 28, y + 15.5);
+}
+
+/** Os grupos no meio de baixo: a tecla e quantos bonecos restam. */
+function drawGroups(ctx: CanvasRenderingContext2D, frame: Frame): void {
+  const { groups, view, player } = frame;
+  if (groups.length === 0) return;
+  const w = 62;
+  const gap = 8;
+  let x = view.width / 2 - (groups.length * (w + gap) - gap) / 2;
+  const y = view.height - 24 - 38;
+  const color = player ? GANG_STYLE[player] : null;
+  ctx.textBaseline = "middle";
+  for (const { slot, count } of groups) {
+    glass(ctx, x, y, w, 38, 10);
+    ctx.fillStyle = color?.main ?? HIGHLIGHT;
+    ctx.beginPath();
+    ctx.roundRect(x + 6, y + 7, 22, 24, 6);
+    ctx.fill();
+    ctx.font = "800 14px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#12141d";
+    ctx.fillText(String(slot), x + 17, y + 19.5);
+    ctx.fillStyle = "#eceef2";
+    ctx.fillText(String(count), x + 45, y + 19.5);
+    x += w + gap;
+  }
 }
 
 function drawHint(ctx: CanvasRenderingContext2D, frame: Frame): void {

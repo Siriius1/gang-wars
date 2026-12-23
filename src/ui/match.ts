@@ -13,6 +13,8 @@ import { createWorld, step } from "../sim/world";
 import { Animations } from "./animation";
 import { screenToWorld, type Camera, type View } from "./camera";
 import { Effects } from "./effects";
+import type { Sound } from "./audio/sound";
+import { Groups, middleOf } from "./groups";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
 import { createShop, type Shop } from "./shop";
@@ -42,6 +44,7 @@ export type MatchOptions = {
   player: GangId;
   difficulty: Difficulty;
   text: Strings;
+  sound: Sound;
 };
 
 /** Contagem por gangue, para a tela de fim. */
@@ -65,7 +68,7 @@ export function createMatch(
   draw: (frame: Frame) => void,
   options: MatchOptions,
 ): Match {
-  const { mode, player, text } = options;
+  const { mode, player, text, sound } = options;
   const world = createWorld(options.seed);
   const humanGang = mode === "play" ? player : null;
   const ais = GANG_IDS.filter((gang) => gang !== humanGang).map((gang) =>
@@ -109,9 +112,12 @@ export function createMatch(
 
   // A loja é só de quem joga.
   const shop: Shop | null =
-    mode === "play" ? createShop(world, player, text) : null;
+    mode === "play"
+      ? createShop(world, player, text, () => sound.ui("buy"))
+      : null;
 
   const selected = new Set<number>();
+  const groups = new Groups();
   const markers = new Markers();
   let clock = 0;
   let cursor = "";
@@ -156,6 +162,11 @@ export function createMatch(
         );
         if (done) {
           markers.add(done, clock);
+          sound.ui(
+            done.kind === "attack" || action.kind === "attackMove"
+              ? "attack"
+              : "move",
+          );
           commanded = true;
         }
         return;
@@ -164,6 +175,21 @@ export function createMatch(
         for (const unit of world.units.values())
           if (unit.gang === player) selected.add(unit.id);
         return;
+      case "saveGroup":
+        if (selected.size === 0) return;
+        groups.save(action.slot, selected);
+        sound.ui("group");
+        return;
+      case "group": {
+        const found = groups.recall(action.slot, world, clock);
+        if (!found) return;
+        if (!action.additive) selected.clear();
+        for (const id of found.ids) selected.add(id);
+        sound.ui("tick");
+        const middle = found.double ? middleOf(world, found.ids) : null;
+        if (middle) camera = { ...camera, ...middle };
+        return;
+      }
     }
   };
 
@@ -186,6 +212,7 @@ export function createMatch(
       countBirths();
       animations.afterStep(world);
       effects.addFromEvents(world, animations.tick);
+      sound.hearWorld(world, humanGang, camera, view);
     },
 
     frame(alpha, seconds, nextView, dpr) {
@@ -220,6 +247,7 @@ export function createMatch(
         player: humanGang,
         text,
         selected,
+        groups: mode === "play" ? groups.list(world) : [],
         box: orders?.box() ?? null,
         markers: markers.list(world, clock),
         // A dica some depois que o jogador mexeu na câmera e deu uma ordem.

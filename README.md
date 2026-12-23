@@ -27,12 +27,15 @@ Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriiu
 | Selecionar bonecos | Arrastar com o botão esquerdo                |
 | Somar à seleção    | Shift + arrastar ou clicar                   |
 | Selecionar todos   | Ctrl+A                                       |
+| Guardar um grupo   | Ctrl + 1 a 9                                 |
+| Chamar um grupo    | 1 a 9 (duas vezes leva a câmera até ele)     |
 | Andar ou atacar    | Botão direito (também funciona no minimapa)  |
 | Atacar andando     | F + clique (briga com quem achar no caminho) |
 | Mover a câmera     | WASD, setas ou mouse na borda da tela        |
 | Zoom               | Roda do mouse                                |
 | Voltar para a base | H                                            |
 | Abrir a loja       | B (ou o botão no canto de cima)              |
+| Som                | M (ou o botão ao lado do minimapa)           |
 | Pausar             | Esc                                          |
 | Tela cheia         | Botão ao lado do minimapa (ou F11)           |
 

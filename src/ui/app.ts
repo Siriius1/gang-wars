@@ -2,6 +2,7 @@ import "./style.css";
 
 import { STEPS_PER_SECOND } from "../sim/world";
 import type { View } from "./camera";
+import { createSound } from "./audio/sound";
 import { createFullscreenButton } from "./fullscreen";
 import { STRINGS, detectLang } from "./i18n";
 import { startLoop } from "./loop";
@@ -9,6 +10,7 @@ import { createMatch, ranking, type Match, type MatchMode } from "./match";
 import { createScreens, type EndInfo } from "./menu";
 import { createRenderer } from "./renderer";
 import { loadPrefs, savePrefs, type Prefs } from "./settings";
+import { createSoundButton } from "./soundButton";
 
 // Liga tudo: o loop, a partida atual e as telas de menu, pausa e fim.
 // Endereço aceita ?seed=123 (repetir uma partida), ?lang=en (forçar idioma)
@@ -45,6 +47,16 @@ export function startApp(canvas: HTMLCanvasElement): void {
       : Math.floor(Math.random() * 1_000_000) + 1;
 
   createFullscreenButton(() => STRINGS[prefs.lang]);
+  const sound = createSound(prefs);
+  createSoundButton(
+    () => STRINGS[prefs.lang],
+    { sound: prefs.sound, music: prefs.music },
+    (volumes) => {
+      prefs = { ...prefs, ...volumes };
+      savePrefs(storage, prefs);
+      sound.setVolumes(volumes);
+    },
+  );
 
   const root = document.createElement("div");
   root.className = "screens";
@@ -67,7 +79,9 @@ export function startApp(canvas: HTMLCanvasElement): void {
       player: prefs.gang,
       difficulty: prefs.difficulty,
       text: STRINGS[prefs.lang],
+      sound,
     });
+    sound.setScene("match");
     paused = false;
     defeatShown = false;
     endShown = false;
@@ -77,9 +91,11 @@ export function startApp(canvas: HTMLCanvasElement): void {
     match?.dispose();
     match = null;
     paused = false;
+    sound.setScene("menu");
     screens.showMenu(prefs, {
       onChange(next) {
-        prefs = next;
+        // O menu guarda uma cópia: os volumes de agora são os do botão.
+        prefs = { ...next, sound: prefs.sound, music: prefs.music };
         savePrefs(storage, prefs);
       },
       onPlay: () => play("play"),
@@ -129,6 +145,9 @@ export function startApp(canvas: HTMLCanvasElement): void {
           : world.winner === match.player
             ? "victory"
             : "defeat";
+      sound.setScene("end");
+      // Quem já caiu ouviu a derrota na hora.
+      if (!defeatShown) sound.finish(kind !== "defeat");
       showEnd(match, kind, false);
       return;
     }
@@ -139,6 +158,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       world.eliminated.includes(match.player)
     ) {
       defeatShown = true;
+      sound.finish(false);
       showEnd(match, "defeat", true);
     }
   };
@@ -149,6 +169,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     // Não pausa por cima da tela de fim.
     if (value && screens.visible()) return;
     paused = value;
+    sound.setScene(value ? "paused" : "match");
     if (paused)
       screens.showPause(STRINGS[prefs.lang], () => setPaused(false), openMenu);
     else screens.hide();
