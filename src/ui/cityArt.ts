@@ -10,9 +10,10 @@
 // morar no cache do chão, embaixo dos bonecos.
 
 import type { Light } from "./atmosphere";
-import { DEFAULT_CONFIG } from "../sim/config";
+import { drawMural, loadMurals, placeMurals, type Mural } from "./graffiti";
+import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
-import type { Octagon } from "../sim/map";
+import { basePositions, type Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
 import type { Bounds } from "./camera";
 import {
@@ -379,11 +380,21 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
       (p) => Math.min(p.w, p.h) >= 4 * city.tile,
     ),
     manholes: placeManholes(city),
+    murals: placeMurals(
+      findCrossings(city, runs),
+      GANG_IDS.map((gang) => ({
+        gang,
+        ...basePositions(map, BASE_OFFSET)[gang],
+      })),
+      map.center,
+    ),
   };
-  loadDecor(() => {
+  const repaint = (): void => {
     chunks.clear();
     overview = null;
-  });
+  };
+  loadDecor(repaint);
+  loadMurals(repaint);
 
   function getOverview(): HTMLCanvasElement | null {
     if (overview) return overview;
@@ -521,6 +532,8 @@ type Scene = {
   artReady: () => boolean;
   /** Enfeites de pé (cityDecor.ts). */
   props: readonly Prop[];
+  /** O que cada gangue pintou nos cruzamentos do bairro dela. */
+  murals: readonly Mural[];
   /** Praças abertas do centro e parques inteiros, com desenho próprio. */
   plazas: readonly Rect[];
   /** A praça central, com o marco no meio. */
@@ -679,6 +692,14 @@ function paint(
   if (scene.square && touches(scene.square, area))
     drawSquare(ctx, scene.square, city.landmark!);
   drawScramble(ctx, scene);
+  for (const m of scene.murals)
+    if (
+      touches(
+        { x: m.x - m.size, y: m.y - m.size, w: 2 * m.size, h: 2 * m.size },
+        area,
+      )
+    )
+      drawMural(ctx, m);
   const pattern = scale >= 0.5 ? grainPattern(ctx) : null;
   if (pattern) {
     ctx.fillStyle = pattern;
