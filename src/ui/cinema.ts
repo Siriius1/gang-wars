@@ -6,7 +6,7 @@
 // aconteceu, e a partida espera parada enquanto ela passa. Por isso ela pode
 // ser pulada, e o resultado é o mesmo com ou sem cena.
 
-import type { GangId, Vec, World } from "../sim/types";
+import type { GangId, Unit, Vec, World } from "../sim/types";
 import type { Camera, View } from "./camera";
 import { gearOf, type Gear } from "./gear";
 import type { Move } from "./fighter";
@@ -132,6 +132,40 @@ function pushed(t: number): number {
   return x;
 }
 
+/** Até onde um companheiro chega a tempo de fechar uma luta que a flecha acabou. */
+const HELPER_RANGE = 260;
+
+/**
+ * Quem faz o combo: o dono do soco que derrubou ou, se foi flecha, o
+ * companheiro mais próximo do arqueiro. Sem ninguém por perto, não há cena.
+ */
+function finisherOf(world: World, death: Vec & { id: number }): Unit | null {
+  let archers: GangId | null = null;
+  for (const event of world.events) {
+    if (
+      event.kind === "punch" &&
+      event.target.kind === "unit" &&
+      event.target.id === death.id
+    ) {
+      const puncher = world.units.get(event.attackerId);
+      if (puncher) return puncher;
+    }
+    if (event.kind === "arrow" && event.targetId === death.id)
+      archers = event.from;
+  }
+  let best: Unit | null = null;
+  let nearest = HELPER_RANGE;
+  for (const unit of world.units.values()) {
+    if (unit.gang !== archers) continue;
+    const distance = Math.hypot(unit.x - death.x, unit.y - death.y);
+    if (distance < nearest) {
+      nearest = distance;
+      best = unit;
+    }
+  }
+  return best;
+}
+
 /**
  * A cena que os acontecimentos deste passo pedem, se pedirem. Só vira cena o
  * que é do jogador (ou o fim da partida): parar o jogo por uma briga alheia,
@@ -146,20 +180,16 @@ export function sceneFor(world: World, player: GangId | null): Scene | null {
       (e) => e.kind === "unitDied" && e.gang === event.gang,
     );
     if (death?.kind !== "unitDied") continue;
-    const punch = world.events.find(
-      (e) =>
-        e.kind === "punch" &&
-        e.target.kind === "unit" &&
-        e.target.id === death.id,
-    );
-    // Morto por flecha, não tem com quem fazer o combo.
-    if (punch?.kind !== "punch") continue;
-    const killer = world.units.get(punch.attackerId);
+    const killer = finisherOf(world, death);
     if (!killer) continue;
     if (!world.finished && !mine(event.gang) && !mine(killer.gang)) continue;
     return {
       kind: "finisher",
-      at: { x: (killer.x + death.x) / 2, y: (killer.y + death.y) / 2 },
+      // Em volta de quem caiu: quem bateu pode ter vindo de longe.
+      at: {
+        x: death.x + ((death.x >= killer.x ? -1 : 1) * APART) / 2,
+        y: death.y,
+      },
       side: death.x >= killer.x ? 1 : -1,
       winner: { gang: killer.gang, gear: gearOf(world.upgrades[killer.gang]) },
       loser: { gang: event.gang, gear: gearOf(world.upgrades[event.gang]) },

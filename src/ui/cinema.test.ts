@@ -62,6 +62,18 @@ describe("quando há cena", () => {
     expect(scene.last).toBe(false);
   });
 
+  it("morto por flecha: quem está por perto fecha a luta", () => {
+    const world = lastPunch();
+    const death = world.events.find((e) => e.kind === "unitDied");
+    if (death?.kind !== "unitDied") throw new Error("ninguém caiu");
+    world.events = world.events.filter((e) => e.kind !== "punch");
+    expect(sceneFor(world, "red")).toBeNull();
+    world.events.push({ kind: "arrow", from: "red", targetId: death.id });
+    expect(sceneFor(world, "red")?.kind).toBe("finisher");
+    for (const unit of world.units.values()) unit.x += 900;
+    expect(sceneFor(world, "red")).toBeNull();
+  });
+
   it("briga alheia não interrompe o jogador, mas quem assiste vê", () => {
     const world = lastPunch();
     expect(sceneFor(world, "purple")).toBeNull();
