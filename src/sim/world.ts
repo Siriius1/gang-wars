@@ -321,6 +321,7 @@ function findNearbyEnemy(
 
   let best: Target | undefined;
   let bestGap = Infinity;
+  let bestSq = Infinity;
   for (const other of queryEnemies(
     enemies,
     unit.gang,
@@ -329,10 +330,15 @@ function findNearbyEnemy(
     aggroRange + radius,
   )) {
     if (other.gang === unit.gang || other.hp <= 0) continue;
+    // Claramente mais longe que o melhor até aqui: nem calcula a raiz.
+    const dx = other.x - unit.x;
+    const dy = other.y - unit.y;
+    if (dx * dx + dy * dy > bestSq) continue;
     const gap = gapTo(world, unit, other);
     if (gap < bestGap) {
       best = other;
       bestGap = gap;
+      bestSq = (dx * dx + dy * dy) * 1.000001;
     }
   }
   for (const gang of GANG_IDS) {
@@ -515,21 +521,34 @@ function segmentCrossesSquare(
   cy: number,
   half: number,
 ): boolean {
+  const left = cx - half;
+  const right = cx + half;
+  const top = cy - half;
+  const bottom = cy + half;
+  // O trecho inteiro de um lado só do quadrado não cruza. É quase sempre
+  // assim, e esta conta roda para cada boneco e cada base em todo passo.
+  if (
+    (x0 <= left && x1 <= left) ||
+    (x0 >= right && x1 >= right) ||
+    (y0 <= top && y1 <= top) ||
+    (y0 >= bottom && y1 >= bottom)
+  )
+    return false;
   let enter = 0;
   let exit = 1;
-  for (const [start, delta, min, max] of [
-    [x0, x1 - x0, cx - half, cx + half],
-    [y0, y1 - y0, cy - half, cy + half],
-  ] as const) {
-    if (delta === 0) {
-      if (start <= min || start >= max) return false;
-      continue;
-    }
-    let t0 = (min - start) / delta;
-    let t1 = (max - start) / delta;
-    if (t0 > t1) [t0, t1] = [t1, t0];
-    enter = Math.max(enter, t0);
-    exit = Math.min(exit, t1);
+  const dx = x1 - x0;
+  if (dx !== 0) {
+    const a = (left - x0) / dx;
+    const b = (right - x0) / dx;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
+  }
+  const dy = y1 - y0;
+  if (dy !== 0) {
+    const a = (top - y0) / dy;
+    const b = (bottom - y0) / dy;
+    enter = Math.max(enter, Math.min(a, b));
+    exit = Math.min(exit, Math.max(a, b));
   }
   // Raspar a borda não conta: só cruzar por dentro.
   return exit - enter > 1e-6;
@@ -716,7 +735,7 @@ function queryEnemies(
 ): Unit[] {
   const found: Unit[] = [];
   for (const other of GANG_IDS) {
-    if (other !== gang) found.push(...grids[other].query(x, y, radius));
+    if (other !== gang) grids[other].query(x, y, radius, found);
   }
   return found;
 }
