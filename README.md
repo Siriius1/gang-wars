@@ -6,7 +6,9 @@ Cada gangue tem uma base que cria bonecos sozinha. As gangues diferem no ritmo: 
 
 O mapa é uma cidade: avenidas, vielas, praças, parques e prédios, cercados pela baía. Os bonecos andam só pelas ruas e acham o caminho sozinhos; cada base fica numa praça pintada com a marca da gangue, e o centro é um grande cruzamento em X.
 
-Cada gangue tem um logo e um esconderijo próprio: a Verde, uma estufa abandonada tomada pelo mato; a Cinza, um galpão de ferro-velho na neve; a Roxa, um clube de luta com neon; a Vermelha, um quartel de bombeiros virado forja. Fogo, fumaça e neon são animados por cima da pintura, e cada boneco novo sai pela porta da base.
+Cada gangue tem um logo e um esconderijo próprio: a Verde, uma estufa abandonada tomada pelo mato; a Cinza, um galpão de ferro-velho na neve; a Roxa, um clube de luta com neon; a Vermelha, um quartel de bombeiros virado forja. Fogo, fumaça e neon são animados por cima da pintura, cada boneco novo sai pela porta da base, e base derrubada desmorona e vira ruína.
+
+Os bonecos são esqueletos com peças pintadas, animados em código: andam, correm, montam guarda, dão uma sequência de quatro golpes, caem nocauteados e comemoram a vitória. O que a gangue compra na loja aparece no corpo deles.
 
 Cada boneco derrubado rende moedas (1 por verde, 2 por cinza, 3 por roxo, 4 por vermelho) e derrubar uma base rende 500. As moedas compram melhorias para a gangue inteira na **loja**: luva e soco inglês (dano), jaqueta e colete (vida), tênis (velocidade), recrutamento (nascer mais rápido) e melhorias da base. A loja inteira custa cerca de 1.200 moedas, mais do que uma partida costuma render: é preciso escolher um caminho.
 
@@ -14,7 +16,7 @@ Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriiu
 
 **[▶ Jogar no navegador](https://siriius1.github.io/gang-wars/)** · não precisa instalar nada.
 
-![Verdes e Cinzas se enfrentando perto da base Cinza](public/screenshot.png)
+![Verdes e Cinzas se enfrentando perto da base Cinza](public/screenshot.jpg)
 
 > Em desenvolvimento. O plano das entregas está em [docs/HANDOFF.md](docs/HANDOFF.md).
 

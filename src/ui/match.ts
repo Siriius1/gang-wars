@@ -2,17 +2,16 @@
 // O app cria uma partida nova a cada "Jogar" e descarta a anterior com
 // dispose(), que solta os ouvintes de mouse e teclado.
 //
-// Três modos:
+// Dois modos:
 // - play: o jogador comanda a gangue dele; as outras três são IA;
-// - watch: as quatro são IA e o jogador mexe só na câmera;
-// - showcase: o fundo do menu. Quatro IAs e câmera parada mostrando o mapa.
+// - watch: as quatro são IA e o jogador mexe só na câmera.
 
 import { createAi, updateAi } from "../sim/ai";
 import { GANG_IDS, type Difficulty } from "../sim/config";
 import type { GangId, World } from "../sim/types";
 import { createWorld, step } from "../sim/world";
 import { Animations } from "./animation";
-import { clampCamera, screenToWorld, type Camera, type View } from "./camera";
+import { screenToWorld, type Camera, type View } from "./camera";
 import { Effects } from "./effects";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
@@ -34,12 +33,12 @@ import {
   unitsInBox,
 } from "./selection";
 
-export type MatchMode = "play" | "watch" | "showcase";
+export type MatchMode = "play" | "watch";
 
 export type MatchOptions = {
   seed: number;
   mode: MatchMode;
-  /** A gangue do jogador (no watch e no showcase, só decide onde a câmera começa). */
+  /** A gangue do jogador (no watch, só decide onde a câmera começa). */
   player: GangId;
   difficulty: Difficulty;
   text: Strings;
@@ -90,18 +89,16 @@ export function createMatch(
   const home = (): Camera => {
     const base = world.bases[player];
     return {
-      x: base.x + (world.map.center - base.x) * 0.15,
-      y: base.y + (world.map.center - base.y) * 0.15,
-      zoom: 1,
+      x: base.x + (world.map.center - base.x) * 0.06,
+      y: base.y + (world.map.center - base.y) * 0.06,
+      // A mesma altura de cidade em qualquer monitor: numa tela grande, os
+      // bonecos não começam minúsculos.
+      zoom: Math.min(2, Math.max(1, canvas.clientHeight / 760)),
     };
   };
   let camera = home();
 
-  // O fundo do menu não escuta o mouse nem o teclado.
-  const input: CameraInput | null =
-    mode === "showcase"
-      ? null
-      : createCameraInput(canvas, world.map.size, home);
+  const input: CameraInput = createCameraInput(canvas, world.map.size, home);
   const orders: OrderInput | null =
     mode === "play"
       ? createOrderInput(canvas, {
@@ -187,30 +184,15 @@ export function createMatch(
       for (const event of world.events)
         if (event.kind === "unitDied") stats.lost[event.gang]++;
       countBirths();
-      effects.addFromEvents(
-        world,
-        (id) => animations.units.get(id)?.facing ?? 0,
-      );
       animations.afterStep(world);
+      effects.addFromEvents(world, animations.tick);
     },
 
     frame(alpha, seconds, nextView, dpr) {
       view = nextView;
       clock += seconds;
 
-      if (mode === "showcase") {
-        // O mapa inteiro cabendo na tela.
-        camera = clampCamera(
-          {
-            x: world.map.center,
-            y: world.map.center,
-            zoom: Math.min(view.width, view.height) / (world.map.size * 1.05),
-          },
-          world.map.size,
-        );
-      } else if (input) {
-        camera = input.update(camera, view, seconds);
-      }
+      camera = input.update(camera, view, seconds);
 
       if (orders) {
         for (const action of orders.take()) apply(action);
@@ -237,17 +219,16 @@ export function createMatch(
         effects,
         player: humanGang,
         text,
-        hud: mode !== "showcase",
         selected,
         box: orders?.box() ?? null,
         markers: markers.list(world, clock),
         // A dica some depois que o jogador mexeu na câmera e deu uma ordem.
-        showHint: mode === "play" && !((input?.used() ?? false) && commanded),
+        showHint: mode === "play" && !(input.used() && commanded),
       });
     },
 
     dispose() {
-      input?.dispose();
+      input.dispose();
       orders?.dispose();
       shop?.dispose();
       setCursor("default");

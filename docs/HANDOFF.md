@@ -79,7 +79,14 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 12. **Visual das bases e da loja:** bases bonitas de verdade, logo de cada gangue e loja caprichada, com imagem de cada item.
 13. **Cidade no motor:** o mapa vira um bairro inspirado em Tóquio (ruas, vielas, praças, parques e prédios). Os bonecos só andam pelas ruas; as bases ficam em praças.
 14. **Arte da cidade:** prédios pintados no ChatGPT, no estilo das bases, e efeitos (semáforos e postes). Os prédios já têm id, para a interação que vem depois.
-15. **Prédios interativos (próxima, a combinar com o Leo).**
+15. **Visual novo:** bonecos com esqueleto, golpes, nocaute, cidade viva, loja e menu refeitos.
+16. **Virada dos bonecos** em 8 direções, com arte de frente e de costas.
+17. **Som e grupos com teclas.**
+18. **Mapa, bonecos e prédios maiores**, com novo equilíbrio.
+19. **Prédios para conquistar:** começa só pelo fliperama, no centro, à mesma distância das quatro bases.
+20. **Cenas:** câmera lenta no golpe final, destruição da base e combo no último membro da gangue.
+21. **Modo "às escuras"**, dia, noite e chuva, e pichação.
+22. **Tutorial, conquistas e recordes** (salvos no navegador).
 
 ## Perguntas ainda abertas (decidir com o Leo quando chegar a hora)
 
@@ -103,6 +110,18 @@ Defesa e colisão da base, branch `fix/base-defense-and-collision`:
   | 46,64 / 7,047 | 61,28 / 9,246 | igual       | igual          | 1024     | 20,5 / 22,9 / 28,5 / 27,9 |
 
   Ficou a primeira linha, a que chega mais perto de 25% para todas. A Verde não ganha mais quando fica mais forte (1,5% a mais de vida e dano não mudou nada), então o próximo ajuste dela não deve ser por aí: olhar o limite de 150 bonecos e contra quem a IA dela briga primeiro. O mapa maior vai exigir refazer o equilíbrio de qualquer jeito.
+
+Visual novo (entrega 15), branch `feat/visual-overhaul`:
+
+- **Bonecos** (`fighter.ts`, `pose.ts`): um esqueleto com peças pintadas (cabeça, tronco, braços, pernas) no lugar da imagem única. Cada pose vira ângulo de junta, então o cotovelo dobra no soco e o joelho na corrida. Descartado: folha de quadros pintada quadro a quadro, porque a IA de imagem não mantém o mesmo boneco de um quadro para o outro, e cada roupa multiplicaria os quadros.
+- **Desempenho:** desenhar o esqueleto de 600 bonecos por quadro seria caro. Cada quadro de cada movimento é pintado uma vez numa folha, por gangue, roupa e zoom, e na tela o boneco é um desenho só. O anel da gangue vai no próprio quadro. Medido com 600 bonecos na tela: 51 a 57 quadros por segundo; com 300, 83; numa partida normal, mais de 100.
+- **Golpes e nocaute** (`effects.ts`, `effectsArt.ts`): sequência de quatro golpes que termina em chute, faíscas no ponto do impacto, queda com estrelas, tremor de câmera quando uma base cai (desligado se o sistema pede menos movimento). Tudo é função do tempo da partida, então a pausa congela tudo, e o motor não sabe de nada disso.
+- **Cidade** (`cityDecor.ts`, `signs.ts`): árvores, postes, bancos, máquinas de bebida, barcos, pássaros, nuvens e pétalas, e letreiros de LED nos telões. Enfeite na frente de boneco fica transparente. São só desenho: não atrapalham o caminho.
+- **Loja:** ícones pintados e um manequim que prova o item ao passar o mouse.
+- **Menu:** arte de abertura no lugar da partida que rodava atrás, que gastava processador à toa e disputava atenção com os botões.
+- **Câmera:** o zoom inicial depende da altura da tela, para o boneco não começar minúsculo em monitor grande.
+- Artes geradas no ChatGPT do Leo; o logo é um SVG feito à mão.
+- Conhecido, e já existia: grupos grandes atacando a mesma parede da base se amontoam.
 
 Entregas 1 a 10 mescladas na `main`, mais as correções da câmera na borda (#11), da pausa no Esc com a partida seguindo em segundo plano (#12) e o ajuste fino do equilíbrio (#14). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 11 (ajustes rápidos) na branch `chore/quick-wins`.
 
@@ -176,7 +195,7 @@ Entrega 12 (visual das bases e da loja), branch `feat/base-shop-art`:
 Sobre os ajustes rápidos (entrega 11):
 
 - Tela cheia: botão no canto de baixo à direita, ao lado do minimapa (`src/ui/fullscreen.ts`). Em tela cheia a câmera na borda funciona em qualquer canto do monitor. Sem atalho, porque o F já é "atacar andando"; o F11 do navegador também serve. Primeiro ficou em cima do minimapa, mas cobria o fim da loja aberta em telas de 720 px. Só entra em tela cheia num clique de verdade: o navegador recusa o pedido vindo de clique automático (CDP/extensão), então conferir com o Leo.
-- Foto do README (`public/screenshot.png`, também a prévia do link): tirada no Chrome headless em 1280x720, Verdes atacando a base Cinza aos 1:30, com moedas no placar.
+- Foto do README (`public/screenshot.png`, também a prévia do link; trocada na entrega 15 por `screenshot.jpg`): tirada no Chrome headless em 1280x720, Verdes atacando a base Cinza aos 1:30, com moedas no placar.
 - GitHub Actions: checkout v7, setup-node v7, upload-pages-artifact v5 e deploy-pages v5, que rodam em Node 24 (o Node 20 saiu de uso nos runners e gerava aviso).
 
 Sobre a loja (entrega 10, branch `feat/shop`):

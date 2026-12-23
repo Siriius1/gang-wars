@@ -466,8 +466,9 @@ function drawGlow(
 }
 
 /**
- * Fogo: um brilho no chão, labaredas (gotas que crescem, balançam e
- * encolhem) e brasas subindo. Chamado com a mistura "lighter" (soma luz).
+ * Fogo: bolas de luz que sobem, encolhem e vão do branco ao vermelho, mais as
+ * brasas. Chamado com a mistura "lighter": onde elas se somam, a chama clareia
+ * sozinha, e a forma muda o tempo todo.
  */
 function drawFire(
   ctx: CanvasRenderingContext2D,
@@ -477,47 +478,40 @@ function drawFire(
   scale: number,
 ): void {
   const flicker = 0.85 + 0.15 * Math.sin(time * 17 + seed) * Math.sin(time * 7);
-  const s = 30 * scale * flicker;
-  ctx.globalAlpha = 0.7;
-  ctx.drawImage(glowSprite("#ff6a10"), p.x - s / 2, p.y - s * 0.65, s, s);
+  const s = 44 * scale * flicker;
+  ctx.globalAlpha = 0.5;
+  ctx.drawImage(glowSprite("#ff6a10"), p.x - s / 2, p.y - s * 0.62, s, s);
 
-  // Labaredas: de fora (laranja, maiores) para dentro (amarelo, menores).
-  const tongues: [color: string, width: number, height: number][] = [
-    ["#ff4d0d", 7, 17],
-    ["#ff9a1f", 5, 13],
-    ["#ffe27a", 3, 8],
-  ];
-  ctx.globalAlpha = 0.9;
-  for (const [layer, [color, w, h]] of tongues.entries()) {
-    for (let k = -1; k <= 1; k++) {
-      const wave = Math.sin(time * (9 + k * 2) + seed + k * 1.9 + layer);
-      const height = h * scale * (0.75 + 0.25 * wave) * (k === 0 ? 1 : 0.7);
-      const width = w * scale * (k === 0 ? 1 : 0.75);
-      const bx = p.x + k * width * 0.9;
-      const sway = Math.sin(time * 6 + seed + k) * 2.5 * scale;
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(bx - width, p.y);
-      ctx.quadraticCurveTo(
-        bx - width,
-        p.y - height * 0.6,
-        bx + sway,
-        p.y - height,
-      );
-      ctx.quadraticCurveTo(bx + width, p.y - height * 0.6, bx + width, p.y);
-      ctx.closePath();
-      ctx.fill();
-    }
+  const flames = 16;
+  for (let i = 0; i < flames; i++) {
+    const u = (time * (1.25 + (i % 5) * 0.12) + i * 0.618 + seed) % 1;
+    const side = ((i * 0.381 + seed) % 1) - 0.5;
+    // Larga na base, fina na ponta, com a ponta dançando.
+    const x =
+      p.x +
+      side * 13 * scale * (1 - u * 0.8) +
+      Math.sin(time * 7 + i + seed) * 3 * u * scale;
+    const y = p.y - 2 * scale - u * 25 * scale * (1 - Math.abs(side) * 0.7);
+    const r = 8 * scale * (1 - u * 0.75);
+    const color = u < 0.22 ? "#ffd86b" : u < 0.55 ? "#ff8a1c" : "#e0320c";
+    ctx.globalAlpha = 0.85 * Math.min(1, u * 8) * (1 - u * 0.75);
+    ctx.drawImage(
+      glowSprite(color),
+      x - r * 0.8,
+      y - r * 1.2,
+      r * 1.6,
+      r * 2.4,
+    );
   }
 
   // Brasas: cada uma sobe, balança e some; o ciclo recomeça sozinho.
   for (let i = 0; i < 7; i++) {
     const phase = (time * 0.9 + i / 7 + seed) % 1;
-    const ex = p.x + Math.sin(time * 3 + i * 2.1 + seed) * 5 * scale;
-    const ey = p.y - 6 * scale - phase * 34 * scale;
-    ctx.globalAlpha = (1 - phase) * 0.9;
-    const es = 4 * scale;
-    ctx.drawImage(glowSprite("#ffb347"), ex - es / 2, ey - es / 2, es, es);
+    const ex = p.x + Math.sin(time * 3 + i * 2.1 + seed) * 7 * scale;
+    const ey = p.y - 6 * scale - phase * 42 * scale;
+    ctx.globalAlpha = (1 - phase) * 0.95;
+    const es = 4.5 * scale;
+    ctx.drawImage(glowSprite("#ffc45c"), ex - es / 2, ey - es / 2, es, es);
   }
   ctx.globalAlpha = 1;
 }
@@ -630,6 +624,25 @@ function drawDamage(
     ctx.arc(x, y - 47, 70, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** O que sobra depois da queda: fogo baixo e fumaça entre os escombros. */
+export function drawRuins(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  time: number,
+): void {
+  const k = size / ART_BASE;
+  drawSmoke(ctx, { x: x - 45 * k, y: y - 20 * k }, time, 0.7, 2.6, "#242428");
+  drawSmoke(ctx, { x: x + 50 * k, y: y + 25 * k }, time, 2.3, 2.1, "#2c2c30");
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  drawFire(ctx, { x: x - 45 * k, y: y - 12 * k }, time, 0.4, 1.7);
+  drawFire(ctx, { x: x + 50 * k, y: y + 32 * k }, time, 1.9, 1.3);
+  drawFire(ctx, { x: x + 8 * k, y: y - 52 * k }, time, 3.3, 1.1);
+  ctx.restore();
 }
 
 /** #rrggbb com transparência. */

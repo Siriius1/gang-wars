@@ -181,9 +181,9 @@ describe("animação e efeitos", () => {
     attack(world, [red.id], { kind: "unit", id: green.id });
     step(world);
     const effects = new Effects();
-    effects.addFromEvents(world, () => 0);
+    effects.addFromEvents(world);
     const kinds = effects.list.map((e) => e.kind);
     expect(kinds).toContain("hit");
-    expect(kinds).toContain("death");
+    expect(kinds).toContain("ko");
   });
 });

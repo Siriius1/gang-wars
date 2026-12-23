@@ -9,7 +9,9 @@
 import { UPGRADE_IDS, type UpgradeId } from "../sim/config";
 import { buyUpgrade, nextOffer } from "../sim/economy";
 import type { GangId, World } from "../sim/types";
-import { LOGO_URL, itemUrl } from "./emblems";
+import { ITEMS_URL, LOGO_URL, itemPosition } from "./emblems";
+import { drawPose, movePose } from "./fighter";
+import { gearOf } from "./gear";
 import type { Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 
@@ -31,8 +33,7 @@ export type Shop = {
 
 type Card = {
   root: HTMLElement;
-  icon: HTMLImageElement;
-  iconUrl: string;
+  icon: HTMLElement;
   name: HTMLElement;
   effect: HTMLElement;
   pips: HTMLElement[];
@@ -95,6 +96,15 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
   header.append(logo, titles, wallet);
   panel.append(header);
 
+  // O manequim: um boneco da gangue com o que já foi comprado. Com o mouse
+  // num item, ele experimenta aquele nível.
+  const stage = el("div", "shop-stage");
+  const mannequin = el("canvas", "");
+  const caption = el("span", "shop-caption");
+  stage.append(mannequin, caption);
+  panel.append(stage);
+  let trying: UpgradeId | null = null;
+
   const body = el("div", "shop-body");
   panel.append(body);
 
@@ -104,9 +114,8 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
     for (const id of group.ids) {
       const card = el("div", "shop-card");
       const frame = el("div", "shop-icon");
-      const icon = el("img", "");
-      icon.alt = "";
-      icon.draggable = false;
+      const icon = el("span", "shop-item");
+      icon.style.backgroundImage = `url("${ITEMS_URL}")`;
       frame.append(icon);
 
       const info = el("div", "shop-info");
@@ -134,11 +143,14 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
       const progress = el("div", "shop-progress");
       progress.append(el("span", ""));
       card.append(frame, info, buy, progress);
+      card.addEventListener("mouseenter", () => (trying = id));
+      card.addEventListener("mouseleave", () => {
+        if (trying === id) trying = null;
+      });
       body.append(card);
       cards.set(id, {
         root: card,
         icon,
-        iconUrl: "",
         name,
         effect,
         pips,
@@ -180,6 +192,46 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
   // No document, como o orderInput: roda antes do Esc da pausa, na window.
   document.addEventListener("keydown", onKeyDown);
 
+  /** O boneco do palco, em guarda e soltando um golpe de vez em quando. */
+  function drawMannequin(): void {
+    const width = 336;
+    const height = 118;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    if (mannequin.width !== width * dpr) {
+      mannequin.width = width * dpr;
+      mannequin.height = height * dpr;
+    }
+    const ctx = mannequin.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const levels = { ...world.upgrades[gang] };
+    const offer = trying && nextOffer(world, gang, trying);
+    if (trying && offer) levels[trying] = offer.level;
+    caption.textContent = trying
+      ? (text.upgradeNames[trying][levels[trying] - 1] ?? "")
+      : text.shopWearing;
+
+    const time = performance.now() / 1000;
+    const beat = (time % 2.6) / 0.5;
+    const strike = Math.floor(time / 2.6) % 4;
+    const pose =
+      beat < 1
+        ? movePose(`strike${strike as 0 | 1 | 2 | 3}`, beat)
+        : movePose("guard", time / 0.8);
+    drawPose(
+      ctx,
+      width / 2,
+      height - 12,
+      gang,
+      gearOf(levels),
+      pose,
+      1,
+      92,
+      dpr,
+    );
+  }
+
   let lastToggle = "";
   function update(): void {
     const coins = Math.floor(world.coins[gang]);
@@ -199,6 +251,7 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
       toggle.classList.toggle("can-buy", affordable);
     }
     if (!open) return;
+    drawMannequin();
 
     // Só mexe no painel quando algo mudou (moedas ou níveis).
     const state = `${coins}|${UPGRADE_IDS.map((id) => world.upgrades[gang][id]).join()}|${out}`;
@@ -212,11 +265,7 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
       const offer = nextOffer(world, gang, id);
       // Mostra o próximo nível à venda; no máximo, o último comprado.
       const showing = offer ?? { level, ...levels[levels.length - 1] };
-      const url = itemUrl(id, showing.level);
-      if (card.iconUrl !== url) {
-        card.iconUrl = url;
-        card.icon.src = url;
-      }
+      card.icon.style.backgroundPosition = itemPosition(id, showing.level);
       card.name.textContent = text.upgradeNames[id][showing.level - 1] ?? "";
       card.effect.textContent = text.upgradeEffect[id](showing.value ?? 0);
       card.pips.forEach((pip, i) => pip.classList.toggle("on", i < level));

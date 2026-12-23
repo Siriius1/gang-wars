@@ -11,7 +11,7 @@ import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
  * do corpo fica acima. Clique e caixa medem a partir daqui; sem isso, o topo
  * da cabeça ficava fora da área de clique.
  */
-export const BODY_LIFT = 5;
+export const BODY_LIFT = 11;
 
 /** Bonecos do jogador dentro do retângulo entre a e b (encostar já conta). */
 export function unitsInBox(

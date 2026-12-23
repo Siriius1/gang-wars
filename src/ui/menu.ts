@@ -9,7 +9,10 @@ import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
 import { LOGO_URL } from "./emblems";
-import { drawUnit, unitArt } from "./sprites";
+import logoUrl from "./assets/logo.svg";
+import titleUrl from "./assets/title.webp";
+import { drawPose, movePose } from "./fighter";
+import { NO_GEAR } from "./gear";
 
 export type MenuHandlers = {
   onChange(prefs: Prefs): void;
@@ -74,11 +77,12 @@ export function createScreens(root: HTMLElement): Screens {
         logo.src = LOGO_URL[gang];
         logo.alt = "";
         card.append(
-          logo,
-          portrait(gang),
-          el("strong", "", text.gangs[gang]),
+          portrait(gang, gang === prefs.gang ? "fight" : "idle", 104, 118),
+          el("div", "gang-side", "", [
+            el("strong", "", "", [logo, new Text(text.gangs[gang])]),
+            stats(gang, text, prefs.lang),
+          ]),
           el("span", "gang-info", text.gangInfo[gang]),
-          stats(gang, text, prefs.lang),
         );
         card.addEventListener("click", () => change({ gang }));
         gangs.append(card);
@@ -104,16 +108,27 @@ export function createScreens(root: HTMLElement): Screens {
       const play = button(text.play, "primary", handlers.onPlay);
       const watch = button(text.watch, "secondary", handlers.onWatch);
 
-      const panel = el("div", "panel menu");
+      const title = el("h1", "title");
+      const logo = el("img", "");
+      logo.src = logoUrl;
+      logo.alt = "Gang Wars";
+      title.append(logo);
+
+      const panel = el("div", "menu");
       panel.append(
-        el("h1", "", "Gang Wars"),
+        title,
         el("p", "tagline", text.tagline),
-        el("h2", "", text.chooseGang),
         gangs,
-        el("div", "options", "", [difficulty, language]),
-        el("div", "actions", "", [play, watch]),
+        el("div", "menu-bar", "", [
+          difficulty,
+          el("div", "actions", "", [watch, play]),
+          language,
+        ]),
       );
-      show(screen(panel), play);
+      const page = el("div", "screen title-screen", "", [panel]);
+      page.style.setProperty("--art", `url("${titleUrl}")`);
+      page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
+      show(page, play);
     },
 
     showPause(text, onResume, onQuit) {
@@ -139,6 +154,19 @@ export function createScreens(root: HTMLElement): Screens {
               ? text.wins(text.gangs[info.winner])
               : text.draw;
       const panel = el("div", `panel small end ${info.kind}`);
+      if (info.winner) {
+        // Os vencedores comemorando no topo da tela.
+        const winner = info.winner;
+        panel.style.setProperty("--gang", GANG_STYLE[winner].main);
+        panel.append(
+          el(
+            "div",
+            "podium",
+            "",
+            [96, 132, 96].map((h) => portrait(winner, "cheer", h * 0.95, h)),
+          ),
+        );
+      }
       panel.append(el("h2", "", title));
       if (info.kind === "defeat")
         panel.append(el("p", "detail", text.defeatDetail));
@@ -238,38 +266,51 @@ function segmented(
   return el("div", "field", "", [el("span", "field-label", label), group]);
 }
 
-/** A arte da gangue; se não carregou, o boneco desenhado em código, maior. */
-function portrait(gang: GangId): HTMLCanvasElement {
-  const size = 64;
-  const dpr = window.devicePixelRatio || 1;
+/**
+ * Retrato da gangue: o mesmo boneco do jogo, bem maior e se mexendo. O da
+ * gangue escolhida solta golpes; na tela de vitória, ele comemora.
+ */
+function portrait(
+  gang: GangId,
+  mood: "idle" | "fight" | "cheer",
+  width = 128,
+  height = 132,
+): HTMLCanvasElement {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
   const canvas = el("canvas", "portrait");
-  canvas.width = size * dpr;
-  canvas.height = size * dpr;
-  canvas.style.width = `${size}px`;
-  canvas.style.height = `${size}px`;
+  canvas.width = width * dpr;
+  canvas.height = height * dpr;
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
-  const art = unitArt(gang);
-  if (art) {
-    // A arte inteira, de pé: o cartão fica mais alto para caber.
-    const tall = 104;
-    canvas.height = tall * dpr;
-    canvas.style.height = `${tall}px`;
-    const w = (tall * art.naturalWidth) / art.naturalHeight;
-    ctx.scale(dpr, dpr);
-    ctx.drawImage(art, (size - w) / 2, 0, w, tall);
-    return canvas;
-  }
-  ctx.scale(dpr * 2.6, dpr * 2.6);
-  drawUnit(
-    ctx,
-    size / 2.6 / 2,
-    size / 2.6 / 2 + 2,
-    gang,
-    { facing: 0.35, walked: 0, moving: false, punch: 0.6 },
-    true,
-    2.6,
-  );
+  const paint = (now: number): void => {
+    const time = now / 1000 + GANG_IDS.indexOf(gang) * 0.6;
+    const beat = (time % 1.1) / 0.5;
+    const pose =
+      mood === "cheer"
+        ? movePose("cheer", time / 0.7)
+        : mood === "idle"
+          ? movePose("idle", time / 2.9)
+          : beat < 1
+            ? movePose(
+                `strike${(Math.floor(time / 1.1) % 4) as 0 | 1 | 2 | 3}`,
+                beat,
+              )
+            : movePose("guard", time / 0.8);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, width, height);
+    const tall = mood === "cheer" ? height * 0.72 : height - 22;
+    drawPose(ctx, width / 2, height - 8, gang, NO_GEAR, pose, 1, tall, dpr);
+  };
+  paint(0);
+  const tick = (now: number): void => {
+    // Saiu da tela: para de desenhar.
+    if (!canvas.isConnected) return;
+    paint(now);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
   return canvas;
 }
 

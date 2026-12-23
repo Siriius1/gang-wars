@@ -13,7 +13,7 @@ export type Strings = {
   gangInfo: Record<GangId, string>;
   difficulties: Record<Difficulty, string>;
   you: string;
-  units: string;
+  units: (count: number) => string;
   destroyed: string;
   eliminated: string;
   wins: (gang: string) => string;
@@ -39,6 +39,8 @@ export type Strings = {
   maxed: string;
   shopSubtitle: string;
   shopHint: string;
+  /** Embaixo do boneco que mostra as roupas compradas. */
+  shopWearing: string;
   /** Dica no botão de um item que ainda não dá para comprar. */
   missing: (coins: number) => string;
 
@@ -84,7 +86,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     difficulties: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     you: "você",
-    units: "bonecos",
+    units: (n) => `${n} ${n === 1 ? "boneco" : "bonecos"}`,
     destroyed: "base destruída",
     eliminated: "eliminada",
     wins: (gang) => `A gangue ${gang} venceu!`,
@@ -123,6 +125,7 @@ export const STRINGS: Record<Lang, Strings> = {
     maxed: "Máximo",
     shopSubtitle: "Melhorias para a gangue inteira",
     shopHint: "B abre e fecha · Esc fecha · a partida não para",
+    shopWearing: "Sua gangue hoje · passe o mouse num item para provar",
     missing: (n) => (n === 1 ? "Falta 1 moeda" : `Faltam ${n} moedas`),
     tagline: "Quatro gangues, uma plataforma, só no soco.",
     chooseGang: "Escolha sua gangue",
@@ -159,7 +162,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     difficulties: { easy: "Easy", normal: "Normal", hard: "Hard" },
     you: "you",
-    units: "fighters",
+    units: (n) => `${n} ${n === 1 ? "fighter" : "fighters"}`,
     destroyed: "base destroyed",
     eliminated: "eliminated",
     wins: (gang) => `The ${gang} gang wins!`,
@@ -198,6 +201,7 @@ export const STRINGS: Record<Lang, Strings> = {
     maxed: "Maxed",
     shopSubtitle: "Upgrades for the whole gang",
     shopHint: "B opens and closes · Esc closes · the match keeps going",
+    shopWearing: "Your gang today · hover an item to try it on",
     missing: (n) => (n === 1 ? "1 more coin" : `${n} more coins`),
     tagline: "Four gangs, one platform, fists only.",
     chooseGang: "Choose your gang",

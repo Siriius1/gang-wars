@@ -9,10 +9,31 @@
 // terreno de um prédio, nenhum boneco fica atrás de parede, e o prédio pode
 // morar no cache do chão, embaixo dos bonecos.
 
+import { DEFAULT_CONFIG } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import type { Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
 import type { Bounds } from "./camera";
+import {
+  areasOf,
+  baseSpots,
+  drawBoats,
+  drawPetals,
+  drawProp,
+  drawPropLights,
+  drawPropShadow,
+  drawSea,
+  drawSky,
+  drawSteam,
+  loadDecor,
+  openPlazas,
+  placeProps,
+  propBox,
+  type Prop,
+  type Rect,
+} from "./cityDecor";
+import { softBall } from "./effectsArt";
+import { drawSigns, panelOf, type Sign } from "./signs";
 
 /** Lado de um pedaço do cache, em pixels do mundo. */
 const CHUNK = 600;
@@ -24,22 +45,21 @@ const CHUNKS_PER_FRAME = 3;
 const OVERVIEW_SCALE = 0.25;
 
 const C = {
-  water: "#1b3442",
-  waterLight: "rgba(140,200,220,0.10)",
-  seawall: "#9c968a",
-  asphalt: "#303237",
-  alley: "#45423e",
-  curb: "#a9a399",
-  sidewalk: "#7f7a72",
-  sidewalkJoint: "rgba(0,0,0,0.12)",
-  plaza: "#857e72",
-  plazaJoint: "rgba(0,0,0,0.10)",
-  grass: "#4e6a3a",
-  grassDark: "#41592f",
-  path: "#a08f72",
-  laneWhite: "rgba(236,232,220,0.75)",
-  laneYellow: "rgba(232,182,60,0.85)",
-  zebra: "rgba(236,232,220,0.82)",
+  water: "#1c6f93",
+  seawall: "#cdc4b2",
+  asphalt: "#454a57",
+  alley: "#59554f",
+  curb: "#d9d2c4",
+  sidewalk: "#a49d93",
+  sidewalkJoint: "rgba(40,34,50,0.16)",
+  plaza: "#b0a797",
+  plazaJoint: "rgba(60,48,50,0.16)",
+  grass: "#6d9e46",
+  path: "#d9c6a0",
+  pathEdge: "#a98f68",
+  laneWhite: "rgba(245,242,232,0.8)",
+  laneYellow: "rgba(255,200,70,0.92)",
+  zebra: "rgba(247,244,234,0.9)",
 };
 
 /** Telhados: concreto, cerâmica, metal azulado e verde-água. */
@@ -68,6 +88,17 @@ const ART_FILES = import.meta.glob<string>("./assets/buildings/*.webp", {
   import: "default",
 });
 
+/** Os telões, por endereço da arte (no build, o nome do arquivo muda). */
+const panels = new Map(
+  Object.entries(ART_FILES).flatMap(([path, url]) => {
+    const panel = panelOf(path);
+    return panel ? [[url, panel] as const] : [];
+  }),
+);
+
+/** O prédio com o círculo vazio no telhado. */
+const HELIPAD_URL = ART_FILES["./assets/buildings/5x5-tower.webp"];
+
 function artBySize(): Map<string, string[]> {
   const bySize = new Map<string, string[]>();
   for (const [path, url] of Object.entries(ART_FILES).sort(([a], [b]) =>
@@ -87,12 +118,23 @@ export type CityPainter = {
     zoom: number,
     dpr: number,
   ): void;
-  /** O que mexe: semáforos e luz dos postes. seconds é o tempo da partida. */
+  /** O que mexe no chão: baía, semáforos, vitrines. seconds: tempo da partida. */
   drawLife(
     ctx: CanvasRenderingContext2D,
     bounds: Bounds,
     zoom: number,
     seconds: number,
+    dpr: number,
+  ): void;
+  /** Enfeites de pé que aparecem na tela, de cima para baixo. */
+  props(bounds: Bounds, zoom: number, dpr: number): readonly Prop[];
+  /** Por cima dos bonecos: luzes, pétalas, nuvens e pássaros. */
+  drawAbove(
+    ctx: CanvasRenderingContext2D,
+    bounds: Bounds,
+    zoom: number,
+    seconds: number,
+    props: readonly Prop[],
   ): void;
 };
 
@@ -225,6 +267,32 @@ function drawCityLife(
   });
 }
 
+/** As vitrines iluminam a calçada da frente, com um tremor leve de neon. */
+function drawShopLights(
+  ctx: CanvasRenderingContext2D,
+  city: City,
+  bounds: Bounds,
+  seconds: number,
+): void {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const b of city.buildings) {
+    const y = b.y + b.h + 6;
+    if (
+      b.x + b.w < bounds.left ||
+      b.x > bounds.right ||
+      y < bounds.top - 60 ||
+      y > bounds.bottom + 60
+    )
+      continue;
+    const warm = b.id % 3 === 0 ? "255,120,190" : "255,186,96";
+    const beat = Math.sin(seconds * (2 + (b.id % 5) * 0.4) + b.id);
+    ctx.globalAlpha = 0.3 + 0.05 * beat;
+    ctx.drawImage(softBall(warm), b.x - 10, y - 34, b.w + 20, 74);
+  }
+  ctx.restore();
+}
+
 export function createCityPainter(city: City, map: Octagon): CityPainter {
   const runs = roadRuns();
   const inRun = new Uint8Array(city.cols);
@@ -238,11 +306,16 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   const art = new Map<number, HTMLImageElement>();
   const images = new Map<string, HTMLImageElement>();
   const loads: Promise<unknown>[] = [];
+  const helipads = new Set<number>();
+  const signs: Sign[] = [];
   for (const [size, urls] of artBySize()) {
     for (const b of city.buildings) {
       if (`${b.w / city.tile}x${b.h / city.tile}` !== size) continue;
       const url = urls[b.id % urls.length];
       if (!url) continue;
+      if (url === HELIPAD_URL) helipads.add(b.id);
+      const panel = panels.get(url);
+      if (panel) signs.push({ building: b, panel });
       let img = images.get(url);
       if (!img) {
         img = new Image();
@@ -259,6 +332,34 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
     chunks.clear();
     overview = null;
   });
+  const plazas = openPlazas(city, baseSpots(map, BASE_OFFSET));
+  const props = placeProps(city, plazas);
+  // O prédio do heliponto ganha uma praça no terraço, com chafariz.
+  for (const b of city.buildings) {
+    if (!helipads.has(b.id)) continue;
+    const at = (
+      piece: Prop["piece"],
+      fx: number,
+      fy: number,
+      size: number,
+    ): Prop => ({
+      piece,
+      x: b.x + b.w * fx,
+      y: b.y + b.h * fy,
+      size,
+      flip: fx < 0.5,
+      phase: fx * 7,
+      alpha: 1,
+    });
+    props.push(
+      at("fountain", 0.5, 0.56, 1.25),
+      at("bentSakura", 0.33, 0.51, 0.72),
+      at("bentSakura", 0.67, 0.51, 0.72),
+      at("flowers", 0.39, 0.64, 0.75),
+      at("flowers", 0.61, 0.64, 0.75),
+    );
+  }
+  props.sort((a, b) => a.y - b.y);
   const scene: Scene = {
     city,
     map,
@@ -266,7 +367,17 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
     inRun,
     art,
     artReady: () => artReady,
+    props,
+    plazas,
+    parks: areasOf(city, TILE.park).filter(
+      (p) => Math.min(p.w, p.h) >= 4 * city.tile,
+    ),
+    manholes: placeManholes(city),
   };
+  loadDecor(() => {
+    chunks.clear();
+    overview = null;
+  });
 
   function getOverview(): HTMLCanvasElement | null {
     if (overview) return overview;
@@ -275,10 +386,38 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   }
 
   const crossings = findCrossings(city, runs);
+  const shore = octagonPath(map, -9);
+  // De longe, os enfeites vão pintados no chão: são centenas na tela, e o
+  // balanço de uma árvore de poucos pixels não apareceria mesmo.
+  const live = (zoom: number, dpr: number): boolean => zoom * dpr > 0.6;
 
   return {
-    drawLife(ctx, bounds, zoom, seconds) {
+    drawLife(ctx, bounds, zoom, seconds, dpr) {
+      drawSea(ctx, map, shore, bounds, zoom, seconds);
+      drawBoats(ctx, map, bounds, seconds, zoom * dpr);
+      if (zoom >= LIFE_ZOOM) {
+        drawShopLights(ctx, city, bounds, seconds);
+        if (artReady) drawSigns(ctx, signs, bounds, seconds);
+        drawSteam(ctx, scene.manholes, bounds, seconds);
+      }
       drawCityLife(ctx, crossings, bounds, zoom, seconds);
+    },
+    props(bounds, zoom, dpr) {
+      if (!live(zoom, dpr)) return [];
+      return scene.props.filter((p) => {
+        const { half, height } = propBox(p);
+        return (
+          p.x + half > bounds.left &&
+          p.x - half < bounds.right &&
+          p.y > bounds.top &&
+          p.y - height < bounds.bottom
+        );
+      });
+    },
+    drawAbove(ctx, bounds, zoom, seconds, props) {
+      drawPropLights(ctx, props, seconds);
+      if (zoom >= 0.5) drawPetals(ctx, props, seconds);
+      drawSky(ctx, map, bounds, zoom, seconds);
     },
     draw(ctx, bounds, zoom, dpr) {
       const pixels = zoom * dpr;
@@ -353,7 +492,55 @@ type Scene = {
   art: ReadonlyMap<number, HTMLImageElement>;
   /** Se as imagens já carregaram (antes disso, prédio desenhado em código). */
   artReady: () => boolean;
+  /** Enfeites de pé (cityDecor.ts). */
+  props: readonly Prop[];
+  /** Praças abertas do centro e parques inteiros, com desenho próprio. */
+  plazas: readonly Rect[];
+  parks: readonly Rect[];
+  /** Bueiros: pintados no chão e, em alguns, vapor subindo. */
+  manholes: readonly { x: number; y: number }[];
 };
+
+/** Distância das bases ao centro, em fração do mapa (a mesma do motor). */
+const BASE_OFFSET = DEFAULT_CONFIG.map.baseOffset;
+
+/** Bueiros espalhados pelas ruas, sempre nos mesmos lugares. */
+function placeManholes(city: City): { x: number; y: number }[] {
+  const holes: { x: number; y: number }[] = [];
+  const t = city.tile;
+  for (let y = 0; y < city.cols; y++)
+    for (let x = 0; x < city.cols; x++) {
+      if (city.tiles[y * city.cols + x] !== TILE.road) continue;
+      const r = cellRandom(x, y, 9);
+      if (r.next() < 0.05)
+        holes.push({
+          x: x * t + 30 + r.next() * 40,
+          y: y * t + 30 + r.next() * 40,
+        });
+    }
+  return holes;
+}
+
+/** Granulado fino, somado ao asfalto e às pedras para não ficarem chapados. */
+let grain: HTMLCanvasElement | null = null;
+function grainPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (!grain) {
+    grain = document.createElement("canvas");
+    grain.width = grain.height = 256;
+    const g = grain.getContext("2d");
+    if (!g) return null;
+    const r = createRandom(31);
+    for (let i = 0; i < 5200; i++) {
+      const light = r.next() < 0.5;
+      g.fillStyle = light
+        ? `rgba(255,255,255,${0.02 + r.next() * 0.045})`
+        : `rgba(0,0,12,${0.02 + r.next() * 0.06})`;
+      const s = 0.7 + r.next() * 1.8;
+      g.fillRect(r.next() * 256, r.next() * 256, s, s);
+    }
+  }
+  return ctx.createPattern(grain, "repeat");
+}
 
 /** Pinta o retângulo (x, y, w, h) do mundo num canvas novo. */
 function render(
@@ -439,6 +626,7 @@ function paint(
       t + 2 * SIDEWALK - 6,
       t + 2 * SIDEWALK - 6,
     );
+  // Sombra da calçada na rua: dá altura ao meio-fio.
   if (scale >= 0.5) {
     ctx.strokeStyle = C.sidewalkJoint;
     ctx.lineWidth = 1;
@@ -447,6 +635,7 @@ function paint(
   }
 
   drawMarkings(ctx, scene, x0, y0, x1, y1);
+  if (scale >= 0.5) for (const h of scene.manholes) drawManhole(ctx, h, area);
 
   // Praças e parques por cima da calçada.
   for (let y = y0; y <= y1; y++) {
@@ -456,11 +645,19 @@ function paint(
       else if (k === TILE.park) drawParkTile(ctx, x * t, y * t, t);
     }
   }
+  for (const p of scene.parks) if (touches(p, area)) drawPark(ctx, p);
+  for (const p of scene.plazas) if (touches(p, area)) drawMosaic(ctx, p);
   drawScramble(ctx, scene);
-  for (let y = y0; y <= y1; y++)
-    for (let x = x0; x <= x1; x++)
-      if (kind(x, y) === TILE.park) drawTrees(ctx, x, y, t, kind);
-  drawStreetTrees(ctx, scene, x0, y0, x1, y1);
+  const pattern = scale >= 0.5 ? grainPattern(ctx) : null;
+  if (pattern) {
+    ctx.fillStyle = pattern;
+    ctx.fillRect(
+      area.left,
+      area.top,
+      area.right - area.left,
+      area.bottom - area.top,
+    );
+  }
 
   const margin = 120;
   const visible = city.buildings.filter(
@@ -476,6 +673,18 @@ function paint(
     if (img?.complete && img.naturalWidth > 0)
       ctx.drawImage(img, b.x, b.y, b.w, b.h);
     else drawBuilding(ctx, b, scale);
+  }
+  // Sombras dos enfeites por último: algumas caem no terraço dos prédios.
+  for (const p of scene.props) {
+    if (
+      p.x < area.left - 80 ||
+      p.x > area.right + 80 ||
+      p.y < area.top - 40 ||
+      p.y > area.bottom + 100
+    )
+      continue;
+    drawPropShadow(ctx, p);
+    if (scale < 1) drawProp(ctx, p, 0, scale);
   }
   ctx.restore();
 
@@ -501,25 +710,40 @@ function drawWater(ctx: CanvasRenderingContext2D, area: Bounds): void {
     area.right - area.left,
     area.bottom - area.top,
   );
-  // Marolas: tracinhos em posições sorteadas por célula de 120 px (sempre
-  // as mesmas, para os pedaços do cache baterem nas emendas).
-  ctx.strokeStyle = C.waterLight;
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  const cell = 120;
-  for (let gy = Math.floor(area.top / cell); gy * cell < area.bottom; gy++) {
-    for (let gx = Math.floor(area.left / cell); gx * cell < area.right; gx++) {
-      const r = cellRandom(gx, gy, 1);
-      const x = gx * cell + r.next() * cell;
-      const y = gy * cell + r.next() * cell;
-      const w = 18 + r.next() * 26;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(x + w / 2, y - 5, x + w, y);
-      ctx.stroke();
-    }
+}
+
+/** Cor da baía, para quem desenha o que fica além do mapa. */
+export const SEA_COLOR = C.water;
+
+function touches(p: Rect, area: Bounds): boolean {
+  return (
+    p.x < area.right &&
+    p.x + p.w > area.left &&
+    p.y < area.bottom &&
+    p.y + p.h > area.top
+  );
+}
+
+function drawManhole(
+  ctx: CanvasRenderingContext2D,
+  h: { x: number; y: number },
+  area: Bounds,
+): void {
+  if (h.x < area.left - 12 || h.x > area.right + 12) return;
+  if (h.y < area.top - 12 || h.y > area.bottom + 12) return;
+  ctx.fillStyle = "#2b2f39";
+  ctx.beginPath();
+  ctx.ellipse(h.x, h.y, 10, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#7c8291";
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.beginPath();
+  for (const k of [-4, 0, 4]) {
+    ctx.moveTo(h.x - 6, h.y + k * 0.8);
+    ctx.lineTo(h.x + 6, h.y + k * 0.8);
   }
-  ctx.lineCap = "butt";
+  ctx.stroke();
 }
 
 // ----------------------------------------------------------------- asfalto
@@ -713,15 +937,66 @@ function drawParkTile(
 ): void {
   ctx.fillStyle = C.grass;
   ctx.fillRect(x, y, t, t);
+  // Faixas de grama cortada, um tom mais clara, uma sim e outra não.
+  ctx.fillStyle = "rgba(190,225,110,0.13)";
+  ctx.fillRect(x, y, t / 2, t);
   const r = cellRandom(x, y, 4);
-  for (let i = 0; i < 7; i++) {
-    ctx.fillStyle = r.next() < 0.5 ? C.grassDark : "rgba(140,170,90,0.25)";
+  // Tufos e florzinhas.
+  for (let i = 0; i < 9; i++) {
+    const px = x + 4 + r.next() * (t - 8);
+    const py = y + 4 + r.next() * (t - 8);
+    if (r.next() < 0.6) {
+      ctx.strokeStyle = r.next() < 0.5 ? "#4e7a30" : "#93bf58";
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (const k of [-1, 0, 1]) {
+        ctx.moveTo(px + k * 1.6, py);
+        ctx.lineTo(px + k * 3, py - 5 + Math.abs(k));
+      }
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = ["#fff6d8", "#ffd6e6", "#ffe26a"][
+        Math.floor(r.next() * 3)
+      ]!;
+      for (let k = 0; k < 3; k++) {
+        ctx.beginPath();
+        ctx.arc(px + r.next() * 9, py + r.next() * 6, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+/** Caminho de pedra em cruz, com uma rotatória no meio do parque. */
+function drawPark(ctx: CanvasRenderingContext2D, p: Rect): void {
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  const shape = (grow: number): void => {
+    const w = 25 + grow;
+    ctx.fillRect(cx - w, p.y, w * 2, p.h);
+    ctx.fillRect(p.x, cy - w, p.w, w * 2);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 82 + grow, 70 + grow, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  ctx.fillStyle = C.pathEdge;
+  shape(4);
+  ctx.fillStyle = C.path;
+  shape(0);
+  // Pedras do calçamento.
+  const r = cellRandom(p.x, p.y, 6);
+  for (let i = 0; i < 150; i++) {
+    const vertical = r.next() < 0.5;
+    const along = r.next() - 0.5;
+    const across = (r.next() - 0.5) * 42;
+    ctx.fillStyle =
+      r.next() < 0.5 ? "rgba(120,90,60,0.2)" : "rgba(255,250,230,0.3)";
     ctx.beginPath();
     ctx.ellipse(
-      x + r.next() * t,
-      y + r.next() * t,
-      6 + r.next() * 16,
-      4 + r.next() * 10,
+      cx + (vertical ? across : along * p.w * 0.98),
+      cy + (vertical ? along * p.h * 0.98 : across),
+      3 + r.next() * 4,
+      2 + r.next() * 3,
       0,
       0,
       Math.PI * 2,
@@ -730,29 +1005,63 @@ function drawParkTile(
   }
 }
 
-/** Árvores do parque: copas redondas com sombra, sorteadas por casa. */
-function drawTrees(
-  ctx: CanvasRenderingContext2D,
-  tx: number,
-  ty: number,
-  t: number,
-  kind: (x: number, y: number) => number,
-): void {
-  const r = cellRandom(tx, ty, 5);
-  const count = r.next() < 0.35 ? 0 : 1 + Math.floor(r.next() * 2);
-  for (let i = 0; i < count; i++) {
-    const x = tx * t + 20 + r.next() * (t - 40);
-    const y = ty * t + 20 + r.next() * (t - 40);
-    const size = 16 + r.next() * 14;
-    tree(ctx, x, y, size, r);
+/** Mosaico no chão das praças do centro: uma flor de cerejeira em pedra. */
+function drawMosaic(ctx: CanvasRenderingContext2D, p: Rect): void {
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  const R = Math.min(p.w, p.h) * 0.31;
+  ctx.save();
+  ctx.translate(cx, cy);
+  for (const [k, color] of [
+    [1, "#7d6f6d"],
+    [0.94, "#d8c9b4"],
+    [0.82, "#8c5560"],
+    [0.77, "#cdbca6"],
+  ] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, R * k, 0, Math.PI * 2);
+    ctx.fill();
   }
-  // Uma trilha de terra cruzando o parque de vez em quando.
-  if (kind(tx + 1, ty) === TILE.park && r.next() < 0.25) {
-    ctx.fillStyle = C.path;
-    ctx.globalAlpha = 0.5;
-    ctx.fillRect(tx * t, ty * t + t / 2 - 6, t, 12);
-    ctx.globalAlpha = 1;
+  for (let i = 0; i < 5; i++) {
+    ctx.save();
+    ctx.rotate((i / 5) * Math.PI * 2);
+    ctx.fillStyle = i % 2 ? "#d98ba0" : "#e09bad";
+    ctx.strokeStyle = "#8c5560";
+    ctx.lineWidth = 3;
+    // Pétala com o recorte na ponta.
+    ctx.beginPath();
+    ctx.moveTo(0, -R * 0.08);
+    ctx.bezierCurveTo(
+      R * 0.36,
+      -R * 0.25,
+      R * 0.3,
+      -R * 0.66,
+      R * 0.1,
+      -R * 0.7,
+    );
+    ctx.lineTo(0, -R * 0.6);
+    ctx.lineTo(-R * 0.1, -R * 0.7);
+    ctx.bezierCurveTo(-R * 0.3, -R * 0.66, -R * 0.36, -R * 0.25, 0, -R * 0.08);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
+  ctx.fillStyle = "#f0cf73";
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 0.12, 0, Math.PI * 2);
+  ctx.fill();
+  // Raios de pedra até as quinas da praça.
+  ctx.strokeStyle = "rgba(125,111,109,0.6)";
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    ctx.moveTo(Math.cos(a) * R * 1.04, Math.sin(a) * R * 1.04);
+    ctx.lineTo(Math.cos(a) * R * 1.45, Math.sin(a) * R * 1.45);
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 function tree(
@@ -787,37 +1096,6 @@ function tree(
       Math.PI * 2,
     );
     ctx.fill();
-  }
-}
-
-/** Árvores nas calçadas das avenidas largas, a cada 140 px. */
-function drawStreetTrees(
-  ctx: CanvasRenderingContext2D,
-  scene: Scene,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-): void {
-  const { city, runs, inRun } = scene;
-  const t = city.tile;
-  const r = createRandom(77);
-  for (const [a, b] of runs) {
-    if (b - a < 1) continue;
-    for (const vertical of [true, false]) {
-      for (let i = vertical ? y0 : x0; i <= (vertical ? y1 : x1); i++) {
-        if (inRun[i]) continue;
-        for (const side of [a * t + 8, (b + 1) * t - 8]) {
-          const along = i * t + t / 2;
-          const sx = vertical ? side : along;
-          const sy = vertical ? along : side;
-          const tile =
-            city.tiles[Math.floor(sy / t) * city.cols + Math.floor(sx / t)];
-          if (tile !== TILE.road) continue;
-          tree(ctx, sx, sy, 13, r);
-        }
-      }
-    }
   }
 }
 

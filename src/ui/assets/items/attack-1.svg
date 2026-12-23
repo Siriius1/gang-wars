@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Luva de couro -->
-  <path d="M14 36 C10 22 18 12 32 12 C46 12 54 20 52 32 C51 40 46 44 40 46 L20 46 C17 44 15 40 14 36 Z" fill="#9a5a2c" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M14 34 C20 32 24 34 26 38 C27 42 24 44 20 44" fill="#7a4220" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M24 18 C30 15 38 15 44 18" fill="none" stroke="#c98a54" stroke-width="3" stroke-linecap="round"/>
-  <path d="M30 24 L30 36 M38 24 L38 36" stroke="#6a3818" stroke-width="2" stroke-linecap="round" stroke-dasharray="2 3"/>
-  <rect x="18" y="45" width="24" height="9" rx="2" fill="#e8d9b8" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M22 49 L38 49" stroke="#b8a37a" stroke-width="2" stroke-linecap="round"/>
-</svg>

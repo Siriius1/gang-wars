@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Jaqueta jeans -->
-  <path d="M22 10 L32 16 L42 10 L54 16 L58 46 L48 48 L46 30 L46 56 L18 56 L18 30 L16 48 L6 46 L10 16 Z" fill="#4a7fc1" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M22 10 L32 26 L42 10" fill="#3a6aa8" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M32 26 L32 56" stroke="#15171c" stroke-width="2.5"/>
-  <path d="M22 34 L28 34 M36 34 L42 34" stroke="#2c5a94" stroke-width="3" stroke-linecap="round"/>
-  <path d="M18 48 L46 48" stroke="#a9c6ec" stroke-width="1.5" stroke-dasharray="2 2"/>
-  <circle cx="29" cy="40" r="1.5" fill="#e8c46a"/><circle cx="35" cy="40" r="1.5" fill="#e8c46a"/>
-</svg>
