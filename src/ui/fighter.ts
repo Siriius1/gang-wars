@@ -18,6 +18,7 @@ import redArt from "./assets/fighters/red.webp";
 import type { Gear } from "./gear";
 import { GANG_STYLE } from "./palette";
 import { drawGround } from "./sprites";
+import { viewAt, viewOf, type View } from "./heading";
 import {
   cheerPose,
   guardPose,
@@ -28,6 +29,7 @@ import {
   runPose,
   STRIKES,
   strikePose,
+  walkPose,
   type Pose,
 } from "./pose";
 
@@ -238,6 +240,12 @@ const SHOULDER_F: XY = [72, -272];
 const NECK: XY = [6, -322];
 const HIP_N: XY = [-38, 78];
 const HIP_F: XY = [42, 74];
+// Meia largura de ombros e quadril com o corpo todo de frente.
+const SHOULDER_SPAN = 158;
+const HIP_SPAN = 66;
+/** O meio entre os ombros (e entre os quadris) na arte de lado. */
+const SHOULDER_MID = (SHOULDER_N[0] + SHOULDER_F[0]) / 2;
+const HIP_MID = (HIP_N[0] + HIP_F[0]) / 2;
 const length = (p: Piece): number =>
   p.end ? Math.hypot(p.end[0] - p.pivot[0], p.end[1] - p.pivot[1]) : 0;
 const THIGH = length(BODY.thigh) * BODY.thigh.scale;
@@ -327,6 +335,27 @@ function dimmed(level: HTMLCanvasElement): HTMLCanvasElement {
   return canvas;
 }
 
+// ------------------------------------------------------------- as vistas
+
+type TurnPieces = { head: Piece; torso: Piece; pelvis: Piece };
+
+/** Cabeça, tronco e quadril desta vista. Sem a arte dela, vale a de lado. */
+function turnArt(
+  gang: GangId,
+  gear: Gear,
+  view: View,
+): TurnPieces & { torsoSize: XY; pelvisSize: XY } {
+  void gang;
+  void view;
+  return {
+    head: BODY.head,
+    torso: JACKETS[gear.defense - 1]?.torso ?? BODY.torso,
+    pelvis: BODY.pelvis,
+    torsoSize: [1, 1],
+    pelvisSize: [1, 1],
+  };
+}
+
 // ------------------------------------------------------------- a montagem
 
 export type Joint = { x: number; y: number };
@@ -388,6 +417,43 @@ export function solveArm(
 }
 
 /**
+ * A altura do chão para esta pose. O corpo encosta nele pelo ponto mais
+ * baixo: é isso que faz o quadril subir e descer sozinho na corrida.
+ */
+function groundOf(pose: Pose): number {
+  const waist: Joint = { x: 0, y: 0 };
+  const { lean, spin } = pose;
+  let lowest = -Infinity;
+  const touch = (p: Joint, radius: number): void => {
+    lowest = Math.max(
+      lowest,
+      p.x * Math.sin(spin) + p.y * Math.cos(spin) + radius,
+    );
+  };
+  for (const [hip, thigh, bend, tip] of [
+    [HIP_N, pose.hipN, pose.kneeN, pose.footN],
+    [HIP_F, pose.hipF, pose.kneeF, pose.footF],
+  ] as const) {
+    const shin = thigh - bend;
+    const knee = along({ x: hip[0], y: hip[1] }, thigh, THIGH);
+    const ankle = along(knee, shin, SHIN);
+    const foot = tip + Math.min(0, shin) * 0.35;
+    touch(turned(ankle, [HEEL, SOLE], -foot), 0);
+    touch(turned(ankle, [TOE, SOLE], -foot), 0);
+    if (spin !== 0) touch(knee, 70);
+  }
+  if (spin !== 0) {
+    touch(waist, 105);
+    touch(turned(waist, SHOULDER_N, lean), 95);
+    touch(turned(turned(waist, NECK, lean), [10, -120], lean), 125);
+  }
+  return lowest;
+}
+
+/** A vista de lado, a da arte original. */
+const SIDE = viewAt(0);
+
+/**
  * Desenha o boneco com os pés em (0, 0), olhando para a direita, na escala do
  * esqueleto. `pixels` é quantos pixels de tela vale uma unidade, para
  * escolher a folha do tamanho certo.
@@ -398,14 +464,42 @@ function assemble(
   gear: Gear,
   pose: Pose,
   pixels: number,
+  view: View = SIDE,
 ): Skeleton {
+  // Primeiro o esqueleto de lado, que dá a altura do corpo; depois, a vista.
+  const lowest = groundOf(pose);
+  const { across, down, open } = view;
+  const profile = view.index === 0;
   const waist: Joint = { x: 0, y: 0 };
-  const lean = pose.lean;
-  const shoulderN = turned(waist, SHOULDER_N, lean);
-  const shoulderF = turned(waist, SHOULDER_F, lean);
-  const neck = turned(waist, NECK, lean);
-  const hipN: Joint = { x: HIP_N[0], y: HIP_N[1] };
-  const hipF: Joint = { x: HIP_F[0], y: HIP_F[1] };
+  // Inclinar o corpo só aparece como giro de lado. De frente ou de costas,
+  // vira altura: os ombros descem (vindo) ou sobem (indo).
+  const lean = pose.lean * across;
+  const sink = 300 * Math.sin(pose.lean) * down;
+  const spread = (side: XY, mid: number, span: number, sign: number): XY =>
+    profile ? side : [mid * across + sign * span * open, side[1]];
+  const upperBody = (at: XY): Joint => {
+    const p = turned(waist, at, lean);
+    return { x: p.x, y: p.y + sink };
+  };
+  const shoulderN = upperBody(
+    spread(SHOULDER_N, SHOULDER_MID, SHOULDER_SPAN, -1),
+  );
+  const shoulderF = upperBody(
+    spread(SHOULDER_F, SHOULDER_MID, SHOULDER_SPAN, 1),
+  );
+  const neck = upperBody(profile ? NECK : [NECK[0] * across, NECK[1]]);
+  const [hipNx, hipNy] = spread(HIP_N, HIP_MID, HIP_SPAN, -1);
+  const [hipFx, hipFy] = spread(HIP_F, HIP_MID, HIP_SPAN, 1);
+  const hipN: Joint = { x: hipNx, y: hipNy };
+  const hipF: Joint = { x: hipFx, y: hipFy };
+  /** Como along(), mas visto do ângulo da câmera. */
+  const along = (from: Joint, angle: number, distance: number): Joint => {
+    const ahead = Math.sin(angle) * distance;
+    return {
+      x: from.x + ahead * across,
+      y: from.y + Math.cos(angle) * distance + ahead * down,
+    };
+  };
 
   const kneeN = along(hipN, pose.hipN, THIGH);
   const kneeF = along(hipF, pose.hipF, THIGH);
@@ -424,31 +518,7 @@ function assemble(
   const handN = along(elbowN, foreN, FOREARM);
   const handF = along(elbowF, foreF, FOREARM);
 
-  // O corpo encosta no chão pelo ponto mais baixo, seja qual for a pose: é
-  // isso que faz o quadril subir e descer sozinho na corrida.
   const { spin } = pose;
-  let lowest = -Infinity;
-  const touch = (p: Joint, radius: number): void => {
-    lowest = Math.max(
-      lowest,
-      p.x * Math.sin(spin) + p.y * Math.cos(spin) + radius,
-    );
-  };
-  for (const [ankle, foot] of [
-    [ankleN, footN],
-    [ankleF, footF],
-  ] as const) {
-    touch(turned(ankle, [HEEL, SOLE], -foot), 0);
-    touch(turned(ankle, [TOE, SOLE], -foot), 0);
-  }
-  if (spin !== 0) {
-    touch(waist, 105);
-    touch(shoulderN, 95);
-    touch(turned(neck, [10, -120], lean), 125);
-    touch(kneeN, 70);
-    touch(kneeF, 70);
-  }
-
   ctx.save();
   ctx.translate(0, -lowest);
   ctx.rotate(spin);
@@ -458,13 +528,16 @@ function assemble(
     at: Joint,
     rotation: number,
     far: boolean,
-    stretch = 1,
+    // Largura e altura, em cima da escala da peça.
+    [wide, tall]: XY = [1, 1],
+    // Giro da peça dentro dela mesma, antes de esticar (ossos).
+    own = 0,
   ): void => {
     const name = piece.sheet === "gang" ? gang : piece.sheet;
     const sheet = sheets.get(name);
     if (!sheet) return;
     const [x, y, w, h] = piece.rect;
-    const scale = piece.scale * stretch;
+    const { scale } = piece;
     const levels = far ? sheet.dark : sheet.levels;
     const full = levels[0]!.width / SHEETS[name].width;
     // Quanto a folha cheia seria reduzida: pega a menor que ainda sobra.
@@ -479,7 +552,8 @@ function assemble(
     ctx.save();
     ctx.translate(at.x, at.y);
     ctx.rotate(rotation);
-    ctx.scale(scale, scale);
+    ctx.scale(scale * wide, scale * tall);
+    if (own !== 0) ctx.rotate(own);
     ctx.drawImage(
       source,
       x * k,
@@ -493,17 +567,16 @@ function assemble(
     );
     ctx.restore();
   };
-  /** Peça de braço ou perna: gira para apontar para o ângulo do osso. */
-  const bone = (
-    piece: Piece,
-    at: Joint,
-    angle: number,
-    far: boolean,
-    size: number,
-  ): void => {
+  /** Peça de braço ou perna: vai de uma articulação à outra, encurtando. */
+  const bone = (piece: Piece, from: Joint, to: Joint, far: boolean): void => {
     const end = piece.end ?? piece.pivot;
     const own = Math.atan2(end[0] - piece.pivot[0], end[1] - piece.pivot[1]);
-    draw(piece, at, own - angle, far, size / (length(piece) * piece.scale));
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const size = Math.hypot(dx, dy);
+    // Apontando para a câmera, o osso some; a peça fica curta, mas inteira.
+    const stretch = Math.max(0.3, size / (length(piece) * piece.scale));
+    draw(piece, from, -Math.atan2(dx, dy), far, [1, stretch], own);
   };
 
   const jacket = JACKETS[gear.defense - 1];
@@ -513,39 +586,85 @@ function assemble(
     shoulder: Joint,
     elbow: Joint,
     hand: Joint,
-    upper: number,
-    fore: number,
     far: boolean,
   ): void => {
+    const fore = Math.atan2(hand.x - elbow.x, hand.y - elbow.y);
+    const reach = Math.hypot(hand.x - elbow.x, hand.y - elbow.y) || 1;
     // O punho vai antes da manga, que cobre o pulso; as luvas têm punho
     // próprio e vão por cima.
     const gloved = gear.attack > 0;
     if (!gloved) draw(fist, hand, -fore, far);
-    bone(jacket?.forearm ?? BODY.forearm, elbow, fore, far, FOREARM);
-    if (gloved) draw(fist, along(hand, fore, -26), -fore, far);
-    bone(jacket?.upperArm ?? BODY.upperArm, shoulder, upper, far, UPPER_ARM);
+    bone(jacket?.forearm ?? BODY.forearm, elbow, hand, far);
+    if (gloved) {
+      const back = Math.min(26, reach * 0.3) / reach;
+      const wrist = {
+        x: hand.x + (elbow.x - hand.x) * back,
+        y: hand.y + (elbow.y - hand.y) * back,
+      };
+      draw(fist, wrist, -fore, far);
+    }
+    bone(jacket?.upperArm ?? BODY.upperArm, shoulder, elbow, far);
   };
+  // De frente, o pé aparece curto e com a ponta para baixo.
+  const shoeSize: XY = [Math.max(0.58, across), 1];
   const leg = (
     hip: Joint,
     knee: Joint,
     ankle: Joint,
-    thigh: number,
-    shin: number,
     foot: number,
     far: boolean,
   ): void => {
-    draw(shoe, ankle, -foot, far);
-    bone(BODY.shin, knee, shin, far, SHIN);
-    bone(BODY.thigh, hip, thigh, far, THIGH);
+    draw(shoe, ankle, -foot * Math.max(0.3, across), far, shoeSize);
+    bone(BODY.shin, knee, ankle, far);
+    bone(BODY.thigh, hip, knee, far);
   };
+  const armN = (): void => arm(shoulderN, elbowN, handN, false);
+  const armF = (far: boolean): void => arm(shoulderF, elbowF, handF, far);
+  const legN = (): void => leg(hipN, kneeN, ankleN, footN, false);
+  const legF = (far: boolean): void => leg(hipF, kneeF, ankleF, footF, far);
+  const parts = turnArt(gang, gear, view);
+  const trunk = (): void => {
+    draw(parts.pelvis, waist, lean * 0.35, false, parts.pelvisSize);
+    draw(
+      parts.torso,
+      { x: waist.x, y: waist.y + sink * 0.5 },
+      lean,
+      false,
+      parts.torsoSize,
+    );
+  };
+  const head = (): void =>
+    draw(parts.head, neck, lean * 0.45 + pose.head * across, false);
 
-  arm(shoulderF, elbowF, handF, pose.armF, foreF, true);
-  leg(hipF, kneeF, ankleF, pose.hipF, shinF, footF, true);
-  leg(hipN, kneeN, ankleN, pose.hipN, shinN, footN, false);
-  draw(BODY.pelvis, waist, lean * 0.35, false);
-  draw(jacket?.torso ?? BODY.torso, waist, lean, false);
-  draw(BODY.head, neck, lean * 0.45 + pose.head, false);
-  arm(shoulderN, elbowN, handN, pose.armN, foreN, false);
+  if (Math.abs(view.index) < 3) {
+    // De lado ou na diagonal: o lado de longe atrás, o de perto na frente.
+    armF(true);
+    legF(true);
+    legN();
+    trunk();
+    head();
+    armN();
+  } else {
+    // De frente ou de costas: na frente fica o que está mais perto da câmera.
+    const front = view.index > 0;
+    const near = (ahead: number): boolean => (front ? ahead > 0 : ahead < 0);
+    const nearArmN = near(Math.sin(pose.armN) + Math.sin(foreN));
+    const nearArmF = near(Math.sin(pose.armF) + Math.sin(foreF));
+    if (!nearArmN) armN();
+    if (!nearArmF) armF(false);
+    if (near(Math.sin(pose.hipN) - Math.sin(pose.hipF))) {
+      legF(false);
+      legN();
+    } else {
+      legN();
+      legF(false);
+    }
+    trunk();
+    if (!front) head();
+    if (nearArmN) armN();
+    if (nearArmF) armF(false);
+    if (front) head();
+  }
   ctx.restore();
 
   const drop = (p: Joint): Joint => ({ x: p.x, y: p.y - lowest });
@@ -594,6 +713,7 @@ export function drawPose(
 export type Move =
   | "idle"
   | "run"
+  | "walk"
   | "guard"
   | "strike0"
   | "strike1"
@@ -607,6 +727,7 @@ export type Move =
 const FRAMES: Record<Move, number> = {
   idle: 24,
   run: 32,
+  walk: 28,
   guard: 20,
   strike0: 24,
   strike1: 24,
@@ -618,7 +739,13 @@ const FRAMES: Record<Move, number> = {
 };
 
 /** Movimentos que se repetem: o quadro depois do último é o primeiro. */
-const LOOPS: ReadonlySet<Move> = new Set(["idle", "run", "guard", "cheer"]);
+const LOOPS: ReadonlySet<Move> = new Set([
+  "idle",
+  "run",
+  "walk",
+  "guard",
+  "cheer",
+]);
 
 export function moveFrame(move: Move, t: number): number {
   const n = FRAMES[move];
@@ -633,6 +760,8 @@ export function movePose(move: Move, t: number): Pose {
       return idlePose(t);
     case "run":
       return runPose(t);
+    case "walk":
+      return walkPose(t);
     case "guard":
       return guardPose(t);
     case "hurt":
@@ -715,8 +844,9 @@ function cellOf(
   gear: Gear,
   move: Move,
   frame: number,
+  view: View,
 ): Cell | null {
-  const key = `${move}${frame}`;
+  const key = `${move}${frame}:${view.index}`;
   const cached = wardrobe.cells.get(key);
   if (cached) return cached;
 
@@ -749,14 +879,14 @@ function cellOf(
   const k = (FIGHTER_HEIGHT * tier) / STANDING;
   dctx.translate(cellW / 2, CELL_FOOT * tier);
   dctx.scale(k, k);
-  assemble(dctx, gang, gear, pose, k);
+  assemble(dctx, gang, gear, pose, k, view);
 
   const cell: Cell = {
     page: page.canvas,
     x: (slot % columns) * cellW,
     y: Math.floor(slot / columns) * cellH,
-    dx: pose.dx * FIGHTER_HEIGHT,
-    dy: pose.dy * FIGHTER_HEIGHT,
+    dx: pose.dx * FIGHTER_HEIGHT * view.across,
+    dy: (pose.dy - pose.dx * view.down) * FIGHTER_HEIGHT,
   };
   const { ctx } = page;
   ctx.save();
@@ -801,8 +931,9 @@ function cellOf(
 }
 
 /**
- * Desenha um quadro guardado com os pés em (x, y). `side` vai de −1 a 1 (o
- * boneco vira estreitando), `pixels` é zoom × densidade da tela.
+ * Desenha um quadro guardado com os pés em (x, y). `heading` é o ângulo para
+ * onde o boneco olha, `sway` quanto o corpo pende (positivo = para a direita
+ * da tela) e `pixels` é zoom × densidade da tela.
  */
 export function drawFighter(
   ctx: CanvasRenderingContext2D,
@@ -812,41 +943,41 @@ export function drawFighter(
   gear: Gear,
   move: Move,
   t: number,
-  side: number,
+  heading: number,
+  sway: number,
   pixels: number,
 ): void {
   const tier =
     TIERS.find((v) => v >= pixels * 0.95) ?? TIERS[TIERS.length - 1]!;
   const wardrobe = wardrobeOf(gang, gear, tier);
-  const frame = moveFrame(move, t);
-  const cell = cellOf(wardrobe, gang, gear, move, frame);
+  // Caído, é sempre de lado: o corpo estirado não tem frente nem costas.
+  const { view, mirrored } =
+    move === "ko"
+      ? { view: SIDE, mirrored: Math.cos(heading) < 0 }
+      : viewOf(heading);
+  const cell = cellOf(wardrobe, gang, gear, move, moveFrame(move, t), view);
   if (!cell) return;
   const w = wardrobe.cellW / tier;
   const h = wardrobe.cellH / tier;
+  const side = mirrored ? -1 : 1;
   const px = x + cell.dx * side;
   const py = y - cell.dy;
-  // Desfaz a virada com a conta inversa, em vez de save/restore: com 600
-  // bonecos por quadro, guardar o estado inteiro do canvas pesa.
-  const flipped = side < 0.999;
-  // Nunca fica fino demais: no meio da virada ainda é um boneco.
-  const s = Math.abs(side) < 0.35 ? 0.35 * Math.sign(side || 1) : side;
-  if (flipped) {
-    ctx.translate(px, 0);
-    ctx.scale(s, 1);
-  }
+  // Desfaz a conta com a inversa, em vez de save/restore: com 600 bonecos
+  // por quadro, guardar o estado inteiro do canvas pesa.
+  const moved = mirrored || sway !== 0;
+  if (moved) ctx.transform(side, 0, -sway, 1, px, py);
   ctx.drawImage(
     cell.page,
     cell.x,
     cell.y,
     wardrobe.cellW,
     wardrobe.cellH,
-    (flipped ? 0 : px) - w / 2,
-    py - CELL_FOOT,
+    (moved ? 0 : px) - w / 2,
+    (moved ? 0 : py) - CELL_FOOT,
     w,
     h,
   );
-  if (flipped) {
-    ctx.scale(1 / s, 1);
-    ctx.translate(-px, 0);
-  }
+  // Inversa de [side 0 -sway 1 px py], com side = ±1.
+  if (moved)
+    ctx.transform(side, 0, side * sway, 1, -side * (px + sway * py), -py);
 }

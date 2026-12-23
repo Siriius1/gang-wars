@@ -170,7 +170,8 @@ export function drawKo(
     effect.gear,
     "ko",
     seconds / KO_SECONDS,
-    side,
+    side < 0 ? Math.PI : 0,
+    0,
     pixels,
   );
   // Poeira na batida e no quique.
