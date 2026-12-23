@@ -15,6 +15,7 @@ import {
 import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effects } from "./effects";
 import { drawFlyingArrow } from "./archer";
+import { gearOf } from "./gear";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
 import { logoImage } from "./emblems";
@@ -274,6 +275,7 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
           Array.from({ length: doorCount(base.gang) }, (_, i) =>
             animations.doorOpenness(base.gang, i, now),
           ),
+          gearOf(world.upgrades[base.gang]),
         );
       continue;
     }
@@ -287,7 +289,13 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
       item.y,
       item.unit.gang,
       exit
-        ? { facing: exit.facing, walked: exit.walked, moving: true, punch: 0 }
+        ? {
+            facing: exit.facing,
+            walked: exit.walked,
+            moving: true,
+            punch: 0,
+            gear: gearOf(world.upgrades[item.unit.gang]),
+          }
         : {
             facing: look?.facing ?? 0,
             walked: look?.walked ?? 0,
@@ -296,6 +304,7 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
             side: look?.side,
             time: now / STEPS_PER_SECOND,
             seed: item.unit.id,
+            gear: gearOf(world.upgrades[item.unit.gang]),
             punch:
               sincePunch < PUNCH_STEPS
                 ? Math.sin((sincePunch / PUNCH_STEPS) * Math.PI)

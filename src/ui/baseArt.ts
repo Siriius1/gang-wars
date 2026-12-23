@@ -12,6 +12,7 @@ import redArt from "./assets/bases/red.webp";
 import { logoImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
 import { drawRoofArcher } from "./archer";
+import { NO_GEAR, type Gear } from "./gear";
 import { shade } from "./sprites";
 
 /**
@@ -288,6 +289,8 @@ export function drawBase(
   time: number,
   /** Quanto cada porta está aberta (0 a 1), na ordem de LOOKS. */
   doorsOpen: readonly number[],
+  /** Roupas compradas: o arqueiro também veste. */
+  gear: Gear = NO_GEAR,
 ): void {
   const look = LOOKS[gang];
   // Desenha tudo na medida de referência e amplia em volta do centro.
@@ -341,7 +344,16 @@ export function drawBase(
 
   // O arqueiro fica fora da ampliação: tem o tamanho dos bonecos da rua.
   const feet = archerFeet(gang, { x, y }, size);
-  drawRoofArcher(ctx, feet.x, feet.y, gang, archerFacing, archerSince, time);
+  drawRoofArcher(
+    ctx,
+    feet.x,
+    feet.y,
+    gang,
+    archerFacing,
+    archerSince,
+    time,
+    gear,
+  );
 }
 
 /** Onde ficam os pés do arqueiro no telhado, no mundo. */
