@@ -265,6 +265,26 @@ export function openPlazas(city: City, bases: readonly Rect[]): Rect[] {
   );
 }
 
+/** A praça central inteira, com o marco no meio (undefined sem marco). */
+export function centralSquare(city: City): Rect | undefined {
+  const mark = city.landmark;
+  if (!mark) return undefined;
+  const t = city.tile;
+  const plaza = (x: number, y: number): boolean =>
+    city.tiles[Math.floor(y / t) * city.cols + Math.floor(x / t)] ===
+    TILE.plaza;
+  let top = mark.y;
+  while (plaza(mark.x + 1, top - 1)) top -= t;
+  let left = mark.x;
+  while (plaza(left - 1, mark.y + 1)) left -= t;
+  return {
+    x: left,
+    y: top,
+    w: (mark.x - left) * 2 + mark.w,
+    h: (mark.y - top) * 2 + mark.h,
+  };
+}
+
 /** Centro das quatro bases como retângulos sem tamanho (para openPlazas). */
 export function baseSpots(map: Octagon, offset: number): Rect[] {
   const d = map.size * offset;
@@ -321,6 +341,9 @@ export function placeProps(city: City, plazas: readonly Rect[]): Prop[] {
       add("bench", x, p.y + 36, 1, x < p.x + p.w / 2);
     }
   }
+
+  const square = centralSquare(city);
+  if (square) squareProps(square, add);
 
   const parks = areasOf(city, TILE.park);
   const inFullPark = (x: number, y: number): boolean =>
@@ -424,6 +447,33 @@ function parkProps(p: Rect, i: number, random: Random, add: Add): void {
           26;
         add(palette[Math.floor(random.next() * palette.length)]!, x, y);
       }
+    }
+  }
+}
+
+/**
+ * A praça central: um jardim em cada quina, espelhado nos dois eixos, e
+ * lanternas marcando as quatro entradas. O caminho até o marco fica livre.
+ */
+function squareProps(p: Rect, add: Add): void {
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const flip = sx > 0;
+      const x = (d: number): number => cx + sx * (p.w / 2 - d);
+      // Os pés ficam embaixo da arte: a metade de cima desce um pouco.
+      const y = (d: number): number =>
+        cy + sy * (p.h / 2 - d) + (sy < 0 ? 34 : 14);
+      add("bentSakura", x(150), y(150), 1.35, flip);
+      add("sakura", x(74), y(196), 1.1, flip);
+      add("sakura", x(200), y(74), 1.1, flip);
+      add("flowers", x(150), y(210), 1.05, flip);
+      add("flowers", x(222), y(150), 0.95, !flip);
+      add("bench", x(300), y(120), 1, flip);
+      add("bench", x(120), y(300), 1, flip);
+      add("stoneLantern", cx + sx * 128, y(40), 1.1, flip);
+      add("stoneLantern", x(40), cy + sy * 128 + 20, 1.1, flip);
     }
   }
 }

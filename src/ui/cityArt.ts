@@ -17,6 +17,7 @@ import type { Bounds } from "./camera";
 import {
   areasOf,
   baseSpots,
+  centralSquare,
   drawBoats,
   drawPetals,
   drawProp,
@@ -369,6 +370,7 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
     artReady: () => artReady,
     props,
     plazas,
+    square: centralSquare(city),
     parks: areasOf(city, TILE.park).filter(
       (p) => Math.min(p.w, p.h) >= 4 * city.tile,
     ),
@@ -496,6 +498,8 @@ type Scene = {
   props: readonly Prop[];
   /** Praças abertas do centro e parques inteiros, com desenho próprio. */
   plazas: readonly Rect[];
+  /** A praça central, com o marco no meio. */
+  square: Rect | undefined;
   parks: readonly Rect[];
   /** Bueiros: pintados no chão e, em alguns, vapor subindo. */
   manholes: readonly { x: number; y: number }[];
@@ -647,6 +651,8 @@ function paint(
   }
   for (const p of scene.parks) if (touches(p, area)) drawPark(ctx, p);
   for (const p of scene.plazas) if (touches(p, area)) drawMosaic(ctx, p);
+  if (scene.square && touches(scene.square, area))
+    drawSquare(ctx, scene.square, city.landmark!);
   drawScramble(ctx, scene);
   const pattern = scale >= 0.5 ? grainPattern(ctx) : null;
   if (pattern) {
@@ -1015,6 +1021,101 @@ function drawPark(ctx: CanvasRenderingContext2D, p: Rect): void {
       Math.PI * 2,
     );
     ctx.fill();
+  }
+}
+
+/**
+ * O piso da praça central: moldura de pedra, alamedas das quatro entradas até
+ * o marco, um canteiro redondo em cada quina e uma faixa em xadrez de
+ * fliperama em volta do prédio.
+ */
+function drawSquare(ctx: CanvasRenderingContext2D, p: Rect, mark: Rect): void {
+  const cx = p.x + p.w / 2;
+  const cy = p.y + p.h / 2;
+  const frame = (inset: number, width: number, color: string): void => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeRect(p.x + inset, p.y + inset, p.w - 2 * inset, p.h - 2 * inset);
+  };
+  // Alamedas de pedra clara, das entradas até o marco.
+  for (const [grow, color] of [
+    [8, "#80797c"],
+    [0, "#d5c9b6"],
+  ] as const) {
+    ctx.fillStyle = color;
+    const w = 100 + grow;
+    ctx.fillRect(cx - w, p.y, 2 * w, p.h);
+    ctx.fillRect(p.x, cy - w, p.w, 2 * w);
+  }
+  // Setas de pedra na alameda, apontando para o prédio.
+  ctx.strokeStyle = "rgba(140,85,96,0.5)";
+  ctx.lineWidth = 9;
+  ctx.lineJoin = "miter";
+  for (let side = 0; side < 4; side++) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((side * Math.PI) / 2);
+    const near = (side % 2 ? mark.w : mark.h) / 2 + 95;
+    const far = (side % 2 ? p.w : p.h) / 2 - 60;
+    for (let d = near; d < far; d += 52) {
+      ctx.beginPath();
+      ctx.moveTo(-46, -d - 20);
+      ctx.lineTo(0, -d + 16);
+      ctx.lineTo(46, -d - 20);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  frame(20, 14, "#80797c");
+  frame(20, 6, "#cdbca6");
+
+  // Canteiros redondos das quinas.
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const x = cx + sx * (p.w / 2 - 160);
+      const y = cy + sy * (p.h / 2 - 160);
+      for (const [r, color] of [
+        [128, "#80797c"],
+        [122, "#d8c9b4"],
+        [106, "#8c5560"],
+        [100, "#6a9142"],
+      ] as const) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "rgba(190,225,110,0.16)";
+      ctx.beginPath();
+      ctx.arc(x - 18, y - 20, 70, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Tapete em xadrez em volta do marco, com fio de néon na beirada.
+  const cell = 20;
+  const wide = 3 * cell;
+  const x0 = mark.x - wide;
+  const y0 = mark.y - wide;
+  const nx = (mark.w + 2 * wide) / cell;
+  const ny = (mark.h + 2 * wide) / cell;
+  ctx.fillStyle = "#2a2540";
+  ctx.fillRect(x0 - 8, y0 - 8, nx * cell + 16, ny * cell + 16);
+  for (let j = 0; j < ny; j++) {
+    for (let i = 0; i < nx; i++) {
+      const ring = Math.min(i, j, nx - 1 - i, ny - 1 - j);
+      if (ring > 2) continue;
+      ctx.fillStyle = (i + j) % 2 ? "#3b3459" : "#6d5f93";
+      ctx.fillRect(x0 + i * cell, y0 + j * cell, cell, cell);
+    }
+  }
+  for (const [width, color] of [
+    [10, "rgba(255,95,200,0.25)"],
+    [3, "#ff8fdc"],
+  ] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeRect(x0 - 4, y0 - 4, nx * cell + 8, ny * cell + 8);
   }
 }
 
