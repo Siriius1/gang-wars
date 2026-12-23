@@ -136,7 +136,9 @@ Entregas 16 a 22 (pedidos do Leo de 23/12/2026), empilhadas numa sequência de b
 
 Ficou a última. Aprendizado: a Verde responde mais à força da Cinza do que à própria. Com 192 partidas, o erro é de uns 3 pontos para cada lado; não vale ajustar por diferença menor que isso.
 
-Às escuras: tabela própria em `vision.ts`, ainda em ajuste.
+**Equilíbrio às escuras:** o modo tem a própria tabela de vida e dano (`blackoutConfig` em `vision.ts`). Com os números do modo normal, a Vermelha vencia 47% e a Roxa 6% (96 partidas). Com a tabela, em 256 partidas: Verde 32,0%, Cinza 24,6%, Roxa 23,4%, Vermelha 19,1%, com 16 minutos em média. Para medir de novo, passe `--set vision.unit=260 --set vision.base=490` e os números da tabela no `npm run balance`.
+
+O teste também achou um defeito: 7% das partidas às escuras não acabavam (18 em 256). A IA procurava os escondidos trocando de destino a cada 25 s, menos do que leva para atravessar a cidade, e um dos pontos caía dentro do fliperama. Agora ela só muda de ponto depois de ver o atual; sobraram 2 em 256 que passam de uma hora.
 
 O que vem depois, já combinado: o modo online fica para mais tarde (precisa de servidor, e a regra do projeto é não ter; conversar antes). As ideias de estratégia (chefe da gangue, golpe especial, eventos da cidade, recuar e patrulhar) estão **paradas a pedido do Leo**.
 

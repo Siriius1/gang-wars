@@ -20,13 +20,14 @@ export const BLACKOUT: GameConfig["vision"] = { unit: 260, base: 490 };
 /**
  * Vida e soco no modo. Sem ver o mapa, cada um briga com quem encontra, e os
  * números do modo normal davam 47% de vitórias à Vermelha e 6% à Roxa: o modo
- * precisa da própria tabela, medida no mesmo teste de equilíbrio.
+ * precisa da própria tabela, medida no mesmo teste de equilíbrio. Com ela, em
+ * 256 partidas: Verde 32%, Cinza 25%, Roxa 23% e Vermelha 19%.
  */
 const BLACKOUT_GANGS: Record<GangId, { hp: number; dps: number }> = {
   green: { hp: 42, dps: 6.34 },
-  gray: { hp: 61.4, dps: 9.26 },
-  purple: { hp: 80.7, dps: 12.11 },
-  red: { hp: 98.3, dps: 14.84 },
+  gray: { hp: 61.7, dps: 9.305 },
+  purple: { hp: 80, dps: 12 },
+  red: { hp: 99.7, dps: 15.06 },
 };
 
 /** A configuração de uma partida às escuras. */
