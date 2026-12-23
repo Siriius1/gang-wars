@@ -170,6 +170,28 @@ export function trophy(): Samples {
   return limit(out, 0.85);
 }
 
+/**
+ * O fliperama mudou de dono: bips de máquina antiga. Subindo, é seu;
+ * descendo, você perdeu.
+ */
+export function arcade(mine: boolean): Samples {
+  const notes = [523, 659, 784, 1047, 1319];
+  if (!mine) notes.reverse();
+  const out = new Float32Array(Math.round(0.75 * RATE));
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / RATE;
+    const n = Math.min(notes.length - 1, Math.floor(t / 0.075));
+    phase += notes[n]! / RATE;
+    // Quase uma onda quadrada, com as quinas arredondadas para não arranhar.
+    const wave = Math.tanh(3 * Math.sin(2 * Math.PI * phase));
+    const held = t - n * 0.075;
+    const fade = n === notes.length - 1 ? Math.exp(-held * 13) : 1;
+    out[i] = wave * fade * Math.min(1, t * 400) * 0.35;
+  }
+  return limit(out, 0.6);
+}
+
 /** Segundos do laço da chuva. */
 export const RAIN_SECONDS = 4;
 

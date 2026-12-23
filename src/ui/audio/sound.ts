@@ -61,6 +61,8 @@ const MAKERS: Record<string, () => Samples> = {
   collapse: synth.collapse,
   alarm: synth.alarm,
   trophy: synth.trophy,
+  arcadeWon: () => synth.arcade(true),
+  arcadeLost: () => synth.arcade(false),
   rain: synth.rain,
   thunder: synth.thunder,
   tick: () => synth.tick(660),
@@ -249,6 +251,12 @@ export function createSound(initial: Volumes): Sound {
               play("arrow", gain * 0.4, pan);
             break;
           }
+          case "arcadeTaken":
+            // Só interessa se entrou ou saiu das mãos do jogador.
+            if (event.gang === player) play("arcadeWon", 0.4);
+            else if (event.from && event.from === player)
+              play("arcadeLost", 0.4);
+            break;
           case "reward":
             // Moeda é notícia da sua gangue, e não um som da rua.
             if (event.gang !== player) break;

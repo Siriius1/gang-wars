@@ -20,6 +20,8 @@ describe("efeitos sonoros", () => {
     alarm: synth.alarm,
     thunder: synth.thunder,
     trophy: synth.trophy,
+    arcadeWon: () => synth.arcade(true),
+    arcadeLost: () => synth.arcade(false),
     order: () => synth.order(true),
     buy: synth.buy,
     win: () => synth.fanfare(true),
