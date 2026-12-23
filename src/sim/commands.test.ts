@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ruleTestConfig } from "./testConfig";
-import { attack, moveUnits } from "./commands";
+import { attack, attackMove, moveUnits } from "./commands";
 import { DEFAULT_CONFIG } from "./config";
 import { isInside } from "./map";
 import type { World } from "./types";
@@ -56,6 +56,47 @@ describe("moveUnits", () => {
     expect(
       isInside(world.map, unit.x, unit.y, DEFAULT_CONFIG.unit.radius),
     ).toBe(true);
+  });
+
+  it("um destino dentro da própria base vira um ponto do lado de fora", () => {
+    const limit = DEFAULT_CONFIG.base.size / 2 + DEFAULT_CONFIG.unit.radius;
+    for (const order of [moveUnits, attackMove]) {
+      for (const count of [1, 12, 100]) {
+        const world = createWorld(1, emptyConfig());
+        const base = world.bases.green;
+        const units = Array.from({ length: count }, (_, i) =>
+          addUnit(world, "green", base.x + 400, base.y - 100 + i * 2),
+        );
+        const ids = units.map((u) => u.id);
+        // Mais perto do lado direito: é por ele que o destino sai.
+        order(world, ids, base.x + 60, base.y + 10);
+        for (const { order: given } of units) {
+          if (given.kind !== "move" && given.kind !== "attackMove")
+            throw new Error(`ordem inesperada: ${given.kind}`);
+          expect(given.x).toBeGreaterThan(base.x + limit);
+        }
+      }
+    }
+  });
+
+  it("mandado para dentro da própria base, o boneco chega e para", () => {
+    const world = createWorld(1, emptyConfig());
+    const base = world.bases.green;
+    const unit = addUnit(world, "green", base.x - 400, base.y);
+    // O centro exato também vale, e o lado escolhido pode ser o oposto.
+    moveUnits(world, [unit.id], base.x, base.y);
+    for (let i = 0; i < 15 * 60; i++) step(world);
+    expect(unit.order.kind).toBe("idle");
+  });
+
+  it("quem avança para uma base inimiga continua mirando nela", () => {
+    const world = createWorld(1, emptyConfig());
+    const base = world.bases.red;
+    const unit = addUnit(world, "green", base.x - 400, base.y);
+    attackMove(world, [unit.id], base.x, base.y);
+    expect(unit.order).toEqual({ kind: "attackMove", x: base.x, y: base.y });
+    for (let i = 0; i < 6 * 60; i++) step(world);
+    expect(base.hp).toBeLessThan(base.maxHp);
   });
 
   it("ignora ids que não existem", () => {

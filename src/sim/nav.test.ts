@@ -75,8 +75,8 @@ describe("caminho pela cidade", () => {
     });
     const from = world.bases.purple;
     const to = world.bases.gray;
-    const unit = addUnit(world, "purple", from.x + 140, from.y + 140);
-    const goal = { x: to.x - 140, y: to.y - 140 };
+    const unit = addUnit(world, "purple", from.x + 200, from.y + 200);
+    const goal = { x: to.x - 200, y: to.y - 200 };
     moveUnits(world, [unit.id], goal.x, goal.y);
     // Em linha reta seriam ~4700 px; a 80 px/s, sobra tempo para contornar.
     for (let i = 0; i < 60 * 120 && unit.order.kind === "move"; i++) {

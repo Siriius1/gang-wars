@@ -104,8 +104,8 @@ export type GameConfig = {
   };
   base: {
     /**
-     * Lado do quadrado da base. 250 ocupa a praça como os prédios do bairro
-     * ocupam o quarteirão (era 160 e parecia pequena na cidade).
+     * Lado do quadrado da base: o lote inteiro da pintura, com o pátio e a
+     * cerca. Se for menor que a pintura, os bonecos pisam em cima dela.
      */
     size: number;
     hp: number;
@@ -123,8 +123,8 @@ export type GameConfig = {
   };
   archer: {
     /**
-     * Alcance, medido do centro da base. Cresceu junto com a base (300 → 345),
-     * para o arqueiro alcançar a mesma distância além da parede.
+     * Alcance, medido do centro da base. Cresce junto com a base, para o
+     * arqueiro alcançar sempre 220 px além da parede.
      */
     range: number;
     damage: number;
@@ -144,6 +144,14 @@ export type GameConfig = {
     rallyFraction: number;
     /** Inimigos a até esta distância da base fazem a IA defender. */
     defenseRadius: number;
+    /**
+     * Quanta força a IA usa na defesa, em vezes a força da ameaça. Quem está
+     * em casa defende com sobra (4× a força = o dobro de bonecos), porque não
+     * custa nada; do exército que está longe, volta só o que faltar para
+     * vencer com folga pequena.
+     */
+    homeDefense: number;
+    awayDefense: number;
     /** Exército mínimo para atacar, em segundos de produção. */
     minArmySeconds: number;
     /** Com o exército neste tamanho (fração do limite), ataca de qualquer jeito. */
@@ -242,10 +250,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     punchReach: 4,
     punchInterval: 0.5,
   },
-  base: { size: 250, hp: 4000 },
+  base: { size: 350, hp: 4000 },
   pressure: { startSeconds: 900, collapseSeconds: 600 },
-  archer: { range: 345, damage: 10, interval: 1 },
-  economy: { baseBounty: 500, firstAidRadius: 495 },
+  archer: { range: 395, damage: 10, interval: 1 },
+  economy: { baseBounty: 500, firstAidRadius: 545 },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {
@@ -269,8 +277,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     firstAid: [{ price: 70, value: 2 }],
   },
   ai: {
-    rallyFraction: 0.15,
+    rallyFraction: 0.18,
     defenseRadius: 550,
+    homeDefense: 4,
+    awayDefense: 1.2,
     minArmySeconds: 30,
     fullArmy: 0.9,
     battleRadius: 400,

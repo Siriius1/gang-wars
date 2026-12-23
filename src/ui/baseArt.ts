@@ -16,15 +16,16 @@ import { NO_GEAR, type Gear } from "./gear";
 import { shade } from "./sprites";
 
 /**
- * As medidas abaixo valem para uma base de 160 de lado; a pintura cresce na
- * mesma proporção da base do motor (config.base.size), para o prédio pintado
- * cobrir sempre a base de verdade.
+ * As medidas abaixo valem para uma base de 224 de lado; a pintura cresce na
+ * mesma proporção da base do motor (config.base.size). A base é o lote
+ * inteiro, com pátio e cerca (a pintura tem uma borda vazia de uns 3 px),
+ * para ninguém pisar em cima dela.
  */
-const ART_BASE = 160;
+const ART_BASE = 224;
 /** Lado da pintura no mundo. O prédio ocupa a parte de cima; o pátio, a de baixo. */
 const ART_SIZE = 230;
-/** Quanto a pintura começa acima do centro da base (o prédio cobre a base). */
-const ART_TOP = 88;
+/** Quanto a pintura começa acima do centro da base: fica centrada nela. */
+const ART_TOP = ART_SIZE / 2;
 
 /** Um ponto da pintura, em fração do lado (0 a 1). */
 type Spot = readonly [x: number, y: number];
@@ -626,7 +627,7 @@ function drawDamage(
   if (damage > 0.85) {
     ctx.fillStyle = `rgba(255,80,20,${(0.06 + 0.04 * Math.sin(time * 9)).toFixed(3)})`;
     ctx.beginPath();
-    ctx.arc(x, y - 20, 70, 0, Math.PI * 2);
+    ctx.arc(x, y - 47, 70, 0, Math.PI * 2);
     ctx.fill();
   }
 }
