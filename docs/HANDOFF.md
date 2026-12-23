@@ -89,6 +89,25 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 10 mescladas na `main`, mais as correções da câmera na borda (#11), da pausa no Esc com a partida seguindo em segundo plano (#12) e o ajuste fino do equilíbrio (#14). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 11 (ajustes rápidos) na branch `chore/quick-wins`.
 
+Base do tamanho do bairro (pedido do Leo), branch `fix/base-size`:
+
+- Na cidade, a base de 160 parecia pequena perto dos prédios, que ocupam o quarteirão inteiro. Agora tem 250 de lado **no motor** (não só no desenho): se só a pintura crescesse, os bonecos andariam por cima do prédio pintado. A pintura, os efeitos, o arqueiro, as portas e o caminho de quem sai pela porta crescem na mesma proporção (`ART_BASE` em `baseArt.ts`).
+- A base foi para o meio da praça (`baseOffset` 0,31 → 0,30556, ou 1650 px do centro); antes ficava 24 px fora, o que apareceria com a base maior.
+- O arqueiro e o primeiros socorros medem do centro da base, então cresceram 45 (300 → 345 e 450 → 495): continuam alcançando a mesma distância além da parede.
+- A base maior mexeu muito no equilíbrio: Verde 10,9%, Cinza 10,4%, Roxa 33,4%, Vermelha 45,1% (512 partidas). Um teste com o tamanho antigo e o resto igual deu 22 / 24 / 27 / 28, então a causa é o tamanho: base grande favorece os bonecos fortes, e as partidas ficaram mais longas (14 min, eram 10). Reajuste em relação aos números da cidade, mesmas sementes (1001+):
+
+  | Rodada | Verde | Cinza | Roxa  | Vermelha | Resultado (V/C/R/Vm)      |
+  | ------ | ----- | ----- | ----- | -------- | ------------------------- |
+  | base   | 0     | 0     | 0     | 0        | 10,9 / 10,4 / 33,4 / 45,1 |
+  | 1      | +2%   | +2%   | −1%   | −2,5%    | 19,3 / 15,0 / 39,8 / 25,8 |
+  | 2      | +3%   | +4%   | −2,5% | −2,5%    | 22,7 / 16,4 / 28,5 / 32,2 |
+  | 3      | +3%   | +5,5% | −2,5% | −3,2%    | 21,7 / 20,1 / 33,2 / 25,0 |
+  | 4      | +3,5% | +6%   | −3,5% | −3,2%    | 20,1 / 21,7 / 28,1 / 30,1 |
+  | 5      | +4,5% | +7%   | −3,5% | −4%      | 30,3 / 22,9 / 27,3 / 19,3 |
+  | 6      | +4%   | +7,5% | −3,8% | −3,6%    | 27,9 / 22,7 / 24,8 / 24,2 |
+
+  A rodada 6 ficou: Verde 45,66 / 6,899, Cinza 64,47 / 9,727, Roxa 76,26 / 11,439, Vermelha 95,38 / 14,403. Ainda sem a confirmação em 2048 sementes novas (fica para depois).
+
 Entrega 13 (cidade no motor), branch `feat/city-engine`:
 
 - Pedido do Leo: uma cidade normal, inspirada em Tóquio, onde os bonecos andam só nas ruas, nunca em cima dos prédios, e com as bases parecendo parte do bairro. Mais para a frente, os prédios vão ter interação.
