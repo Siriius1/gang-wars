@@ -22,8 +22,6 @@ export type View = {
   down: number;
   /** Quanto os ombros aparecem abertos, de -1 (de costas) a 1 (de frente). */
   open: number;
-  /** Qual arte de cabeça e tronco usar. */
-  art: "side" | "front" | "back" | "backSide";
 };
 
 /** A arte "de lado" já é pintada um pouco virada para a câmera. */
@@ -45,7 +43,6 @@ export function viewAt(index: number): View {
     across: i === 0 ? 1 : Math.max(0, Math.cos(yaw)),
     down: 0.34 * Math.sin(yaw),
     open: Math.sin(body),
-    art: i >= 3 ? "front" : i <= -3 ? "back" : i === -2 ? "backSide" : "side",
   };
 }
 
