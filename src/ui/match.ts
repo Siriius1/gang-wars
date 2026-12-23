@@ -393,11 +393,11 @@ export function createMatch(
       if (course && coach && !playing) {
         if (course.update(camera, selected, seconds)) sound.ui("group");
         if (course.look) {
-          glide = {
-            from: camera,
-            to: framing(course.look, camera, view),
-            t: 0,
-          };
+          const to = framing(course.look, camera, view);
+          // Perto, a câmera desliza; do outro lado do mapa, corta direto:
+          // atravessar a cidade num segundo seria só um borrão.
+          if (Math.hypot(to.x - camera.x, to.y - camera.y) > 1800) camera = to;
+          else glide = { from: camera, to, t: 0 };
           course.look = null;
         }
         if (course.lesson) {

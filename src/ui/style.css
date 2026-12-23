@@ -1141,7 +1141,8 @@ body:has(.title-screen) .sound-panel {
 
 /* O botão no canto da tela inicial. */
 .corner {
-  position: absolute;
+  position: fixed;
+  z-index: 1;
   top: 14px;
   left: 14px;
   display: flex;
@@ -1422,7 +1423,8 @@ body:has(.title-screen) .sound-panel {
   z-index: 1;
   width: min(820px, calc(100vw - 32px));
   box-sizing: border-box;
-  transform: translateX(-50%);
+  --shift: -50%;
+  transform: translateX(var(--shift));
   border: 1px solid color-mix(in srgb, var(--gang) 60%, transparent);
   border-radius: 20px;
   background:
@@ -1451,7 +1453,7 @@ body:has(.title-screen) .sound-panel {
 @keyframes coach-in {
   from {
     opacity: 0;
-    transform: translate(-50%, 34px) scale(0.97);
+    transform: translate(var(--shift), 34px) scale(0.97);
   }
 }
 
@@ -1780,7 +1782,17 @@ body:has(.title-screen) .sound-panel {
   color: #d3d8e4;
 }
 
-@media (max-width: 760px) {
+/* Sem espaço no meio, o cartão encosta na esquerda e livra o minimapa. */
+@media (max-width: 1390px) {
+  .coach {
+    --shift: 0%;
+    right: calc(clamp(110px, 22vmin, 200px) + 90px);
+    left: 16px;
+    width: auto;
+  }
+}
+
+@media (max-width: 1000px) {
   .coach-row {
     grid-template-columns: 1fr auto;
     padding: 12px 14px;
