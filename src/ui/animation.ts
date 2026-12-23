@@ -7,6 +7,7 @@ import type { GameEvent, GangId, Vec, World } from "../sim/types";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { doorCount } from "./baseArt";
 import type { Move } from "./fighter";
+import { settle, turnToward } from "./heading";
 import { STRIKE_SECONDS, STRIKES } from "./pose";
 
 /** Um movimento e o ponto dele: o que o drawFighter precisa saber. */
@@ -15,8 +16,12 @@ export type Motion = { move: Move; t: number };
 export type UnitLook = {
   /** Ângulo para onde o boneco olha, em radianos. */
   facing: number;
-  /** Lado para onde a arte olha (−1 a 1), suavizado: o boneco vira, não pisca. */
-  side: number;
+  /** Direção escolhida (uma das 8) e a do desenho, que vira até chegar nela. */
+  target: number;
+  heading: number;
+  /** Quanto o corpo pende por inércia: para a frente na largada, para trás na
+   * freada e para dentro na curva. Positivo = para a direita da tela. */
+  sway: number;
   /** Distância andada, para animar as pernas, e quanto andou neste passo. */
   walked: number;
   stepped: number;
@@ -37,6 +42,8 @@ export type UnitLook = {
 
 /** Pixels andados por ciclo da corrida: duas passadas do tamanho da perna. */
 export const RUN_CYCLE = 42;
+/** O mesmo para o andar devagar, de passada mais curta. */
+export const WALK_CYCLE = 27;
 /** Passos de um golpe inteiro (o intervalo entre socos do motor). */
 const STRIKE_STEPS = STRIKE_SECONDS * STEPS_PER_SECOND;
 const HURT_STEPS = 15;
@@ -114,8 +121,13 @@ export class Animations {
       }
       const dx = unit.x - before.x;
       const dy = unit.y - before.y;
-      look.vx += (dx - look.vx) * 0.22;
+      const ax = (dx - look.vx) * 0.22;
+      look.vx += ax;
       look.vy += (dy - look.vy) * 0.22;
+      // A inércia: o corpo pende para onde acelera e volta aos poucos.
+      const pull = Math.max(-MAX_SWAY, Math.min(MAX_SWAY, ax * 2.2));
+      look.sway += (pull - look.sway) * 0.16;
+      if (Math.abs(look.sway) < 0.004) look.sway = 0;
       look.stepped = Math.hypot(dx, dy);
       look.walked += look.stepped;
     }
@@ -139,7 +151,10 @@ export class Animations {
     const speed = Math.hypot(look.vx, look.vy);
     // Começa a correr com mais velocidade do que precisa para continuar: na
     // fronteira, um valor só faria o boneco piscar entre os dois.
-    const running = speed > (look.move === "run" ? 0.35 : 0.6);
+    const moving = look.move === "run" || look.move === "walk";
+    const running = speed > (moving ? 0.22 : 0.45);
+    // Na fila ou empurrado pela multidão, anda; com a rua livre, corre.
+    const fast = speed > (look.move === "run" ? 0.72 : 0.95);
     const punched = now - look.punchTick;
     const hurt = now - look.hurtTick;
     let move: Move;
@@ -151,7 +166,7 @@ export class Animations {
           ? "hurt"
           : (`strike${(look.strike + STRIKES - 1) % STRIKES}` as Move);
     } else if (hurt < HURT_STEPS && !running) move = "hurt";
-    else if (running) move = "run";
+    else if (running) move = fast ? "run" : "walk";
     else if (Math.min(punched, hurt) < GUARD_STEPS) move = "guard";
     else move = "idle";
 
@@ -159,16 +174,18 @@ export class Animations {
       // Os golpes já saem da guarda e estalam na hora: não têm passagem.
       const snap = move.startsWith("strike") && look.move.startsWith("strike");
       look.before = snap ? null : this.motionAt(look, id, now);
+      // Entre andar e correr, o passo continua do mesmo ponto do ciclo.
+      if (moving && (move === "run" || move === "walk") && look.before) {
+        const cycle = move === "run" ? RUN_CYCLE : WALK_CYCLE;
+        look.walked = (look.before.t - id * 0.31) * cycle;
+      }
       look.move = move;
       look.since = now;
     }
-    if (move === "run") look.facing = Math.atan2(look.vy, look.vx);
-    // Indo quase reto para cima ou para baixo, mantém o lado em que estava.
-    const c = Math.cos(look.facing);
-    const wanted =
-      Math.abs(c) < 0.18 ? Math.sign(look.side) || 1 : Math.sign(c);
-    const turn = wanted - look.side;
-    look.side += Math.max(-TURN_SPEED, Math.min(TURN_SPEED, turn));
+    if (move === "run" || move === "walk")
+      look.facing = Math.atan2(look.vy, look.vx);
+    look.target = champion ? FRONT : settle(look.facing, look.target);
+    look.heading = turnToward(look.heading, look.target);
   }
 
   /** O movimento do boneco no instante now (em passos, com fração). */
@@ -176,11 +193,13 @@ export class Animations {
     const seconds = now / STEPS_PER_SECOND;
     const { move } = look;
     switch (move) {
-      case "run": {
+      case "run":
+      case "walk": {
         // O desenho cai entre dois passos do motor: desconta o que falta.
         const alpha = now - Math.floor(now);
         const walked = look.walked - look.stepped * (1 - alpha);
-        return { move, t: walked / RUN_CYCLE + id * 0.31 };
+        const cycle = move === "run" ? RUN_CYCLE : WALK_CYCLE;
+        return { move, t: walked / cycle + id * 0.31 };
       }
       case "idle":
         return { move, t: seconds / 2.9 + id * 0.37 };
@@ -304,10 +323,12 @@ export class Animations {
       const facing = unit
         ? Math.atan2(world.map.center - unit.y, world.map.center - unit.x)
         : 0;
-      const side = Math.cos(facing) >= 0 ? 1 : -1;
+      const heading = settle(facing, Infinity);
       look = {
         facing,
-        side,
+        target: heading,
+        heading,
+        sway: 0,
         walked: 0,
         stepped: 0,
         vx: 0,
@@ -326,5 +347,7 @@ export class Animations {
   }
 }
 
-/** Por passo: quanto o boneco gira ao trocar de lado (~8 passos). */
-const TURN_SPEED = 0.26;
+/** De frente para a câmera: é como a gangue vencedora comemora. */
+const FRONT = Math.PI / 2;
+/** O máximo que o corpo pende, em largura por altura. */
+const MAX_SWAY = 0.2;

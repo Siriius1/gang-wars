@@ -29,6 +29,7 @@ import {
   softBall,
 } from "./effectsArt";
 import { drawFighter, fightersReady } from "./fighter";
+import { settle } from "./heading";
 import { drawFlyingArrow } from "./archer";
 import { gearOf, type Gear } from "./gear";
 import { STEPS_PER_SECOND } from "../sim/world";
@@ -345,7 +346,8 @@ function drawActors(
         gear,
         "run",
         exit.walked / RUN_CYCLE + unit.id * 0.31,
-        Math.cos(exit.facing) >= -0.1 ? 1 : -1,
+        settle(exit.facing, Infinity),
+        0,
         pixels,
       );
       ctx.globalAlpha = 1;
@@ -408,7 +410,18 @@ function drawStreetUnit(
   const { animations } = frame;
   const { gang, id } = unit;
   const pose = ({ move, t }: Motion): void =>
-    drawFighter(ctx, x, feet, gang, gear, move, t, look.side, pixels);
+    drawFighter(
+      ctx,
+      x,
+      feet,
+      gang,
+      gear,
+      move,
+      t,
+      look.heading,
+      look.sway,
+      pixels,
+    );
   const motion = animations.motionAt(look, id, now);
   const blend = animations.blendAt(look, now);
   if (look.before && blend > 0) {

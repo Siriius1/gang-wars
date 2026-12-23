@@ -112,6 +112,35 @@ export function runPose(phase: number): Pose {
   };
 }
 
+// Andando devagar (na fila, contornando gente): passada curta, o pé quase
+// não sai do chão e o tronco fica em pé.
+const WALK_HIP = [0.4, 0.28, 0.06, -0.18, -0.34, -0.12, 0.26, 0.46];
+const WALK_KNEE = [0.06, 0.2, 0.14, 0.1, 0.34, 0.82, 0.7, 0.24];
+const WALK_FOOT = [0.24, 0.02, 0, -0.08, -0.42, -0.4, -0.04, 0.24];
+
+export function walkPose(phase: number): Pose {
+  const other = phase + 0.5;
+  const swing = Math.cos(phase * Math.PI * 2);
+  const beat = Math.cos(phase * Math.PI * 4);
+  return {
+    lean: 0.07 + 0.015 * beat,
+    head: -0.03 - 0.015 * beat,
+    hipN: loop(WALK_HIP, phase),
+    kneeN: loop(WALK_KNEE, phase),
+    footN: loop(WALK_FOOT, phase),
+    hipF: loop(WALK_HIP, other),
+    kneeF: loop(WALK_KNEE, other),
+    footF: loop(WALK_FOOT, other),
+    armN: -0.04 - 0.42 * swing,
+    elbowN: 0.5 - 0.16 * swing,
+    armF: -0.04 + 0.42 * swing,
+    elbowF: 0.5 + 0.16 * swing,
+    dx: 0,
+    dy: 0,
+    spin: 0,
+  };
+}
+
 /** Parado: respira e troca o peso de perna. */
 export function idlePose(phase: number): Pose {
   const breath = Math.sin(phase * Math.PI * 2);
