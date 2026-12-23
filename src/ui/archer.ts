@@ -1,5 +1,5 @@
-// O arqueiro do telhado de cada base: o mesmo boneco recortado da gangue
-// (rig.ts), com os braços posicionados para atirar. O braço da frente segura
+// O arqueiro do telhado de cada base: o mesmo esqueleto dos bonecos da rua
+// (fighter.ts), com os braços posicionados para atirar. O braço da frente segura
 // o arco apontado para o alvo; o de trás puxa a corda, solta e vai buscar a
 // próxima flecha na aljava das costas.
 //
@@ -9,13 +9,21 @@
 
 import type { GangId } from "../sim/types";
 import { ARROW_FLIGHT } from "./effects";
-import { dressedParts, NO_GEAR, type Gear } from "./gear";
+import { NO_GEAR, type Gear } from "./gear";
 import { GANG_STYLE, OUTLINE } from "./palette";
-import { PART_ORDER, type Point } from "./rig";
-import { drawArcher, shade, unitRig } from "./sprites";
+import {
+  ARM_LENGTH,
+  drawPose,
+  shoulders,
+  solveArm,
+  STANDING,
+  type Joint as Point,
+} from "./fighter";
+import type { Pose } from "./pose";
+import { drawGround, shade } from "./sprites";
 
 /** Altura do arqueiro no mundo: um pouco maior que os bonecos da rua. */
-const HEIGHT = 30;
+const HEIGHT = 42;
 
 // Tempos do ciclo, em segundos depois do disparo.
 /** A corda vibra e o arco dá um tranco. */
@@ -114,14 +122,9 @@ export function drawRoofArcher(
   time: number,
   gear: Gear = NO_GEAR,
 ): void {
-  const rig = unitRig(gang);
-  if (!rig) {
-    drawArcher(ctx, x, y - 9, GANG_STYLE[gang], aim);
-    return;
-  }
   const style = GANG_STYLE[gang];
   const motion = archerMotion(since);
-  // A arte olha para a direita; espelha quando o alvo está à esquerda.
+  // O esqueleto olha para a direita; espelha quando o alvo está à esquerda.
   const side = Math.cos(aim) >= 0 ? 1 : -1;
   let local = side > 0 ? aim : Math.PI - aim;
   if (local > Math.PI) local -= Math.PI * 2;
@@ -135,149 +138,94 @@ export function drawRoofArcher(
   // Perpendicular ao tiro: a direção do arco.
   const across = { x: -dir.y, y: dir.x };
 
-  // Sombra e disco da cor da gangue nos pés, como nos bonecos da rua: sem
-  // ele, o arqueiro cinza some no telhado cinza.
-  ctx.fillStyle = "rgba(0,0,0,0.4)";
-  ctx.beginPath();
-  ctx.ellipse(x, y + 1.5, 11, 4.4, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = style.main;
-  ctx.strokeStyle = style.dark;
-  ctx.lineWidth = 1.2;
-  ctx.globalAlpha = 0.85;
-  ctx.beginPath();
-  ctx.ellipse(x, y, 9, 3.8, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.globalAlpha = 1;
+  drawGround(ctx, x, y - 1, gang, 1.15);
 
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(side, 1);
-  const k = HEIGHT / rig.h;
-  ctx.scale(k, k);
-  ctx.translate(-rig.w / 2, -rig.h);
-  // Daqui em diante, tudo em pixels da imagem do boneco.
-  const H = rig.h;
-
-  // Braço da frente: segura o arco, apontado.
-  const shoulderR = rig.pivots.armR;
-  const handR = rig.hands.armR;
-  const lengthR = Math.hypot(handR.x - shoulderR.x, handR.y - shoulderR.y);
-  const baseR = Math.atan2(handR.y - shoulderR.y, handR.x - shoulderR.x);
-  const grip = {
-    x: shoulderR.x + Math.cos(armAim) * lengthR,
-    y: shoulderR.y + Math.sin(armAim) * lengthR,
-  };
-
-  // Arco: pontas um pouco para trás da mão, barriga para a frente.
-  const bow = H * 0.5;
-  const tipA = {
-    x: grip.x + across.x * bow * 0.5 - dir.x * bow * 0.1,
-    y: grip.y + across.y * bow * 0.5 - dir.y * bow * 0.1,
-  };
-  const tipB = {
-    x: grip.x - across.x * bow * 0.5 - dir.x * bow * 0.1,
-    y: grip.y - across.y * bow * 0.5 - dir.y * bow * 0.1,
-  };
-
-  // Mão de trás: na corda (puxando), indo à aljava ou voltando dela.
-  const shoulderL = rig.pivots.armL;
-  const handL = rig.hands.armL;
-  const lengthL = Math.hypot(handL.x - shoulderL.x, handL.y - shoulderL.y);
-  const baseL = Math.atan2(handL.y - shoulderL.y, handL.x - shoulderL.x);
+  // Tudo daqui em diante em unidades do esqueleto, a partir da cintura.
+  const H = STANDING;
+  const lean = 0.05 - 0.1 * motion.draw;
+  const breath = Math.sin(time * 2.1) * 0.02;
+  const { near, far } = shoulders(lean);
+  const reach = ARM_LENGTH * 0.96;
+  const grip = { x: far.x + dir.x * reach, y: far.y + dir.y * reach };
+  const bow = H * 0.62;
   const brace = bow * 0.2;
-  const nockPoint = {
-    x: grip.x - dir.x * (brace + motion.draw * bow * 0.5),
-    y: grip.y - dir.y * (brace + motion.draw * bow * 0.5),
+  const pull = brace + motion.draw * bow * 0.42;
+  const nock = { x: grip.x - dir.x * pull, y: grip.y - dir.y * pull };
+  // Mão de trás: na corda, a caminho da aljava ou voltando dela.
+  const quiver = { x: near.x - H * 0.03, y: near.y - H * 0.14 };
+  const wanted = {
+    x: nock.x + (quiver.x - nock.x) * motion.reach - motion.snap * 60,
+    y: nock.y + (quiver.y - nock.y) * motion.reach,
   };
-  const toString = Math.atan2(
-    nockPoint.y - shoulderL.y,
-    nockPoint.x - shoulderL.x,
-  );
-  // A aljava fica nas costas, acima do ombro de trás.
-  const quiver = { x: shoulderL.x - H * 0.06, y: shoulderL.y - H * 0.2 };
-  const toQuiver = Math.atan2(quiver.y - shoulderL.y, quiver.x - shoulderL.x);
-  let backAngle = toString + angleDelta(toString, toQuiver) * motion.reach;
-  // Logo depois de soltar, a mão segue para trás.
-  backAngle -= motion.snap * 0.5;
-  const hand = {
-    x: shoulderL.x + Math.cos(backAngle) * lengthL,
-    y: shoulderL.y + Math.sin(backAngle) * lengthL,
+  const back = solveArm(near, wanted);
+
+  const pose: Pose = {
+    lean,
+    head: 0.04 + breath + (local < 0 ? local * 0.25 : local * 0.15),
+    hipN: -0.34,
+    kneeN: 0.12,
+    footN: 0,
+    hipF: 0.4,
+    kneeF: 0.16,
+    footF: 0,
+    armN: back.upper,
+    elbowN: back.elbow,
+    armF: Math.PI / 2 - armAim,
+    elbowF: 0.04,
+    dx: 0,
+    dy: 0,
+    spin: 0,
   };
 
-  drawQuiver(ctx, shoulderL, H, style.main);
+  const pixels = Math.abs(ctx.getTransform().a);
+  drawPose(ctx, x, y, gang, gear, pose, side, HEIGHT, pixels, (body) => {
+    const hold = body.handF;
+    const hand = body.handN;
+    const tipA = {
+      x: hold.x + across.x * bow * 0.5 - dir.x * bow * 0.1,
+      y: hold.y + across.y * bow * 0.5 - dir.y * bow * 0.1,
+    };
+    const tipB = {
+      x: hold.x - across.x * bow * 0.5 - dir.x * bow * 0.1,
+      y: hold.y - across.y * bow * 0.5 - dir.y * bow * 0.1,
+    };
+    drawQuiver(ctx, body.shoulderN, H, style.main);
 
-  const parts = dressedParts(gang, rig, gear);
-  const angles: Record<string, number> = {
-    torso: 0,
-    legL: 0,
-    legR: 0,
-    armL: backAngle - baseL,
-    armR: armAim - baseR,
-  };
-  for (const name of PART_ORDER) {
-    const pivot = rig.pivots[name];
-    const angle = angles[name] ?? 0;
-    if (angle === 0) {
-      ctx.drawImage(parts[name], 0, 0);
-      continue;
+    // Corda: presa na mão quando puxa; solta, vibra no meio.
+    const shiver = Math.sin(since * 120) * motion.snap * bow * 0.08;
+    const middle = motion.nocked
+      ? hand
+      : {
+          x: (tipA.x + tipB.x) / 2 - dir.x * shiver,
+          y: (tipA.y + tipB.y) / 2 - dir.y * shiver,
+        };
+    ctx.strokeStyle = "rgba(245,245,235,0.95)";
+    ctx.lineWidth = H * 0.012;
+    ctx.beginPath();
+    ctx.moveTo(tipA.x, tipA.y);
+    ctx.lineTo(middle.x, middle.y);
+    ctx.lineTo(tipB.x, tipB.y);
+    ctx.stroke();
+
+    if (motion.nocked) {
+      // Flecha encaixada: da mão até passar do arco.
+      const ax = hold.x - hand.x;
+      const ay = hold.y - hand.y;
+      const al = Math.hypot(ax, ay) || 1;
+      drawArrow(ctx, hand, { x: ax / al, y: ay / al }, H * 0.5, H, style.main);
+    } else if (motion.holding) {
+      // Voltando da aljava com a flecha na mão, de ponta para cima.
+      drawArrow(
+        ctx,
+        { x: hand.x - H * 0.05, y: hand.y + H * 0.12 },
+        { x: 0.35, y: -0.94 },
+        H * 0.4,
+        H,
+        style.main,
+      );
     }
-    ctx.save();
-    ctx.translate(pivot.x, pivot.y);
-    ctx.rotate(angle);
-    ctx.drawImage(parts[name], -pivot.x, -pivot.y);
-    ctx.restore();
-  }
-
-  // Corda: presa na mão quando puxa; solta, vibra no meio.
-  const onString = motion.nocked;
-  const middle = onString
-    ? hand
-    : {
-        x:
-          (tipA.x + tipB.x) / 2 -
-          dir.x * Math.sin(since * 120) * motion.snap * bow * 0.08,
-        y:
-          (tipA.y + tipB.y) / 2 -
-          dir.y * Math.sin(since * 120) * motion.snap * bow * 0.08,
-      };
-  ctx.strokeStyle = "rgba(235,235,225,0.9)";
-  ctx.lineWidth = H * 0.012;
-  ctx.beginPath();
-  ctx.moveTo(tipA.x, tipA.y);
-  ctx.lineTo(middle.x, middle.y);
-  ctx.lineTo(tipB.x, tipB.y);
-  ctx.stroke();
-
-  if (onString) {
-    // Flecha encaixada: da mão até passar do arco, apoiada na empunhadura.
-    const ax = grip.x - hand.x;
-    const ay = grip.y - hand.y;
-    const al = Math.hypot(ax, ay) || 1;
-    drawArrow(ctx, hand, { x: ax / al, y: ay / al }, H * 0.6, H, style.main);
-  } else if (motion.holding) {
-    // Voltando da aljava com a flecha na mão, de ponta para cima.
-    drawArrow(
-      ctx,
-      { x: hand.x - H * 0.05, y: hand.y + H * 0.12 },
-      { x: 0.35, y: -1 },
-      H * 0.42,
-      H,
-      style.main,
-    );
-  }
-
-  drawBow(ctx, grip, tipA, tipB, dir, bow, H, style.main);
-  ctx.restore();
-}
-
-/** Diferença entre dois ângulos, pelo caminho mais curto. */
-function angleDelta(from: number, to: number): number {
-  let d = to - from;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
+    drawBow(ctx, hold, tipA, tipB, dir, bow, H, style.main);
+  });
 }
 
 /** Aljava de couro atravessada nas costas, com as penas aparecendo. */
@@ -520,7 +468,7 @@ export function drawFlyingArrow(
     { x: pos.x - dir.x * length * 0.6, y: pos.y - dir.y * length * 0.6 },
     dir,
     length,
-    30,
+    34,
     GANG_STYLE[effect.gang].main,
   );
 }

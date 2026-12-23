@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- Colete -->
-  <path d="M20 8 L28 8 L32 16 L36 8 L44 8 L48 20 L52 24 L52 56 L12 56 L12 24 L16 20 Z" fill="#5b6b3a" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <rect x="16" y="30" width="13" height="11" rx="2" fill="#4a582e" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <rect x="35" y="30" width="13" height="11" rx="2" fill="#4a582e" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <rect x="16" y="44" width="32" height="8" rx="2" fill="#3e4a26" stroke="#15171c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M18 34 L27 34 M37 34 L46 34" stroke="#8a9a5e" stroke-width="2" stroke-linecap="round"/>
-  <path d="M26 21 L38 21" stroke="#8a9a5e" stroke-width="3" stroke-linecap="round"/>
-</svg>

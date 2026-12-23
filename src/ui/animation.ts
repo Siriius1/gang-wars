@@ -2,25 +2,52 @@
 // caminhada está e quando deu o último soco. O motor não sabe nada disso;
 // a tela deduz comparando posições entre passos e lendo os eventos.
 
+import { GANG_IDS } from "../sim/config";
 import type { GameEvent, GangId, Vec, World } from "../sim/types";
+import { STEPS_PER_SECOND } from "../sim/world";
 import { doorCount } from "./baseArt";
+import type { Move } from "./fighter";
+import { STRIKE_SECONDS, STRIKES } from "./pose";
+
+/** Um movimento e o ponto dele: o que o drawFighter precisa saber. */
+export type Motion = { move: Move; t: number };
 
 export type UnitLook = {
   /** Ângulo para onde o boneco olha, em radianos. */
   facing: number;
-  /** Distância andada, para animar as pernas. */
-  walked: number;
-  moving: boolean;
-  /** Tamanho da passada (0 parado, 1 andando), suavizado entre passos. */
-  stride: number;
   /** Lado para onde a arte olha (−1 a 1), suavizado: o boneco vira, não pisca. */
   side: number;
-  /** Passo do último soco, ou -Infinity. */
+  /** Distância andada, para animar as pernas, e quanto andou neste passo. */
+  walked: number;
+  stepped: number;
+  /** Velocidade suavizada, em pixels por passo: um empurrão não vira corrida. */
+  vx: number;
+  vy: number;
+  /** O movimento atual e desde quando. */
+  move: Move;
+  since: number;
+  /** O movimento de antes, congelado, para passar de um ao outro sem salto. */
+  before: Motion | null;
+  /** Passo do último soco dado e do último golpe tomado, ou -Infinity. */
   punchTick: number;
+  hurtTick: number;
+  /** Qual golpe do combo é o próximo. */
+  strike: number;
 };
 
-/** Quanto dura a animação do soco, em passos. */
-export const PUNCH_STEPS = 10;
+/** Pixels andados por ciclo da corrida: duas passadas do tamanho da perna. */
+export const RUN_CYCLE = 42;
+/** Passos de um golpe inteiro (o intervalo entre socos do motor). */
+const STRIKE_STEPS = STRIKE_SECONDS * STEPS_PER_SECOND;
+const HURT_STEPS = 15;
+/** Passos do clarão branco em quem tomou o golpe. */
+export const FLASH_STEPS = 6;
+/** Quanto tempo depois da última pancada o boneco ainda fica em guarda. */
+const GUARD_STEPS = 100;
+/** Passos da passagem de um movimento para outro. */
+const BLEND_STEPS = 7;
+/** Passos do brilho de quem ganhou um item novo da loja. */
+export const POWER_UP_STEPS = 60;
 
 // Saída pela porta: quando um boneco nasce, a porta da base abre, ele
 // aparece na soleira e anda até o ponto onde o motor o colocou. É só
@@ -52,6 +79,16 @@ export class Animations {
   readonly previous = new Map<number, Vec>();
   /** Bonecos que ainda estão saindo pela porta. */
   readonly spawns = new Map<number, Spawn>();
+  /** Quando cada gangue vestiu o último item (o brilho sai daí). */
+  readonly powerUps = new Map<GangId, number>();
+  /** Quando cada base tomou o último golpe (alarme no minimapa). */
+  readonly baseHits = new Map<GangId, number>();
+  private readonly gearLevels = new Map<GangId, number>();
+  /**
+   * O relógio do desenho, em passos: igual ao do motor durante a partida, mas
+   * segue contando depois do fim, para a comemoração não congelar.
+   */
+  tick = 0;
   /** Último nascimento por porta ("gangue:porta" → passo). */
   private readonly doorTicks = new Map<string, number>();
 
@@ -65,6 +102,7 @@ export class Animations {
 
   /** Chamar logo depois de step(): atualiza olhar, pernas e socos. */
   afterStep(world: World): void {
+    this.tick = world.finished ? this.tick + 1 : world.tick;
     for (const unit of world.units.values()) {
       const look = this.lookOf(unit.id, world);
       const before = this.previous.get(unit.id);
@@ -76,16 +114,103 @@ export class Animations {
       }
       const dx = unit.x - before.x;
       const dy = unit.y - before.y;
-      const moved = Math.hypot(dx, dy);
-      // Só conta como andar se moveu de verdade, e não só um empurrãozinho.
-      look.moving = moved > 0.3;
-      if (look.moving) {
-        look.walked += moved;
-        look.facing = Math.atan2(dy, dx);
-      }
+      look.vx += (dx - look.vx) * 0.22;
+      look.vy += (dy - look.vy) * 0.22;
+      look.stepped = Math.hypot(dx, dy);
+      look.walked += look.stepped;
     }
     this.applyEvents(world, world.events);
-    for (const look of this.units.values()) easeLook(look);
+    this.notePowerUps(world);
+    for (const [id, look] of this.units) {
+      const unit = world.units.get(id);
+      if (!unit) continue;
+      const champion = world.finished && world.winner === unit.gang;
+      this.choose(look, id, this.tick, champion);
+    }
+  }
+
+  /** Decide o movimento do boneco neste passo e para onde ele olha. */
+  private choose(
+    look: UnitLook,
+    id: number,
+    now: number,
+    champion: boolean,
+  ): void {
+    const speed = Math.hypot(look.vx, look.vy);
+    // Começa a correr com mais velocidade do que precisa para continuar: na
+    // fronteira, um valor só faria o boneco piscar entre os dois.
+    const running = speed > (look.move === "run" ? 0.35 : 0.6);
+    const punched = now - look.punchTick;
+    const hurt = now - look.hurtTick;
+    let move: Move;
+    if (champion) move = "cheer";
+    else if (punched < STRIKE_STEPS && !(running && punched > 12)) {
+      // Tomar um golpe interrompe a volta do soco, mas não o soco em si.
+      move =
+        hurt < HURT_STEPS && punched > 12 && hurt < punched
+          ? "hurt"
+          : (`strike${(look.strike + STRIKES - 1) % STRIKES}` as Move);
+    } else if (hurt < HURT_STEPS && !running) move = "hurt";
+    else if (running) move = "run";
+    else if (Math.min(punched, hurt) < GUARD_STEPS) move = "guard";
+    else move = "idle";
+
+    if (move !== look.move) {
+      // Os golpes já saem da guarda e estalam na hora: não têm passagem.
+      const snap = move.startsWith("strike") && look.move.startsWith("strike");
+      look.before = snap ? null : this.motionAt(look, id, now);
+      look.move = move;
+      look.since = now;
+    }
+    if (move === "run") look.facing = Math.atan2(look.vy, look.vx);
+    // Indo quase reto para cima ou para baixo, mantém o lado em que estava.
+    const c = Math.cos(look.facing);
+    const wanted =
+      Math.abs(c) < 0.18 ? Math.sign(look.side) || 1 : Math.sign(c);
+    const turn = wanted - look.side;
+    look.side += Math.max(-TURN_SPEED, Math.min(TURN_SPEED, turn));
+  }
+
+  /** O movimento do boneco no instante now (em passos, com fração). */
+  motionAt(look: UnitLook, id: number, now: number): Motion {
+    const seconds = now / STEPS_PER_SECOND;
+    const { move } = look;
+    switch (move) {
+      case "run": {
+        // O desenho cai entre dois passos do motor: desconta o que falta.
+        const alpha = now - Math.floor(now);
+        const walked = look.walked - look.stepped * (1 - alpha);
+        return { move, t: walked / RUN_CYCLE + id * 0.31 };
+      }
+      case "idle":
+        return { move, t: seconds / 2.9 + id * 0.37 };
+      case "guard":
+        return { move, t: seconds / 0.8 + id * 0.37 };
+      case "cheer":
+        return { move, t: seconds / 0.7 + id * 0.23 };
+      case "hurt":
+        return { move, t: (now - look.hurtTick) / HURT_STEPS };
+      default:
+        return { move, t: (now - look.punchTick) / STRIKE_STEPS };
+    }
+  }
+
+  /** Quanto falta da passagem do movimento anterior (1 = começou agora). */
+  blendAt(look: UnitLook, now: number): number {
+    if (!look.before) return 0;
+    return Math.max(0, 1 - (now - look.since) / BLEND_STEPS);
+  }
+
+  /** Item novo da loja: a gangue inteira brilha. */
+  private notePowerUps(world: World): void {
+    for (const gang of GANG_IDS) {
+      const { attack, defense, speed } = world.upgrades[gang];
+      const total = attack + defense + speed;
+      if (total > (this.gearLevels.get(gang) ?? 0)) {
+        this.powerUps.set(gang, world.tick);
+      }
+      this.gearLevels.set(gang, total);
+    }
   }
 
   /** Quanto a porta está aberta (0 a 1) no instante now (em passos). */
@@ -128,6 +253,7 @@ export class Animations {
           if (!attacker) break;
           const look = this.lookOf(attacker.id, world);
           look.punchTick = world.tick;
+          look.strike = (look.strike + 1) % STRIKES;
           const target =
             event.target.kind === "unit"
               ? world.units.get(event.target.id)
@@ -138,11 +264,15 @@ export class Animations {
               target.x - attacker.x,
             );
           }
+          if (event.target.kind === "unit")
+            this.noteHurt(event.target.id, world);
+          else this.baseHits.set(event.target.gang, world.tick);
           break;
         }
         case "arrow": {
           const target = world.units.get(event.targetId);
           const base = world.bases[event.from];
+          this.noteHurt(event.targetId, world);
           this.archerShots.set(event.from, world.tick);
           if (target) {
             this.archers.set(
@@ -162,6 +292,10 @@ export class Animations {
     }
   }
 
+  private noteHurt(id: number, world: World): void {
+    if (world.units.has(id)) this.lookOf(id, world).hurtTick = world.tick;
+  }
+
   private lookOf(id: number, world: World): UnitLook {
     let look = this.units.get(id);
     if (!look) {
@@ -173,11 +307,18 @@ export class Animations {
       const side = Math.cos(facing) >= 0 ? 1 : -1;
       look = {
         facing,
-        walked: 0,
-        moving: false,
-        stride: 0,
         side,
+        walked: 0,
+        stepped: 0,
+        vx: 0,
+        vy: 0,
+        move: "idle",
+        since: -Infinity,
+        before: null,
         punchTick: -Infinity,
+        hurtTick: -Infinity,
+        // Cada boneco começa o combo num golpe diferente.
+        strike: id % STRIKES,
       };
       this.units.set(id, look);
     }
@@ -185,18 +326,5 @@ export class Animations {
   }
 }
 
-/** Por passo do motor: quanto a passada cresce ao andar e diminui ao parar. */
-const STRIDE_UP = 0.18;
-const STRIDE_DOWN = 0.12;
-/** Por passo: quanto o boneco gira ao trocar de lado (~6 passos, 0,1 s). */
-const TURN_SPEED = 0.34;
-
-/** Aproxima passada e lado do alvo aos poucos, a cada passo do motor. */
-function easeLook(look: UnitLook): void {
-  const stride = look.moving ? 1 : 0;
-  look.stride +=
-    (stride - look.stride) * (look.moving ? STRIDE_UP : STRIDE_DOWN);
-  const side = Math.cos(look.facing) >= 0 ? 1 : -1;
-  const turn = side - look.side;
-  look.side += Math.max(-TURN_SPEED, Math.min(TURN_SPEED, turn));
-}
+/** Por passo: quanto o boneco gira ao trocar de lado (~8 passos). */
+const TURN_SPEED = 0.26;

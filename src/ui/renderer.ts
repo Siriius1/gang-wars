@@ -5,31 +5,48 @@
 // menus ficam no menu.ts, em HTML por cima do canvas.
 
 import { GANG_IDS } from "../sim/config";
+import { TILE } from "../sim/city";
 import type { Base, GangId, Unit, Vec, World } from "../sim/types";
 import {
   EXIT_DELAY,
   EXIT_SPEED,
-  PUNCH_STEPS,
+  FLASH_STEPS,
+  POWER_UP_STEPS,
+  RUN_CYCLE,
   type Animations,
+  type Motion,
+  type UnitLook,
 } from "./animation";
 import { visibleBounds, type Camera, type View } from "./camera";
-import { progress, type Effects } from "./effects";
+import { progress, type Effect, type Effects } from "./effects";
+import {
+  drawCollapse,
+  drawConfetti,
+  drawHit,
+  drawKo,
+  drawPowerUp,
+  koGround,
+  softBall,
+} from "./effectsArt";
+import { drawFighter, fightersReady } from "./fighter";
 import { drawFlyingArrow } from "./archer";
-import { gearOf } from "./gear";
+import { gearOf, type Gear } from "./gear";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
 import { logoImage } from "./emblems";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
-import { doorCount, drawBase, exitPath } from "./baseArt";
+import { doorCount, drawBase, drawRuins, exitPath } from "./baseArt";
 import {
   createCityPainter,
   octagonPath,
   plazaAround,
+  SEA_COLOR,
   type CityPainter,
 } from "./cityArt";
-import { drawRubble, drawUnit } from "./sprites";
+import { drawProp, propBox, type Prop } from "./cityDecor";
+import { drawDot, drawRubble } from "./sprites";
 
 export type Frame = {
   world: World;
@@ -42,8 +59,6 @@ export type Frame = {
   /** Gangue do jogador, ou null quando ele só assiste (?watch). */
   player: GangId | null;
   text: Strings;
-  /** Painel, minimapa e contagem de seleção (o fundo do menu não mostra). */
-  hud: boolean;
   /** Bonecos do jogador selecionados. */
   selected: ReadonlySet<number>;
   /** Retângulo de seleção sendo arrastado, no mundo. */
@@ -53,10 +68,26 @@ export type Frame = {
 };
 
 /** Abaixo deste zoom, os bonecos viram bolinhas (mais leve e mais legível). */
-const DETAIL_ZOOM = 0.45;
+const DETAIL_ZOOM = 0.34;
+/** Acima de tantas coisas na tela, os detalhes pequenos ficam de fora. */
+const CROWD = 260;
+/** Largura das colunas de bonecos usadas para achar quem está atrás de quê. */
+const FADE_COLUMN = 100;
+/** Passos que o alarme de uma base continua depois da última pancada nela. */
+const ALARM_STEPS = 120;
+/** Os pés ficam este tanto abaixo do ponto do boneco no motor. */
+const FEET = 7;
+/** Segundos em que uma base destruída ainda treme de pé, antes de virar pó. */
+const CRUMBLE_SECONDS = 0.45;
 const FONT = "600 13px system-ui, sans-serif";
 /** Cor de tudo que é do jogador na interface: seleção, destaque no painel. */
 const HIGHLIGHT = "#ffd23f";
+
+/** Quem pede menos movimento no sistema não vê a câmera tremer. */
+const REDUCED_MOTION =
+  typeof window === "undefined"
+    ? null
+    : window.matchMedia("(prefers-reduced-motion: reduce)");
 
 export function createRenderer(ctx: CanvasRenderingContext2D) {
   // Um pintor por cidade: a partida nova traz outro World, mas o mesmo
@@ -73,6 +104,11 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     ctx.translate(view.width / 2, view.height / 2);
     ctx.scale(camera.zoom, camera.zoom);
     ctx.translate(-camera.x, -camera.y);
+    const now = frame.animations.tick + frame.alpha;
+    if (!REDUCED_MOTION?.matches) {
+      const shake = frame.effects.shake(camera, now);
+      ctx.translate(shake.x, shake.y);
+    }
 
     if (paintedCity !== world.city) {
       painter = createCityPainter(world.city, world.map);
@@ -81,21 +117,26 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     const bounds = visibleBounds(camera, view);
     painter?.draw(ctx, bounds, camera.zoom, dpr);
     drawTerritory(ctx, world);
-    painter?.drawLife(
-      ctx,
-      bounds,
-      camera.zoom,
-      (world.tick + frame.alpha) / STEPS_PER_SECOND,
-    );
+    const seconds = now / STEPS_PER_SECOND;
+    painter?.drawLife(ctx, bounds, camera.zoom, seconds, dpr);
+    const props = painter?.props(bounds, camera.zoom, dpr) ?? [];
     drawSelectionRings(ctx, frame);
-    drawActors(ctx, frame);
+    drawActors(ctx, frame, props);
+    painter?.drawAbove(ctx, bounds, camera.zoom, seconds, props);
     drawEffects(ctx, frame);
     drawMarkers(ctx, frame);
     drawHealthBars(ctx, frame);
     if (frame.box) drawBox(ctx, frame.box, camera.zoom);
     ctx.restore();
+    // A partida acabou: papel picado na cor de quem venceu.
+    if (world.finished && world.winner)
+      drawConfetti(
+        ctx,
+        view,
+        world.winner,
+        (now - world.tick) / STEPS_PER_SECOND,
+      );
 
-    if (!frame.hud) return;
     drawHud(ctx, frame);
     drawClock(ctx, frame);
     drawSelectionCount(ctx, frame);
@@ -106,18 +147,9 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
 
 // ----------------------------------------------------------- cenário
 
+/** A baía continua além do mapa, até onde a câmera alcança. */
 function drawBackdrop(ctx: CanvasRenderingContext2D, view: View): void {
-  const g = ctx.createRadialGradient(
-    view.width / 2,
-    view.height / 2,
-    0,
-    view.width / 2,
-    view.height / 2,
-    Math.max(view.width, view.height) * 0.75,
-  );
-  g.addColorStop(0, "#1c1f27");
-  g.addColorStop(1, "#0b0c10");
-  ctx.fillStyle = g;
+  ctx.fillStyle = SEA_COLOR;
   ctx.fillRect(0, 0, view.width, view.height);
 }
 
@@ -203,12 +235,18 @@ type Drawable =
       unit: Unit;
       /** Saindo pela porta: transparência e passo da caminhada. */
       exit: Exit | null;
-    };
+    }
+  | { kind: "prop"; y: number; prop: Prop }
+  | { kind: "ko"; y: number; effect: Extract<Effect, { kind: "ko" }> };
 
 /** Boneco no meio da saída pela porta da base. */
 type Exit = { alpha: number; facing: number; walked: number };
 
-function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
+function drawActors(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  props: readonly Prop[],
+): void {
   const { world, camera, view, alpha, animations } = frame;
   const bounds = visibleBounds(camera, view);
   const margin = world.config.base.size;
@@ -223,7 +261,7 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const base = world.bases[gang];
     if (visible(base.x, base.y)) items.push({ kind: "base", y: base.y, base });
   }
-  const now = world.tick + alpha;
+  const now = animations.tick + alpha;
   for (const unit of world.units.values()) {
     let p = animations.positionOf(unit.id, unit, alpha);
     let exit: Exit | null = null;
@@ -254,69 +292,247 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
     if (visible(p.x, p.y))
       items.push({ kind: "unit", x: p.x, y: p.y, unit, exit });
   }
+  const detailed = camera.zoom >= DETAIL_ZOOM && fightersReady();
+  // Quem caiu entra na mesma fila: os de pé, mais embaixo, passam na frente.
+  if (detailed) {
+    for (const effect of frame.effects.list) {
+      if (effect.kind !== "ko") continue;
+      const p = progress(effect, animations.tick, alpha);
+      const at = koGround(effect, p);
+      if (visible(at.x, at.y))
+        items.push({ kind: "ko", y: at.lying ? at.y - 6 : at.y, effect });
+    }
+  }
+  fadeProps(props, items, detailed);
+  for (const prop of props)
+    items.push({ kind: "prop", y: prop.y - FEET, prop });
   items.sort((a, b) => a.y - b.y);
 
-  const detailed = camera.zoom >= DETAIL_ZOOM;
+  const pixels = camera.zoom * frame.dpr;
+  const gears = {} as Record<GangId, Gear>;
+  for (const gang of GANG_IDS) gears[gang] = gearOf(world.upgrades[gang]);
   const size = world.config.base.size;
+  if (detailed) drawUnderfoot(ctx, items, animations, gears, pixels > 0.6);
   for (const item of items) {
     if (item.kind === "base") {
-      const { base } = item;
-      if (base.destroyed) drawRubble(ctx, base.x, base.y, size, base.gang);
-      else
-        drawBase(
-          ctx,
-          base.x,
-          base.y,
-          size,
-          base.gang,
-          animations.archers.get(base.gang) ?? Math.PI / 2,
-          (now - (animations.archerShots.get(base.gang) ?? -Infinity)) /
-            STEPS_PER_SECOND,
-          1 - base.hp / base.maxHp,
-          now / STEPS_PER_SECOND,
-          Array.from({ length: doorCount(base.gang) }, (_, i) =>
-            animations.doorOpenness(base.gang, i, now),
-          ),
-          gearOf(world.upgrades[base.gang]),
-        );
+      drawGangBase(ctx, frame, item.base, size, now, gears[item.base.gang]);
       continue;
     }
-    const look = animations.units.get(item.unit.id);
-    const sincePunch = look ? now - look.punchTick : Infinity;
-    const { exit } = item;
-    if (exit) ctx.globalAlpha = exit.alpha;
-    drawUnit(
-      ctx,
-      item.x,
-      item.y,
-      item.unit.gang,
-      exit
-        ? {
-            facing: exit.facing,
-            walked: exit.walked,
-            moving: true,
-            punch: 0,
-            gear: gearOf(world.upgrades[item.unit.gang]),
-          }
-        : {
-            facing: look?.facing ?? 0,
-            walked: look?.walked ?? 0,
-            moving: look?.moving ?? false,
-            stride: look?.stride,
-            side: look?.side,
-            time: now / STEPS_PER_SECOND,
-            seed: item.unit.id,
-            gear: gearOf(world.upgrades[item.unit.gang]),
-            punch:
-              sincePunch < PUNCH_STEPS
-                ? Math.sin((sincePunch / PUNCH_STEPS) * Math.PI)
-                : 0,
-          },
-      detailed,
-      camera.zoom,
-    );
-    ctx.globalAlpha = 1;
+    if (item.kind === "prop") {
+      drawProp(ctx, item.prop, now / STEPS_PER_SECOND, pixels);
+      continue;
+    }
+    if (item.kind === "ko") {
+      const { effect } = item;
+      const p = progress(effect, animations.tick, alpha);
+      drawKo(ctx, effect, p, FEET, pixels);
+      continue;
+    }
+    const { unit, exit, x, y } = item;
+    if (!detailed) {
+      drawDot(ctx, x, y, unit.gang, camera.zoom);
+      continue;
+    }
+    const gear = gears[unit.gang];
+    const look = animations.units.get(unit.id);
+    if (exit) {
+      ctx.globalAlpha = exit.alpha;
+      drawFighter(
+        ctx,
+        x,
+        y + FEET,
+        unit.gang,
+        gear,
+        "run",
+        exit.walked / RUN_CYCLE + unit.id * 0.31,
+        Math.cos(exit.facing) >= -0.1 ? 1 : -1,
+        pixels,
+      );
+      ctx.globalAlpha = 1;
+    } else if (look) {
+      drawStreetUnit(ctx, frame, unit, x, y + FEET, look, gear, now, pixels);
+    }
   }
+}
+
+/** Árvore ou poste na frente de um boneco fica transparente, aos poucos. */
+function fadeProps(
+  props: readonly Prop[],
+  items: readonly Drawable[],
+  detailed: boolean,
+): void {
+  if (props.length === 0) return;
+  // Os bonecos separados em colunas: cada enfeite só olha as colunas dele.
+  const columns = new Map<number, { x: number; y: number }[]>();
+  if (detailed) {
+    for (const i of items) {
+      if (i.kind !== "unit") continue;
+      const key = Math.floor(i.x / FADE_COLUMN);
+      const column = columns.get(key);
+      if (column) column.push(i);
+      else columns.set(key, [i]);
+    }
+  }
+  for (const prop of props) {
+    const { half, height } = propBox(prop);
+    const left = prop.x - half - 4;
+    const right = prop.x + half + 4;
+    const top = prop.y - height - 14;
+    const bottom = prop.y - FEET;
+    let hides = false;
+    const last = Math.floor(right / FADE_COLUMN);
+    for (let c = Math.floor(left / FADE_COLUMN); c <= last && !hides; c++) {
+      for (const u of columns.get(c) ?? []) {
+        if (u.x > left && u.x < right && u.y > top && u.y < bottom) {
+          hides = true;
+          break;
+        }
+      }
+    }
+    prop.alpha += ((hides ? 0.38 : 1) - prop.alpha) * 0.14;
+  }
+}
+
+/** Boneco na rua: o movimento atual e os brilhos por cima. */
+function drawStreetUnit(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  unit: Unit,
+  x: number,
+  feet: number,
+  look: UnitLook,
+  gear: Gear,
+  now: number,
+  pixels: number,
+): void {
+  const { animations } = frame;
+  const { gang, id } = unit;
+  const pose = ({ move, t }: Motion): void =>
+    drawFighter(ctx, x, feet, gang, gear, move, t, look.side, pixels);
+  const motion = animations.motionAt(look, id, now);
+  const blend = animations.blendAt(look, now);
+  if (look.before && blend > 0) {
+    // Um some enquanto o outro aparece; no meio do caminho, os dois inteiros.
+    ctx.globalAlpha = Math.min(1, 2 * blend);
+    pose(look.before);
+    ctx.globalAlpha = Math.min(1, 2 * (1 - blend));
+  }
+  pose(motion);
+  ctx.globalAlpha = 1;
+
+  // Clarão em quem acabou de tomar um golpe.
+  const flash = 1 - (now - look.hurtTick) / FLASH_STEPS;
+  const powered = now - (animations.powerUps.get(gang) ?? -Infinity);
+  if (flash > 0 || powered < POWER_UP_STEPS) {
+    const glow = Math.max(flash * 0.8, 0.6 * (1 - powered / POWER_UP_STEPS));
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = Math.min(1, glow);
+    pose(motion);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  }
+  if (powered < POWER_UP_STEPS)
+    drawPowerUp(ctx, x, feet, gang, powered / POWER_UP_STEPS, id);
+}
+
+/**
+ * Embaixo de todos os bonecos: o rastro do tênis de corrida e a poeira das
+ * passadas. Numa multidão, a poeira some: são centenas de desenhos por quadro
+ * que ninguém distingue ali no meio.
+ */
+function drawUnderfoot(
+  ctx: CanvasRenderingContext2D,
+  items: readonly Drawable[],
+  animations: Animations,
+  gears: Record<GangId, Gear>,
+  dusty: boolean,
+): void {
+  const crowd = items.length > CROWD;
+  const trails = new Map<GangId, Path2D>();
+  const dust = softBall("222,212,194");
+  for (const item of items) {
+    if (item.kind !== "unit" || item.exit) continue;
+    const { gang, id } = item.unit;
+    const look = animations.units.get(id);
+    if (!dusty || look?.move !== "run") continue;
+    const { x } = item;
+    const feet = item.y + FEET;
+    const speed = Math.hypot(look.vx, look.vy) || 1;
+    const bx = -look.vx / speed;
+    const by = -look.vy / speed;
+    if (gears[gang].speed > 1) {
+      let trail = trails.get(gang);
+      if (!trail) trails.set(gang, (trail = new Path2D()));
+      for (const side of [-3, 3]) {
+        const reach = side < 0 ? 24 : 17;
+        const tx = x - by * side;
+        const ty = feet + bx * side * 0.5 - 1;
+        trail.moveTo(tx, ty);
+        trail.lineTo(tx + bx * reach, ty + by * reach);
+      }
+    }
+    if (crowd) continue;
+    // Uma nuvenzinha por passada, que fica para trás e some.
+    const u = (look.walked / (RUN_CYCLE / 2)) % 1;
+    const r = 3 + 4 * u;
+    ctx.globalAlpha = 0.3 * (1 - u);
+    ctx.drawImage(
+      dust,
+      x + bx * (4 + 14 * u) - r,
+      feet + by * (4 + 14 * u) - r * 0.8 - 2 * u,
+      r * 2,
+      r * 1.5,
+    );
+  }
+  ctx.globalAlpha = 0.38;
+  ctx.lineWidth = 2;
+  for (const [gang, trail] of trails) {
+    ctx.strokeStyle = GANG_STYLE[gang].light;
+    ctx.stroke(trail);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Base de pé, desabando ou já em ruínas. */
+function drawGangBase(
+  ctx: CanvasRenderingContext2D,
+  frame: Frame,
+  base: Base,
+  size: number,
+  now: number,
+  gear: Gear,
+): void {
+  const { animations, effects } = frame;
+  const { gang } = base;
+  const time = now / STEPS_PER_SECOND;
+  let { x } = base;
+  if (base.destroyed) {
+    const fall = effects.list.find(
+      (e) => e.kind === "collapse" && e.gang === gang,
+    );
+    const since = fall ? (now - fall.start) / STEPS_PER_SECOND : Infinity;
+    if (since >= CRUMBLE_SECONDS) {
+      drawRubble(ctx, base.x, base.y, size);
+      drawRuins(ctx, base.x, base.y, size, time);
+      return;
+    }
+    x += Math.sin(since * 90) * 5;
+  }
+  drawBase(
+    ctx,
+    x,
+    base.y,
+    size,
+    gang,
+    animations.archers.get(gang) ?? Math.PI / 2,
+    (now - (animations.archerShots.get(gang) ?? -Infinity)) / STEPS_PER_SECOND,
+    1 - base.hp / base.maxHp,
+    time,
+    Array.from({ length: doorCount(gang) }, (_, i) =>
+      animations.doorOpenness(gang, i, now),
+    ),
+    gear,
+  );
 }
 
 /**
@@ -353,7 +569,7 @@ function drawSelectionRings(ctx: CanvasRenderingContext2D, frame: Frame): void {
   if (selected.size === 0) return;
   const detailed = camera.zoom >= DETAIL_ZOOM;
   // De longe, o anel contorna a bolinha; de perto, fica nos pés.
-  const r = detailed ? 13 : Math.max(9, 2.5 / camera.zoom) + 3 / camera.zoom;
+  const r = detailed ? 14 : Math.max(9, 2.5 / camera.zoom) + 3 / camera.zoom;
   ctx.strokeStyle = HIGHLIGHT;
   ctx.lineWidth = Math.max(1.6, 1.6 / camera.zoom);
   ctx.beginPath();
@@ -361,7 +577,7 @@ function drawSelectionRings(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const unit = world.units.get(id);
     if (!unit) continue;
     const p = animations.positionOf(id, unit, alpha);
-    const y = detailed ? p.y + 7 : p.y;
+    const y = detailed ? p.y + FEET : p.y;
     const ry = detailed ? r * 0.5 : r;
     ctx.moveTo(p.x + r, y);
     ctx.ellipse(p.x, y, r, ry, 0, 0, Math.PI * 2);
@@ -425,55 +641,20 @@ function drawBox(
 // ------------------------------------------------------------ efeitos
 
 function drawEffects(ctx: CanvasRenderingContext2D, frame: Frame): void {
-  const { world, alpha } = frame;
+  const { world, alpha, animations } = frame;
   for (const effect of frame.effects.list) {
-    const p = progress(effect, world.tick, alpha);
+    const p = progress(effect, animations.tick, alpha);
     switch (effect.kind) {
       case "arrow": {
         drawFlyingArrow(ctx, effect, p);
         break;
       }
-      case "hit": {
-        const r = 4 + p * 9;
-        ctx.strokeStyle = `rgba(255,240,180,${1 - p})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2 + 0.3;
-          ctx.moveTo(
-            effect.at.x + Math.cos(a) * r * 0.4,
-            effect.at.y + Math.sin(a) * r * 0.4,
-          );
-          ctx.lineTo(
-            effect.at.x + Math.cos(a) * r,
-            effect.at.y + Math.sin(a) * r,
-          );
-        }
-        ctx.stroke();
+      case "hit":
+        drawHit(ctx, effect, p);
         break;
-      }
-      case "death": {
-        // O boneco tomba para o lado e some.
-        const style = GANG_STYLE[effect.gang];
-        ctx.save();
-        ctx.globalAlpha = 1 - p;
-        ctx.translate(effect.at.x, effect.at.y);
-        ctx.rotate(Math.cos(effect.facing) >= 0 ? -Math.PI / 2 : Math.PI / 2);
-        ctx.fillStyle = style.main;
-        ctx.strokeStyle = OUTLINE;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 6, 6.4, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = "#f0c49b";
-        ctx.beginPath();
-        ctx.arc(0, -9, 4.4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
+      case "ko":
+        // Já foi desenhado junto com os bonecos.
         break;
-      }
       case "coin": {
         // Só as moedas do jogador: com quatro gangues, seria poluição demais.
         if (effect.gang !== frame.player) break;
@@ -495,14 +676,9 @@ function drawEffects(ctx: CanvasRenderingContext2D, frame: Frame): void {
         ctx.restore();
         break;
       }
-      case "collapse": {
-        const r = 60 + p * 260;
-        ctx.fillStyle = `rgba(160,160,165,${0.45 * (1 - p)})`;
-        ctx.beginPath();
-        ctx.arc(effect.at.x, effect.at.y, r, 0, Math.PI * 2);
-        ctx.fill();
+      case "collapse":
+        drawCollapse(ctx, effect, p, world.config.base.size);
         break;
-      }
     }
   }
 }
@@ -510,21 +686,31 @@ function drawEffects(ctx: CanvasRenderingContext2D, frame: Frame): void {
 // ------------------------------------------------------- barras de vida
 
 function drawHealthBars(ctx: CanvasRenderingContext2D, frame: Frame): void {
-  const { world, camera, alpha, animations } = frame;
+  const { world, camera, view, alpha, animations } = frame;
+  const bounds = visibleBounds(camera, view);
   // A barra mantém um tamanho legível mesmo com pouco zoom.
   const scale = Math.max(1, 0.6 / camera.zoom);
+  const width = 16 * scale;
+  const height = 2.4 * scale;
+  const lift = 34 * Math.min(scale, 1.25);
   for (const unit of world.units.values()) {
     // Vida cheia não mostra barra, a não ser em quem está selecionado.
     if (unit.hp >= unit.maxHp && !frame.selected.has(unit.id)) continue;
     const p = animations.positionOf(unit.id, unit, alpha);
-    bar(
-      ctx,
-      p.x,
-      p.y - 19 * Math.min(scale, 1.6),
-      18 * scale,
-      3 * scale,
-      unit.hp / unit.maxHp,
-    );
+    if (
+      p.x < bounds.left - 20 ||
+      p.x > bounds.right + 20 ||
+      p.y < bounds.top - 20 ||
+      p.y > bounds.bottom + 60
+    )
+      continue;
+    const x = p.x - width / 2;
+    const y = p.y - lift;
+    const ratio = Math.max(0, unit.hp / unit.maxHp);
+    ctx.fillStyle = "rgba(10,11,18,0.82)";
+    ctx.fillRect(x - 0.7, y - 0.7, width + 1.4, height + 1.4);
+    ctx.fillStyle = healthColor(ratio);
+    ctx.fillRect(x, y, width * ratio, height);
   }
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
@@ -535,13 +721,14 @@ function drawHealthBars(ctx: CanvasRenderingContext2D, frame: Frame): void {
       base.x,
       // Logo acima da pintura, que sobe um pouco além do quadrado da base.
       base.y - half - 14 - 6 * scale,
-      world.config.base.size * Math.min(scale, 2),
-      9 * scale,
+      world.config.base.size * 0.8 * Math.min(scale, 2),
+      8 * scale,
       base.hp / base.maxHp,
     );
   }
 }
 
+/** Barra arredondada, com um brilho em cima para não ficar chapada. */
 function bar(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -550,13 +737,78 @@ function bar(
   height: number,
   ratio: number,
 ): void {
-  ctx.fillStyle = "rgba(10,11,14,0.8)";
-  ctx.fillRect(x - width / 2 - 1, y - 1, width + 2, height + 2);
+  const edge = Math.max(0.7, height * 0.22);
+  ctx.fillStyle = "rgba(10,11,18,0.82)";
+  ctx.beginPath();
+  ctx.roundRect(
+    x - width / 2 - edge,
+    y - edge,
+    width + 2 * edge,
+    height + 2 * edge,
+    height,
+  );
+  ctx.fill();
+  const fill = width * Math.max(0, ratio);
+  if (fill <= 0) return;
   ctx.fillStyle = healthColor(ratio);
-  ctx.fillRect(x - width / 2, y, width * Math.max(0, ratio), height);
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y, fill, height, Math.min(height, fill) / 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255,255,255,0.35)";
+  ctx.fillRect(
+    x - width / 2 + height * 0.3,
+    y + height * 0.12,
+    Math.max(0, fill - height * 0.6),
+    height * 0.3,
+  );
 }
 
 // ------------------------------------------------------ painel e textos
+
+/** Fundo dos painéis: vidro escuro com uma linha de luz em cima. */
+function glass(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius = 12,
+): void {
+  const g = ctx.createLinearGradient(0, y, 0, y + h);
+  g.addColorStop(0, "rgba(30,34,50,0.88)");
+  g.addColorStop(1, "rgba(12,13,22,0.9)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,0.13)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+}
+
+/** Moedinha dourada desenhada, no lugar de um "$". */
+function coinIcon(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+): void {
+  ctx.fillStyle = "#8a5d00";
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = HIGHLIGHT;
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.78, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#fff6c2";
+  ctx.beginPath();
+  ctx.arc(x - r * 0.25, y - r * 0.28, r * 0.28, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+const ROW = 48;
+const HUD_WIDTH = 262;
 
 function drawHud(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const { world, player, text } = frame;
@@ -566,67 +818,105 @@ function drawHud(ctx: CanvasRenderingContext2D, frame: Frame): void {
   }
 
   const x = 16;
-  const rowHeight = 34;
-  const width = 250;
-  ctx.fillStyle = "rgba(14,15,19,0.82)";
-  ctx.beginPath();
-  ctx.roundRect(x, 16, width, 16 + rowHeight * GANG_IDS.length, 10);
-  ctx.fill();
+  const width = HUD_WIDTH;
+  glass(ctx, x, 16, width, 12 + ROW * GANG_IDS.length);
 
-  ctx.font = FONT;
   ctx.textBaseline = "middle";
   GANG_IDS.forEach((gang, i) => {
-    const y = 16 + 8 + i * rowHeight + rowHeight / 2;
+    const top = 16 + 6 + i * ROW;
     const style = GANG_STYLE[gang];
     const base = world.bases[gang];
     const out = world.eliminated.includes(gang);
-    ctx.globalAlpha = out ? 0.4 : 1;
+    const mine = gang === player;
+    ctx.globalAlpha = out ? 0.38 : 1;
 
-    // Logo da gangue; enquanto carrega, uma bolinha da cor dela.
-    if (gang === player) {
-      ctx.fillStyle = hexAlpha("#ffd23f", 0.22);
-      ctx.beginPath();
-      ctx.arc(x + 18, y, 14, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Faixa na cor da gangue, forte na do jogador.
+    const tint = ctx.createLinearGradient(x, 0, x + width, 0);
+    tint.addColorStop(0, hexAlpha(style.main, mine ? 0.5 : 0.24));
+    tint.addColorStop(1, hexAlpha(style.main, mine ? 0.12 : 0));
+    ctx.fillStyle = tint;
+    ctx.beginPath();
+    ctx.roundRect(x + 6, top + 2, width - 12, ROW - 4, 8);
+    ctx.fill();
+    ctx.fillStyle = mine ? HIGHLIGHT : style.main;
+    ctx.beginPath();
+    ctx.roundRect(x + 6, top + 8, 3, ROW - 16, 1.5);
+    ctx.fill();
+
     const logo = logoImage(gang);
-    if (logo) ctx.drawImage(logo, x + 7, y - 11, 22, 22);
-    else {
-      ctx.fillStyle = style.main;
-      ctx.beginPath();
-      ctx.arc(x + 18, y, 7, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    if (logo) ctx.drawImage(logo, x + 14, top + 8, 32, 32);
 
-    ctx.fillStyle = "#eceef2";
+    const right = x + width - 14;
+    ctx.font = "800 14px system-ui, sans-serif";
+    ctx.fillStyle = "#ffffff";
     ctx.textAlign = "left";
-    const name = text.gangs[gang] + (gang === player ? ` (${text.you})` : "");
-    ctx.fillText(name, x + 32, y - 7);
-    ctx.fillStyle = "#a4aab5";
     ctx.fillText(
-      out
-        ? text.eliminated
-        : `${counts.get(gang) ?? 0} ${text.units}` +
-            (base.destroyed ? ` · ${text.destroyed}` : ""),
-      x + 32,
-      y + 8,
+      text.gangs[gang] + (mine ? ` (${text.you})` : ""),
+      x + 54,
+      top + 16,
     );
 
     // Moedas de cada gangue: dá para ver quem está juntando para a loja.
     if (!out) {
       ctx.textAlign = "right";
       ctx.fillStyle = HIGHLIGHT;
-      ctx.fillText(`${Math.floor(world.coins[gang])} $`, x + width - 14, y - 7);
+      const coins = String(Math.floor(world.coins[gang]));
+      ctx.fillText(coins, right, top + 16);
+      coinIcon(ctx, right - ctx.measureText(coins).width - 10, top + 15.5, 6);
     }
+
+    ctx.font = "600 12px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#c3c9d6";
+    ctx.fillText(
+      out
+        ? text.eliminated
+        : text.units(counts.get(gang) ?? 0) +
+            (base.destroyed ? ` · ${text.destroyed}` : ""),
+      x + 54,
+      top + 33,
+    );
     if (!base.destroyed) {
-      const bw = 64;
-      ctx.fillStyle = "rgba(255,255,255,0.1)";
-      ctx.fillRect(x + width - bw - 14, y + 5, bw, 6);
-      ctx.fillStyle = healthColor(base.hp / base.maxHp);
-      ctx.fillRect(x + width - bw - 14, y + 5, (bw * base.hp) / base.maxHp, 6);
+      const w = 74;
+      bar(ctx, right - w / 2, top + 30, w, 6, base.hp / base.maxHp);
     }
     ctx.globalAlpha = 1;
   });
+}
+
+/** O chão do minimapa: ruas, prédios, parques e praças. Pintado uma vez. */
+let miniGround: { city: World["city"]; canvas: HTMLCanvasElement } | null =
+  null;
+function minimapGround(world: World): HTMLCanvasElement | null {
+  if (miniGround?.city === world.city) return miniGround.canvas;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 400;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  ctx.scale(400 / world.map.size, 400 / world.map.size);
+  ctx.fillStyle = SEA_COLOR;
+  ctx.fillRect(0, 0, world.map.size, world.map.size);
+  ctx.fillStyle = "#565c6b";
+  ctx.fill(octagonPath(world.map));
+  const { tiles, cols, tile } = world.city;
+  for (const [kind, color] of [
+    [TILE.park, "#6d9e46"],
+    [TILE.plaza, "#a89f90"],
+  ] as const) {
+    ctx.fillStyle = color;
+    for (let i = 0; i < tiles.length; i++)
+      if (tiles[i] === kind)
+        ctx.fillRect(
+          (i % cols) * tile,
+          Math.floor(i / cols) * tile,
+          tile + 1,
+          tile + 1,
+        );
+  }
+  ctx.fillStyle = "#2c303c";
+  for (const b of world.city.buildings) ctx.fillRect(b.x, b.y, b.w, b.h);
+  miniGround = { city: world.city, canvas };
+  return canvas;
 }
 
 function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
@@ -634,10 +924,7 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const rect = minimapRect(view);
   const k = rect.size / world.map.size;
 
-  ctx.fillStyle = "rgba(14,15,19,0.85)";
-  ctx.beginPath();
-  ctx.roundRect(rect.x - 8, rect.y - 8, rect.size + 16, rect.size + 16, 10);
-  ctx.fill();
+  glass(ctx, rect.x - 8, rect.y - 8, rect.size + 16, rect.size + 16);
 
   ctx.save();
   // Recorta no quadro do minimapa: com pouco zoom, o retângulo da câmera é
@@ -647,15 +934,11 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.clip();
   ctx.translate(rect.x, rect.y);
   ctx.scale(k, k);
-  ctx.fillStyle = "#1b3442";
-  ctx.fillRect(0, 0, world.map.size, world.map.size);
-  ctx.fillStyle = "#4a4d54";
-  ctx.fill(octagonPath(world.map));
-  ctx.fillStyle = "#24262b";
-  for (const b of world.city.buildings) ctx.fillRect(b.x, b.y, b.w, b.h);
+  const ground = minimapGround(world);
+  if (ground) ctx.drawImage(ground, 0, 0, world.map.size, world.map.size);
 
   // Bonecos agrupados por gangue: uma troca de cor por gangue, não por boneco.
-  const dot = 2.2 / k;
+  const dot = 2.6 / k;
   for (const gang of GANG_IDS) {
     ctx.fillStyle = GANG_STYLE[gang].light;
     for (const unit of world.units.values()) {
@@ -665,7 +948,19 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   }
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
-    const s = 9 / k;
+    const s = 10 / k;
+    // Base apanhando: um anel pulsa em volta dela no minimapa.
+    const hit =
+      frame.animations.tick -
+      (frame.animations.baseHits.get(gang) ?? -Infinity);
+    if (!base.destroyed && hit < ALARM_STEPS) {
+      const pulse = (frame.animations.tick % 45) / 45;
+      ctx.strokeStyle = `rgba(255,70,70,${1 - pulse})`;
+      ctx.lineWidth = 2.5 / k;
+      ctx.beginPath();
+      ctx.arc(base.x, base.y, (7 + 13 * pulse) / k, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.fillStyle = base.destroyed ? "#55585f" : GANG_STYLE[gang].main;
     ctx.fillRect(base.x - s / 2, base.y - s / 2, s, s);
     ctx.strokeStyle = OUTLINE;
@@ -692,13 +987,10 @@ function drawClock(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
-  ctx.fillStyle = "rgba(14,15,19,0.82)";
-  ctx.beginPath();
-  ctx.roundRect(x - 42, 14, 84, 30, 8);
-  ctx.fill();
-  ctx.font = "700 16px system-ui, sans-serif";
-  ctx.fillStyle = "#eceef2";
-  ctx.fillText(formatTime(seconds), x, 29);
+  glass(ctx, x - 50, 14, 100, 34, 17);
+  ctx.font = "800 18px system-ui, sans-serif";
+  ctx.fillStyle = seconds >= start ? "#ff7b7b" : "#ffffff";
+  ctx.fillText(formatTime(seconds), x, 32);
 
   let warning = "";
   if (seconds >= start) warning = text.pressureOn;
@@ -707,42 +999,39 @@ function drawClock(ctx: CanvasRenderingContext2D, frame: Frame): void {
   if (!warning) return;
   ctx.font = FONT;
   const width = ctx.measureText(warning).width + 24;
-  ctx.fillStyle = "rgba(14,15,19,0.82)";
-  ctx.beginPath();
-  ctx.roundRect(x - width / 2, 50, width, 26, 8);
-  ctx.fill();
+  glass(ctx, x - width / 2, 54, width, 28, 14);
   ctx.fillStyle = seconds >= start ? "#ff6b6b" : HIGHLIGHT;
-  ctx.fillText(warning, x, 63);
+  ctx.fillText(warning, x, 68);
 }
 
 /** Quantos bonecos estão selecionados, embaixo do painel. */
 function drawSelectionCount(ctx: CanvasRenderingContext2D, frame: Frame): void {
   if (frame.selected.size === 0) return;
-  const y = 16 + 16 + 34 * GANG_IDS.length + 10;
+  const y = 16 + 12 + ROW * GANG_IDS.length + 10;
   const label = frame.text.selected(frame.selected.size);
   ctx.font = FONT;
   const width = ctx.measureText(label).width + 24;
-  ctx.fillStyle = "rgba(14,15,19,0.82)";
-  ctx.beginPath();
-  ctx.roundRect(16, y, width, 28, 8);
-  ctx.fill();
+  glass(ctx, 16, y, width, 30, 15);
   ctx.fillStyle = HIGHLIGHT;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 28, y + 14);
+  ctx.fillText(label, 28, y + 15.5);
 }
 
 function drawHint(ctx: CanvasRenderingContext2D, frame: Frame): void {
   ctx.font = FONT;
   ctx.textAlign = "left";
   ctx.textBaseline = "bottom";
-  ctx.fillStyle = "rgba(236,238,242,0.75)";
   const lines = frame.text.hint;
+  const width = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 28;
+  const height = lines.length * 20 + 16;
+  glass(ctx, 16, frame.view.height - 16 - height, width, height);
+  ctx.fillStyle = "#dfe3ec";
   lines.forEach((line, i) => {
     ctx.fillText(
       line,
-      16,
-      frame.view.height - 16 - (lines.length - 1 - i) * 20,
+      30,
+      frame.view.height - 27 - (lines.length - 1 - i) * 20,
     );
   });
 }

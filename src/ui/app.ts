@@ -51,7 +51,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
   document.body.append(root);
   const screens = createScreens(root);
 
-  let match: Match;
+  /** null com o menu aberto: não há partida nenhuma rodando atrás dele. */
+  let match: Match | null = null;
   let paused = false;
   /** Já mostrou a derrota (o jogador pode seguir assistindo). */
   let defeatShown = false;
@@ -61,9 +62,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   const begin = (mode: MatchMode): void => {
     match?.dispose();
     match = createMatch(canvas, draw, {
-      // O fundo do menu ignora ?seed: cada visita mostra uma briga diferente.
-      seed:
-        mode === "showcase" ? Math.floor(Math.random() * 1e6) + 1 : newSeed(),
+      seed: newSeed(),
       mode,
       player: prefs.gang,
       difficulty: prefs.difficulty,
@@ -75,7 +74,9 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   const openMenu = (): void => {
-    begin("showcase");
+    match?.dispose();
+    match = null;
+    paused = false;
     screens.showMenu(prefs, {
       onChange(next) {
         prefs = next;
@@ -91,23 +92,26 @@ export function startApp(canvas: HTMLCanvasElement): void {
     screens.hide();
   };
 
-  const showEnd = (kind: EndInfo["kind"], canKeepWatching: boolean): void => {
-    const { world } = match;
+  const showEnd = (
+    { world, mode, player, stats }: Match,
+    kind: EndInfo["kind"],
+    canKeepWatching: boolean,
+  ): void => {
     screens.showEnd(
       {
         kind,
         winner: world.winner,
-        player: match.mode === "play" ? match.player : null,
+        player: mode === "play" ? player : null,
         seconds: world.tick / STEPS_PER_SECOND,
         ranking: ranking(world),
-        born: match.stats.born,
-        lost: match.stats.lost,
+        born: stats.born,
+        lost: stats.lost,
         canKeepWatching,
       },
       STRINGS[prefs.lang],
       {
         onKeepWatching: () => screens.hide(),
-        onPlayAgain: () => play(match.mode === "watch" ? "watch" : "play"),
+        onPlayAgain: () => play(mode),
         onMenu: openMenu,
       },
     );
@@ -115,12 +119,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   /** Confere, a cada quadro, se a partida acabou para o jogador. */
   const checkEnd = (): void => {
+    if (!match) return;
     const { world, mode } = match;
-    if (mode === "showcase") {
-      // O fundo do menu recomeça sozinho quando alguém vence.
-      if (world.finished) begin("showcase");
-      return;
-    }
     if (world.finished && !endShown) {
       endShown = true;
       const kind =
@@ -129,7 +129,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
           : world.winner === match.player
             ? "victory"
             : "defeat";
-      showEnd(kind, false);
+      showEnd(match, kind, false);
       return;
     }
     if (
@@ -139,12 +139,12 @@ export function startApp(canvas: HTMLCanvasElement): void {
       world.eliminated.includes(match.player)
     ) {
       defeatShown = true;
-      showEnd("defeat", true);
+      showEnd(match, "defeat", true);
     }
   };
 
   const setPaused = (value: boolean): void => {
-    if (match.mode === "showcase" || match.world.finished) return;
+    if (!match || match.world.finished) return;
     if (value === paused) return;
     // Não pausa por cima da tela de fim.
     if (value && screens.visible()) return;
@@ -165,10 +165,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   startLoop({
     step() {
-      if (!paused) match.step();
+      if (!paused) match?.step();
     },
     frame(alpha, seconds) {
-      match.frame(paused ? 1 : alpha, seconds, view, dpr);
+      match?.frame(paused ? 1 : alpha, seconds, view, dpr);
       checkEnd();
     },
   });
