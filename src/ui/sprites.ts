@@ -7,6 +7,7 @@ import grayArt from "./assets/units/gray.png";
 import greenArt from "./assets/units/green.png";
 import purpleArt from "./assets/units/purple.png";
 import redArt from "./assets/units/red.png";
+import { dressedParts, GLOVE_COLOR, NO_GEAR, type Gear } from "./gear";
 import { GANG_STYLE, OUTLINE, SKIN, type GangStyle } from "./palette";
 import {
   footLift,
@@ -31,6 +32,8 @@ export type UnitPose = {
   time?: number;
   /** Número do boneco: cada um respira num ritmo um pouco diferente. */
   seed?: number;
+  /** Roupas compradas na loja (luvas, jaqueta, tênis). */
+  gear?: Gear;
   /** 0 = braço recolhido, 1 = soco esticado. */
   punch: number;
 };
@@ -254,18 +257,25 @@ function rigOf(gang: GangId, img: HTMLImageElement): ArtRig | null {
     canvas.getContext("2d")?.putImageData(data, 0, 0);
     parts[name] = canvas;
   });
+  // A mão é a ponta do braço na direção em que ele aponta na pose A (para
+  // baixo e para fora), do lado de fora do ombro. Pegar só o pixel mais
+  // longe falhava no casaco largo da Verde, que confunde o recorte.
   const handOf = (name: "armL" | "armR"): Point => {
     const index = PART_ORDER.indexOf(name);
     const pivot = layout.pivots[name];
+    const out = name === "armL" ? -1 : 1;
     let best = pivot;
-    let bestDistance = -1;
+    let bestScore = -Infinity;
     for (let i = 0; i < w * h; i++) {
       if (layout.labels[i] !== index) continue;
       const px = i % w;
       const py = (i - px) / w;
-      const d = (px - pivot.x) ** 2 + (py - pivot.y) ** 2;
-      if (d > bestDistance) {
-        bestDistance = d;
+      if ((px - pivot.x) * out < -2) continue;
+      // Abaixo disto já é a calça larga (as mãos acabam antes, nas 4 artes).
+      if (py > h * 0.585) continue;
+      const score = (px - pivot.x) * out * 0.35 + (py - pivot.y) * 0.94;
+      if (score > bestScore) {
+        bestScore = score;
         best = { x: px, y: py };
       }
     }
@@ -335,7 +345,9 @@ function drawArtUnit(
     y: feetY - h * 0.62 + fy * (2 + lean * 4),
   };
   // Punho do soco: atrás do corpo quando o golpe vai para cima.
-  if (lean > 0.05 && fy < 0) drawFist(ctx, front.x, front.y);
+  const attack = pose.gear?.attack ?? 0;
+  if (lean > 0.05 && fy < 0)
+    drawFist(ctx, front.x, front.y, attack, pose.facing);
 
   ctx.save();
   ctx.translate(feetX, feetY);
@@ -354,6 +366,7 @@ function drawArtUnit(
     ctx.scale(k, k);
     ctx.translate(-rig.w / 2, -rig.h);
     const angles = rigPose(stride, phase, lean, breath);
+    const parts = dressedParts(gang, rig, pose.gear ?? NO_GEAR);
     // O pé que vai para a frente sai do chão (até 1,6 px no mundo).
     const lift = footLift(phase, stride);
     const liftOf = (name: PartName): number =>
@@ -363,19 +376,20 @@ function drawArtUnit(
       const angle = angles[name];
       const up = liftOf(name);
       if (angle === 0 && up === 0) {
-        ctx.drawImage(rig.parts[name], 0, 0);
+        ctx.drawImage(parts[name], 0, 0);
         continue;
       }
       ctx.save();
       ctx.translate(pivot.x, pivot.y - up);
       ctx.rotate(angle);
-      ctx.drawImage(rig.parts[name], -pivot.x, -pivot.y);
+      ctx.drawImage(parts[name], -pivot.x, -pivot.y);
       ctx.restore();
     }
   }
   ctx.restore();
 
-  if (lean > 0.05 && fy >= 0) drawFist(ctx, front.x, front.y);
+  if (lean > 0.05 && fy >= 0)
+    drawFist(ctx, front.x, front.y, attack, pose.facing);
 }
 
 function fist(
@@ -393,14 +407,50 @@ function fist(
   return { x: x + fx * reach + px * 4.5, y: y - 2 + fy * reach + py * 3 };
 }
 
-function drawFist(ctx: CanvasRenderingContext2D, x: number, y: number): void {
-  ctx.fillStyle = SKIN;
+/**
+ * O punho do soco. Com luva, na cor da luva; com soco inglês, com o anel de
+ * metal (e os espinhos no último nível) virado para o golpe.
+ */
+function drawFist(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  attack = 0,
+  facing = 0,
+): void {
+  ctx.fillStyle = attack > 0 ? GLOVE_COLOR : SKIN;
   ctx.strokeStyle = OUTLINE;
   ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.arc(x, y, 2.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
+  if (attack < 2) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(facing);
+  if (attack >= 3) {
+    ctx.fillStyle = "#d9dde3";
+    ctx.lineWidth = 0.6;
+    for (const s of [-1, 0, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(2.6, s * 1.5 - 0.7);
+      ctx.lineTo(4.6, s * 1.5);
+      ctx.lineTo(2.6, s * 1.5 + 0.7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 2.5, -1.1, 1.1);
+  ctx.stroke();
+  ctx.strokeStyle = "#c9ced6";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
 }
 
 function drawBandana(

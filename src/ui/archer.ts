@@ -9,6 +9,7 @@
 
 import type { GangId } from "../sim/types";
 import { ARROW_FLIGHT } from "./effects";
+import { dressedParts, NO_GEAR, type Gear } from "./gear";
 import { GANG_STYLE, OUTLINE } from "./palette";
 import { PART_ORDER, type Point } from "./rig";
 import { drawArcher, shade, unitRig } from "./sprites";
@@ -111,6 +112,7 @@ export function drawRoofArcher(
   aim: number,
   since: number,
   time: number,
+  gear: Gear = NO_GEAR,
 ): void {
   const rig = unitRig(gang);
   if (!rig) {
@@ -206,6 +208,7 @@ export function drawRoofArcher(
 
   drawQuiver(ctx, shoulderL, H, style.main);
 
+  const parts = dressedParts(gang, rig, gear);
   const angles: Record<string, number> = {
     torso: 0,
     legL: 0,
@@ -217,13 +220,13 @@ export function drawRoofArcher(
     const pivot = rig.pivots[name];
     const angle = angles[name] ?? 0;
     if (angle === 0) {
-      ctx.drawImage(rig.parts[name], 0, 0);
+      ctx.drawImage(parts[name], 0, 0);
       continue;
     }
     ctx.save();
     ctx.translate(pivot.x, pivot.y);
     ctx.rotate(angle);
-    ctx.drawImage(rig.parts[name], -pivot.x, -pivot.y);
+    ctx.drawImage(parts[name], -pivot.x, -pivot.y);
     ctx.restore();
   }
 
