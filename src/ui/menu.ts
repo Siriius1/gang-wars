@@ -264,8 +264,18 @@ export function createScreens(root: HTMLElement): Screens {
           const badge = medal(id);
           badge.style.animationDelay = `${0.35 + i * 0.22}s`;
           const { name, how } = text.trophies[id];
-          badge.title = how(GOALS);
-          row.append(el("figure", "", "", [badge, el("figcaption", "", name)]));
+          // O balão com o que foi feito; com tabIndex, abre também pelo teclado.
+          const tip = el("span", "medal-tip", how(GOALS));
+          tip.setAttribute("role", "tooltip");
+          tip.id = `medal-tip-${id}`;
+          const figure = el("figure", "", "", [
+            badge,
+            el("figcaption", "", name),
+            tip,
+          ]);
+          figure.tabIndex = 0;
+          figure.setAttribute("aria-describedby", tip.id);
+          row.append(figure);
         }
         panel.append(row);
       }

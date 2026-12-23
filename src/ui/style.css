@@ -1250,6 +1250,7 @@ body:has(.title-screen) .sound-panel {
   .toast,
   .toast .medal,
   .earned .medal {
+    transition: scale 0.16s cubic-bezier(0.2, 1.5, 0.4, 1);
     animation: none;
   }
 }
@@ -1386,6 +1387,58 @@ body:has(.title-screen) .sound-panel {
   width: 84px;
   margin: 0;
   text-align: center;
+}
+
+.earned figure {
+  position: relative;
+  outline: none;
+  cursor: help;
+}
+
+.earned figure:hover .medal,
+.earned figure:focus-visible .medal {
+  scale: 1.14;
+}
+
+/* O balão: o que o jogador fez para ganhar aquela medalha. */
+.medal-tip {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 2;
+  width: max-content;
+  max-width: 200px;
+  padding: 9px 14px;
+  border: 1px solid rgba(255, 210, 63, 0.65);
+  border-radius: 12px;
+  background: linear-gradient(180deg, #3a2a0c, #171522);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 6px) scale(0.95);
+  transition:
+    opacity 0.12s,
+    transform 0.16s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.medal-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 7px solid transparent;
+  border-top-color: rgba(255, 210, 63, 0.75);
+  transform: translateX(-50%);
+}
+
+.earned figure:hover .medal-tip,
+.earned figure:focus-visible .medal-tip {
+  opacity: 1;
+  transform: translate(-50%, 0);
 }
 
 .earned figcaption {
