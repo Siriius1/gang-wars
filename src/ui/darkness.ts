@@ -1,5 +1,5 @@
 import { GANG_IDS } from "../sim/config";
-import type { GangId, World } from "../sim/types";
+import type { GangId, Vec, World } from "../sim/types";
 import { CLEAR, inBlackout, sightOf, type Sight } from "../sim/vision";
 import { visibleBounds, type Camera, type View } from "./camera";
 
@@ -21,6 +21,23 @@ export function watching(
 export function screenSight(world: World, player: GangId | null): Sight | null {
   if (!inBlackout(world)) return null;
   return sightOf(world, watching(world, player));
+}
+
+/**
+ * Dá para ver algum pedaço da base? Ela é maior que a visão de um boneco: quem
+ * a soca pela quina não enxerga o centro dela, mas enxerga a base.
+ */
+export function baseInSight(
+  sight: Sight | null,
+  base: Vec,
+  size: number,
+): boolean {
+  if (!sight) return true;
+  const half = size / 2;
+  for (const dx of [0, -half, half])
+    for (const dy of [0, -half, half])
+      if (sight({ x: base.x + dx, y: base.y + dy }) > 0) return true;
+  return false;
 }
 
 /** Tamanho do véu em relação à tela. */

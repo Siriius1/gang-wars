@@ -152,6 +152,7 @@ describe("base e arqueiro", () => {
     expect(world.events).toContainEqual({
       kind: "baseDestroyed",
       gang: "green",
+      by: "red",
     });
     expect(world.eliminated).toEqual(["green"]);
     run(world, 300);

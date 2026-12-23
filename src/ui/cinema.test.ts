@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { attack } from "../sim/commands";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import type { World } from "../sim/types";
-import { addUnit, createWorld, step } from "../sim/world";
+import { STEPS_PER_SECOND, addUnit, createWorld, step } from "../sim/world";
 import {
   BLOWS,
   Cinema,
@@ -90,6 +90,20 @@ describe("quando há cena", () => {
     step(world);
     const scene = sceneFor(world, "purple");
     expect(scene).toMatchObject({ kind: "downfall", eliminated: false });
+  });
+
+  it("base que cai pelo tempo não vira cena de quem só bateu nela antes", () => {
+    for (const punched of [true, false]) {
+      const world = emptyStreet();
+      const { purple } = world.bases;
+      addUnit(world, "purple", world.map.center, world.map.center);
+      purple.lastHitBy = "red";
+      purple.hp = punched ? 0 : 0.001;
+      world.tick = world.config.pressure.startSeconds * STEPS_PER_SECOND;
+      step(world);
+      expect(purple.destroyed).toBe(true);
+      expect(sceneFor(world, "red") !== null).toBe(punched);
+    }
   });
 });
 

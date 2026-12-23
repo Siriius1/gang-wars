@@ -73,7 +73,8 @@ export function targetAt(
   y: number,
   slack: number,
 ): TargetRef | undefined {
-  // Às escuras, só dá para mirar em quem está à vista.
+  // Às escuras, só dá para mirar em boneco à vista. Base é outra conversa: o
+  // lugar das quatro é fixo e todo mundo conhece, inclusive o computador.
   const sight = sightOf(world, [player]);
   const unit = unitAt(
     world,

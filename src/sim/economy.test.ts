@@ -56,6 +56,11 @@ describe("moedas", () => {
     step(world);
     expect(base.destroyed).toBe(true);
     expect(world.coins.green).toBe(0);
+    expect(world.events).toContainEqual({
+      kind: "baseDestroyed",
+      gang: "purple",
+      by: null,
+    });
   });
 });
 

@@ -607,22 +607,15 @@ function updateBases(world: World): void {
     if (base.destroyed) continue;
     // Quem derrubou na porrada leva o bônus. Se foi a pressão do tempo que
     // deu o último pedaço, ninguém leva.
-    const knockedDown = base.hp <= 0;
+    const by = base.hp <= 0 ? base.lastHitBy : null;
     if (collapsing)
       base.hp -=
         base.maxHp / (world.config.pressure.collapseSeconds * STEPS_PER_SECOND);
     if (base.hp > 0) continue;
     base.hp = 0;
     base.destroyed = true;
-    world.events.push({ kind: "baseDestroyed", gang });
-    if (knockedDown && base.lastHitBy)
-      reward(
-        world,
-        base.lastHitBy,
-        world.config.economy.baseBounty,
-        base.x,
-        base.y,
-      );
+    world.events.push({ kind: "baseDestroyed", gang, by });
+    if (by) reward(world, by, world.config.economy.baseBounty, base.x, base.y);
   }
 }
 

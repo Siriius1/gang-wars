@@ -3,6 +3,7 @@
 
 import { walkablePoint } from "./nav";
 import type { Base, GangId, Order, TargetRef, Unit, Vec, World } from "./types";
+import { inBlackout } from "./vision";
 
 /**
  * Manda os bonecos andarem até (x, y). Eles se espalham numa formação em
@@ -123,8 +124,15 @@ export function attack(
 ): void {
   const targetGang = gangOf(world, target);
   if (!targetGang) return;
+  // Às escuras, a ordem nasce sabendo onde o alvo estava: quem mira, vê.
+  const prey =
+    inBlackout(world) && target.kind === "unit"
+      ? world.units.get(target.id)
+      : undefined;
   for (const unit of liveUnits(world, ids)) {
-    if (unit.gang !== targetGang) unit.order = { kind: "attack", target };
+    if (unit.gang === targetGang) continue;
+    unit.order = { kind: "attack", target };
+    if (prey) unit.order.seen = { x: prey.x, y: prey.y };
   }
 }
 

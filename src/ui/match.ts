@@ -112,7 +112,7 @@ export function createMatch(
     const fallen = world.events.filter((e) => e.kind === "unitDied");
     for (const e of world.events) {
       if (e.kind === "baseDestroyed") {
-        if (world.bases[e.gang].lastHitBy === humanGang) bases++;
+        if (e.by === humanGang) bases++;
       } else if (e.kind === "reward" && e.gang === humanGang) {
         // Moeda paga onde alguém acabou de cair: foi a gangue dele.
         if (fallen.some((f) => f.x === e.x && f.y === e.y)) knockouts++;

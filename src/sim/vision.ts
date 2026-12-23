@@ -21,7 +21,7 @@ export const BLACKOUT: GameConfig["vision"] = { unit: 260, base: 490 };
  * Vida e soco no modo. Sem ver o mapa, cada um briga com quem encontra, e os
  * números do modo normal davam 47% de vitórias à Vermelha e 6% à Roxa: o modo
  * precisa da própria tabela, medida no mesmo teste de equilíbrio. Com ela, em
- * 512 partidas: Verde 24%, Cinza 27%, Roxa 23% e Vermelha 26%.
+ * 512 partidas: Verde 25%, Cinza 23%, Roxa 26% e Vermelha 25%.
  */
 const BLACKOUT_GANGS: Record<GangId, { hp: number; dps: number }> = {
   green: { hp: 41.9, dps: 6.324 },
@@ -83,13 +83,14 @@ export function sightOf(world: World, gangs: readonly GangId[]): Sight {
   };
 }
 
-/** De quanto em quanto tempo se confere quem perdeu o alvo de vista. */
+/** De quanto em quanto tempo cada gangue confere se ainda vê os seus alvos. */
 const LOST_CHECK_STEPS = 20;
 
 /**
  * Quem perseguia um boneco que sumiu no escuro vai até o último lugar em que
  * ele foi visto, brigando com quem cruzar. Sem isso, a ordem de atacar seria
- * um radar.
+ * um radar. O lugar é anotado enquanto o alvo está à vista: usar a posição
+ * dele depois de sumir entregaria para que lado ele correu.
  */
 export function loseHiddenTargets(world: World): void {
   if (!inBlackout(world) || world.tick % LOST_CHECK_STEPS !== 0) return;
@@ -102,8 +103,12 @@ export function loseHiddenTargets(world: World): void {
       const prey = world.units.get(target.id);
       if (!prey) continue;
       sight ??= sightOf(world, [gang]);
-      if (sight(prey) <= 0)
-        unit.order = { kind: "attackMove", x: prey.x, y: prey.y };
+      if (sight(prey) > 0) {
+        unit.order.seen = { x: prey.x, y: prey.y };
+        continue;
+      }
+      const { x, y } = unit.order.seen ?? unit;
+      unit.order = { kind: "attackMove", x, y };
     }
   }
 }
