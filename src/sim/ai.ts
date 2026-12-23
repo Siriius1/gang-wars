@@ -6,15 +6,17 @@
 // A cada decisão (no nível normal, 1 por segundo), a IA olha o mapa e escolhe, nesta ordem:
 // 1. defender: inimigo perto da base. Vai só quem é preciso para vencer; o
 //    resto do exército segue para as decisões abaixo;
-// 2. recuar: a briga da linha de frente está perdida;
-// 3. atacar: manda os reforços para o alvo;
-// 4. juntar: reúne os bonecos na frente da base e, quando estiver forte o
+// 2. fliperama: um bando toma o prédio do centro e fica de guarda;
+// 3. recuar: a briga da linha de frente está perdida;
+// 4. atacar: manda os reforços para o alvo;
+// 5. juntar: reúne os bonecos na frente da base e, quando estiver forte o
 //    bastante, escolhe um alvo e passa a atacar. Para atacar uma base de pé,
 //    exige força extra, a não ser que outra gangue já esteja cercando a
 //    mesma base; e todos tendem a ir contra quem estiver disparado na frente.
 // Antes disso, passa na loja: junta moedas para o item de que mais gosta e
 // compra quando dá.
 
+import { arcadeDoor, inArcadeZone, rivalsNearArcade } from "./arcade";
 import { attackMove, moveUnits } from "./commands";
 import {
   GANG_IDS,
@@ -43,6 +45,8 @@ export type Ai = {
   target: GangId | null;
   /** O jeito desta IA: quanto da força do alvo ela precisa para atacar. */
   attackRatio: number;
+  /** Bonecos (ids) que estão cuidando do fliperama, fora do exército. */
+  crew: Set<number>;
   /** Pesos da escolha do alvo, sorteados com a personalidade. */
   greed: number;
   homeliness: number;
@@ -94,6 +98,7 @@ export function createAi(
     player,
     mode: "gather",
     target: null,
+    crew: new Set(),
     attackRatio,
     greed,
     homeliness,
@@ -136,7 +141,9 @@ function think(world: World, ai: Ai): void {
 
   // Quem foi defender já tem ordem; as decisões abaixo são para os outros.
   const defenders = defend(world, ai, all);
-  const mine = defenders.size ? all.filter((u) => !defenders.has(u)) : all;
+  const free = defenders.size ? all.filter((u) => !defenders.has(u)) : all;
+  const crew = holdArcade(world, ai, free, rally);
+  const mine = crew.size ? free.filter((u) => !crew.has(u)) : free;
   if (mine.length === 0) return;
 
   if (ai.mode === "attack") {
@@ -218,6 +225,76 @@ function defend(world: World, ai: Ai, mine: Unit[]): ReadonlySet<Unit> {
   }
   attackMove(world, ids([...defenders]), to.x, to.y);
   return defenders;
+}
+
+/**
+ * O fliperama. A IA separa um bando do tamanho certo para vencer quem está
+ * lá (no máximo uma parte do exército), toma o prédio e fica de guarda. Se
+ * chega uma força bem maior, o bando volta para casa.
+ */
+function holdArcade(
+  world: World,
+  ai: Ai,
+  mine: Unit[],
+  rally: Vec,
+): ReadonlySet<Unit> {
+  const { arcade } = world;
+  const none: ReadonlySet<Unit> = new Set();
+  // Sem base não nasce mais ninguém: o que resta é brigar.
+  if (!arcade || world.bases[ai.gang].destroyed) {
+    ai.crew.clear();
+    return none;
+  }
+  const { arcadeShare, arcadeRatio, battleRadius, retreatRatio } = ai.settings;
+  const { x, y, w, h } = arcade.building;
+  const arcadeCenter = { x: x + w / 2, y: y + h / 2 };
+  const crew = mine.filter((u) => ai.crew.has(u.id));
+  const rivals = rivalsNearArcade(world, ai.gang, battleRadius);
+  const threat = power(world, rivals);
+
+  if (crew.length && threat > power(world, crew) * retreatRatio) {
+    moveUnits(world, ids(crew), rally.x, rally.y);
+    ai.crew.clear();
+    return none;
+  }
+
+  // Reforça até bastar: para tomar, uns 12 s de produção; e sempre com folga
+  // sobre quem está lá.
+  const stats = world.config.gangs[ai.gang];
+  const enough = Math.ceil(12 / stats.spawnInterval);
+  const wanted = (group: readonly Unit[]): boolean =>
+    group.length < enough || power(world, group) < threat * arcadeRatio;
+  if (wanted(crew)) {
+    const limit = Math.floor(mine.length * arcadeShare);
+    const reserves = mine
+      .filter((u) => !ai.crew.has(u.id) && u.order.kind === "idle")
+      .sort((a, b) => distance(a, arcadeCenter) - distance(b, arcadeCenter));
+    const next = [...crew];
+    for (const unit of reserves) {
+      if (next.length >= limit || !wanted(next)) break;
+      next.push(unit);
+    }
+    // Só sai de casa se o grupo der conta: aos poucos, morreria no caminho.
+    if (!wanted(next)) crew.splice(0, crew.length, ...next);
+  }
+  if (crew.length === 0) {
+    ai.crew.clear();
+    return none;
+  }
+  ai.crew = new Set(ids(crew));
+
+  const waiting = crew.filter((u) => u.order.kind === "idle");
+  if (arcade.contested) {
+    // Rivais dos dois lados do prédio não se enxergam: vai atrás deles.
+    const intruder = rivals.find((u) => inArcadeZone(world, u));
+    if (intruder && waiting.length)
+      attackMove(world, ids(waiting), intruder.x, intruder.y);
+  } else {
+    const door = arcadeDoor(arcade, world.bases[ai.gang]);
+    const away = waiting.filter((u) => !inArcadeZone(world, u));
+    if (away.length) attackMove(world, ids(away), door.x, door.y);
+  }
+  return new Set(crew);
 }
 
 /** A linha de frente está apanhando de uma força bem maior? */

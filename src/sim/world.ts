@@ -16,6 +16,7 @@ import {
   unitMaxHp,
   unitSpeed,
 } from "./economy";
+import { createArcade, updateArcade } from "./arcade";
 import { SpatialGrid } from "./grid";
 import { createCity, tileIndex } from "./city";
 import { basePositions, clampToMap, createOctagon } from "./map";
@@ -67,6 +68,7 @@ export function createWorld(
     nextUnitId: 1,
     units: new Map(),
     bases,
+    arcade: createArcade(city.landmark),
     eliminated: [],
     finished: false,
     winner: null,
@@ -137,6 +139,7 @@ export function step(world: World): void {
   healNearBases(world);
   separateUnits(world, buildGrid(world, world.config.unit.radius * 4));
   keepUnitsInPlace(world);
+  updateArcade(world, STEPS_PER_SECOND);
   checkElimination(world);
   world.tick++;
 }

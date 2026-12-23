@@ -137,6 +137,18 @@ export type GameConfig = {
     /** Até onde do centro da base o primeiros socorros cura (cresceu com a base). */
     firstAidRadius: number;
   };
+  /** O fliperama do centro: quem toma ganha moedas até perder. */
+  arcade: {
+    /** Distância da parede em que um boneco conta para a conquista. */
+    range: number;
+    /** Segundos para tomar, com o bando na força cheia. */
+    captureSeconds: number;
+    /** Segundos de produção em volta do prédio para tomar na velocidade cheia. */
+    fullForce: number;
+    /** Moedas de cada pagamento, e o intervalo entre eles. */
+    payout: number;
+    payoutSeconds: number;
+  };
   shop: Record<UpgradeId, UpgradeLevel[]>;
   /** Parte da IA que é igual em todos os níveis. */
   ai: {
@@ -165,6 +177,10 @@ export type GameConfig = {
     siegeRatio: number;
     /** Peso, na escolha do alvo, de uma base que outra gangue já está atacando. */
     joinFocus: number;
+    /** Parte do exército que a IA pode mandar para o fliperama, no máximo. */
+    arcadeShare: number;
+    /** Força do bando do fliperama, em vezes a força de quem está lá. */
+    arcadeRatio: number;
     /** Uma gangue é "líder" se tiver esta vezes a força da segunda maior. */
     leaderRatio: number;
     /** Peso do líder na escolha do alvo: todos tendem a ir contra ele. */
@@ -255,6 +271,15 @@ export const DEFAULT_CONFIG: GameConfig = {
   pressure: { startSeconds: 900, collapseSeconds: 600 },
   archer: { range: 465, damage: 10, interval: 1 },
   economy: { baseBounty: 500, firstAidRadius: 650 },
+  // 30 moedas por minuto: dominar o centro por uns 5 minutos paga um item
+  // médio da loja, mais ou menos o que 75 bonecos derrubados rendem.
+  arcade: {
+    range: 110,
+    captureSeconds: 12,
+    fullForce: 18,
+    payout: 5,
+    payoutSeconds: 10,
+  },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {
@@ -287,6 +312,8 @@ export const DEFAULT_CONFIG: GameConfig = {
     battleRadius: 480,
     siegeRatio: 1.4,
     joinFocus: 1.5,
+    arcadeShare: 0.4,
+    arcadeRatio: 1.3,
     leaderRatio: 1.3,
     leaderFocus: 2,
     shopWeights: {

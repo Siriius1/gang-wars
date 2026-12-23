@@ -2,6 +2,7 @@
 // lê estes dados; para mudar algo, chama as funções do motor.
 
 import type { GameConfig, UpgradeId } from "./config";
+import type { Arcade } from "./arcade";
 import type { City } from "./city";
 import type { Octagon } from "./map";
 import type { Navigator } from "./nav";
@@ -67,6 +68,8 @@ export type GameEvent =
   | { kind: "baseDestroyed"; gang: GangId }
   /** Moedas ganhas por uma gangue (kill ou base derrubada), em (x, y). */
   | { kind: "reward"; gang: GangId; amount: number; x: number; y: number }
+  /** O fliperama mudou de dono (from = o dono anterior, se tinha). */
+  | { kind: "arcadeTaken"; gang: GangId; from: GangId | null }
   | { kind: "gangEliminated"; gang: GangId };
 
 /**
@@ -98,6 +101,8 @@ export type World = {
   /** Map mantém a ordem de criação, o que deixa a simulação determinística. */
   units: Map<number, Unit>;
   bases: Record<GangId, Base>;
+  /** O fliperama do centro. null na cidade sem prédios. */
+  arcade: Arcade | null;
   /** Gangues eliminadas, na ordem em que caíram. */
   eliminated: GangId[];
   finished: boolean;
