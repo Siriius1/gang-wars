@@ -15,6 +15,12 @@ import type { GangId, World } from "../sim/types";
 import { STEPS_PER_SECOND, createWorld, step } from "../sim/world";
 import { weatherAt } from "./atmosphere";
 import { Animations } from "./animation";
+import {
+  BaseAlarm,
+  baseOnScreen,
+  createAlarmBanner,
+  edgeToward,
+} from "./alarm";
 import { screenToWorld, type Camera, type View } from "./camera";
 import { createCoach, type Coach } from "./coach";
 import { Course, framing } from "./lessons";
@@ -22,6 +28,7 @@ import { Cinema, restingPlace, sceneFor, type Scene } from "./cinema";
 import { Effects } from "./effects";
 import type { Sound } from "./audio/sound";
 import { Groups, middleOf } from "./groups";
+import { Historian, type MatchHistory } from "./history";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
 import { createShop, type Shop } from "./shop";
@@ -69,6 +76,8 @@ export type Match = {
   readonly mode: MatchMode;
   readonly player: GangId;
   readonly stats: MatchStats;
+  /** A força das gangues ao longo da partida, para o gráfico do fim. */
+  readonly history: MatchHistory;
   /** O que o jogador fez até agora, para as conquistas. null assistindo. */
   feats(): Feats | null;
   /** Há uma cena passando (combo final, queda de base). */
@@ -102,6 +111,8 @@ export function createMatch(
   const animations = new Animations();
   const effects = new Effects();
   const stats: MatchStats = { born: zeros(), lost: zeros() };
+  const historian = new Historian();
+  historian.note(world);
   let knockouts = 0;
   let bases = 0;
   let arcadeTicks = 0;
@@ -157,6 +168,14 @@ export function createMatch(
     mode !== "watch"
       ? createShop(world, player, text, () => sound.ui("buy"))
       : null;
+
+  // Aviso de base atacada: só para quem tem base para defender.
+  const alarm = mode === "play" ? new BaseAlarm(player) : null;
+  const banner =
+    alarm &&
+    createAlarmBanner(text, () => {
+      camera = { ...home(), zoom: camera.zoom };
+    });
 
   const course = mode === "learn" ? new Course(world, player) : null;
   const coach: Coach | null =
@@ -294,6 +313,7 @@ export function createMatch(
     mode,
     player,
     stats,
+    history: historian.history,
 
     feats: () =>
       mode !== "play" || !humanGang
@@ -337,6 +357,8 @@ export function createMatch(
         if (event.kind === "unitDied") stats.lost[event.gang]++;
       countFeats();
       countBirths();
+      historian.note(world);
+      alarm?.note(world);
       animations.afterStep(world);
       effects.addFromEvents(world, animations.tick);
       sound.hearWorld(world, humanGang, camera, view);
@@ -416,6 +438,14 @@ export function createMatch(
             );
       sound.weather(weather?.rain ?? 0, weather?.flash ?? 0);
       shop?.update();
+      if (alarm && banner) {
+        const base = world.bases[player];
+        const watched = playing || baseOnScreen(base, camera, view);
+        banner.update(
+          watched ? null : alarm.siege(world),
+          edgeToward(base, camera, view),
+        );
+      }
       effects.trackTargets(world);
       draw({
         world,
@@ -447,6 +477,7 @@ export function createMatch(
       document.body.classList.remove("in-scene");
       orders?.dispose();
       shop?.dispose();
+      banner?.dispose();
       coach?.dispose();
       setCursor("default");
     },

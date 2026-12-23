@@ -96,6 +96,11 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez).
 
+Aviso de ataque e gráfico do fim, branch `feat/base-alarm-and-chart` (só tela, nada muda no motor):
+
+- **Aviso** (`alarm.ts`): já havia um anel no minimapa e um toque de alarme, mas nada dizia quem ataca nem com quantos. Agora uma faixa mostra isso e quanto resta da base, e um clarão na beirada aponta para o lado dela. Só aparece com a base fora da tela. Clicar na faixa, ou apertar H, leva até lá.
+- **Gráfico** (`history.ts`, `chart.ts`): a força das quatro gangues do começo ao fim, com o momento em que cada base caiu. A força é medida em bonecos verdes (1 vermelho vale 4), porque contar cabeças faria a Verde parecer sempre na frente. Verde e vermelho se confundem para quem é daltônico, então cada linha leva o escudo da gangue. Descartada uma biblioteca de gráficos: seriam centenas de kB para quatro linhas.
+
 Revisão do Sirius no PR #24, branch `fix/blackout-and-base-credit`:
 
 - **Às escuras, a perseguição usa o último lugar visto.** A ordem de atacar guarda onde a gangue viu o alvo (`seen`). Antes, quando ele sumia, o boneco ia até a posição atual dele, até 40 px além do que tinha visto. A conferência continua a cada 1/3 de segundo: fazer a cada passo custaria caro, e nesse tempo o alvo anda no máximo uns 40 px.
