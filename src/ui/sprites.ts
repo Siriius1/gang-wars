@@ -9,6 +9,7 @@ import purpleArt from "./assets/units/purple.png";
 import redArt from "./assets/units/red.png";
 import { GANG_STYLE, OUTLINE, SKIN, type GangStyle } from "./palette";
 import {
+  footLift,
   layoutRig,
   PART_ORDER,
   rigPose,
@@ -22,6 +23,14 @@ export type UnitPose = {
   facing: number;
   walked: number;
   moving: boolean;
+  /** Passada suavizada (0 a 1); sem ela, vale moving. */
+  stride?: number;
+  /** Lado suavizado da arte (−1 a 1); sem ele, vale o lado do olhar. */
+  side?: number;
+  /** Segundos de partida, para a respiração de quem está parado. */
+  time?: number;
+  /** Número do boneco: cada um respira num ritmo um pouco diferente. */
+  seed?: number;
   /** 0 = braço recolhido, 1 = soco esticado. */
   punch: number;
 };
@@ -306,13 +315,20 @@ function drawArtUnit(
   ctx.stroke();
   ctx.globalAlpha = 1;
 
-  // Um passo a cada ~10 px andados; o corpo sobe um pouco em cada passo.
-  const phase = pose.walked * 0.32;
-  const bob = pose.moving ? Math.abs(Math.sin(phase)) * 0.8 : 0;
+  // Uma passada completa a cada ~23 px andados.
+  const phase = pose.walked * 0.27;
+  const stride = pose.stride ?? (pose.moving ? 1 : 0);
+  // O corpo sobe quando as pernas se cruzam e desce com elas abertas: duas
+  // vezes por passada.
+  const bob = (0.5 + 0.5 * Math.cos(phase * 2)) * 1.3 * stride;
+  // Parado, respira: sobe e desce de leve, cada um no seu ritmo.
+  const seed = pose.seed ?? 0;
+  const breath = Math.sin((pose.time ?? 0) * 2.3 + seed * 1.7);
   // Socando: o corpo vai um pouco na direção do golpe.
   const lean = pose.punch;
   const feetX = x + fx * lean * 2;
   const feetY = y + 8 + fy * lean * 1.2 - bob;
+  const turn = pose.side ?? side;
 
   const front = {
     x: feetX + fx * (5 + lean * 7),
@@ -323,8 +339,12 @@ function drawArtUnit(
 
   ctx.save();
   ctx.translate(feetX, feetY);
-  // A imagem olha para a frente; espelhar dá o lado para onde ele vai.
-  ctx.scale(side, 1);
+  // A imagem olha para a frente; espelhar dá o lado para onde ele vai. Ao
+  // trocar de lado, a escala passa por zero: o boneco gira.
+  ctx.scale(turn, 1);
+  // Andando, inclina um pouco para a frente; parado, o peito sobe e desce.
+  ctx.rotate(0.07 * stride);
+  ctx.scale(1, 1 + breath * 0.012 * (1 - stride));
   const rig = rigOf(gang, img);
   if (!rig) {
     ctx.drawImage(img, -w / 2, -h, w, h);
@@ -333,16 +353,21 @@ function drawArtUnit(
     const k = h / rig.h;
     ctx.scale(k, k);
     ctx.translate(-rig.w / 2, -rig.h);
-    const angles = rigPose(pose.moving, phase, lean);
+    const angles = rigPose(stride, phase, lean, breath);
+    // O pé que vai para a frente sai do chão (até 1,6 px no mundo).
+    const lift = footLift(phase, stride);
+    const liftOf = (name: PartName): number =>
+      name === "legL" || name === "legR" ? (lift[name] * 1.6) / k : 0;
     for (const name of PART_ORDER) {
       const pivot = rig.pivots[name];
       const angle = angles[name];
-      if (angle === 0) {
+      const up = liftOf(name);
+      if (angle === 0 && up === 0) {
         ctx.drawImage(rig.parts[name], 0, 0);
         continue;
       }
       ctx.save();
-      ctx.translate(pivot.x, pivot.y);
+      ctx.translate(pivot.x, pivot.y - up);
       ctx.rotate(angle);
       ctx.drawImage(rig.parts[name], -pivot.x, -pivot.y);
       ctx.restore();

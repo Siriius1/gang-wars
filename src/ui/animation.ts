@@ -11,6 +11,10 @@ export type UnitLook = {
   /** Distância andada, para animar as pernas. */
   walked: number;
   moving: boolean;
+  /** Tamanho da passada (0 parado, 1 andando), suavizado entre passos. */
+  stride: number;
+  /** Lado para onde a arte olha (−1 a 1), suavizado: o boneco vira, não pisca. */
+  side: number;
   /** Passo do último soco, ou -Infinity. */
   punchTick: number;
 };
@@ -81,6 +85,7 @@ export class Animations {
       }
     }
     this.applyEvents(world, world.events);
+    for (const look of this.units.values()) easeLook(look);
   }
 
   /** Quanto a porta está aberta (0 a 1) no instante now (em passos). */
@@ -165,9 +170,33 @@ export class Animations {
       const facing = unit
         ? Math.atan2(world.map.center - unit.y, world.map.center - unit.x)
         : 0;
-      look = { facing, walked: 0, moving: false, punchTick: -Infinity };
+      const side = Math.cos(facing) >= 0 ? 1 : -1;
+      look = {
+        facing,
+        walked: 0,
+        moving: false,
+        stride: 0,
+        side,
+        punchTick: -Infinity,
+      };
       this.units.set(id, look);
     }
     return look;
   }
+}
+
+/** Por passo do motor: quanto a passada cresce ao andar e diminui ao parar. */
+const STRIDE_UP = 0.18;
+const STRIDE_DOWN = 0.12;
+/** Por passo: quanto o boneco gira ao trocar de lado (~6 passos, 0,1 s). */
+const TURN_SPEED = 0.34;
+
+/** Aproxima passada e lado do alvo aos poucos, a cada passo do motor. */
+function easeLook(look: UnitLook): void {
+  const stride = look.moving ? 1 : 0;
+  look.stride +=
+    (stride - look.stride) * (look.moving ? STRIDE_UP : STRIDE_DOWN);
+  const side = Math.cos(look.facing) >= 0 ? 1 : -1;
+  const turn = side - look.side;
+  look.side += Math.max(-TURN_SPEED, Math.min(TURN_SPEED, turn));
 }
