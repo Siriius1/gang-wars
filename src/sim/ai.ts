@@ -57,6 +57,8 @@ export type Ai = {
   sight: Sight;
   /** Às escuras: a última vez que viu cada gangue, onde e com que força. */
   lastSeen: Partial<Record<GangId, { at: Vec; power: number }>>;
+  /** Às escuras, em que ponto da ronda ela está. */
+  patrol: number;
 };
 
 export function createAi(
@@ -110,6 +112,8 @@ export function createAi(
     shopWeights,
     sight: () => 1,
     lastSeen: {},
+    // Cada gangue começa a ronda por um canto.
+    patrol: 2 * GANG_IDS.indexOf(gang) + 1,
   };
 }
 
@@ -466,9 +470,6 @@ function strengthOf(world: World, ai: Ai, gang: GangId): number {
   return Math.max(seen, guess);
 }
 
-/** Segundos em cada ponto da ronda atrás de quem se esconde. */
-const SEARCH_SECONDS = 25;
-
 /** Para onde ir atrás de uma gangue: a base dela ou, sem base, os bonecos. */
 function whereIs(world: World, ai: Ai, gang: GangId): Vec {
   const base = world.bases[gang];
@@ -476,16 +477,40 @@ function whereIs(world: World, ai: Ai, gang: GangId): Vec {
   const known = unitsOf(world, gang).filter((u) => ai.sight(u) > 0);
   if (known.length) return centroid(known);
   const last = ai.lastSeen[gang];
-  // Já chegou lá e não tinha ninguém: esquece e sai procurando.
-  if (last && ai.sight(last.at) < 1) return last.at;
+  // Já chegou lá e não tinha ninguém: esquece e sai procurando. Basta ver um
+  // pouco do lugar: o meio de um bando pode cair dentro de um prédio.
+  if (last && ai.sight(last.at) === 0) return last.at;
   delete ai.lastSeen[gang];
+  return nextStop(world, ai);
+}
+
+/**
+ * A ronda atrás de quem se esconde: o centro, as praças das bases e as
+ * avenidas entre elas. Só passa para o ponto seguinte depois de ver o atual.
+ * Trocar por tempo não serve: um exército grande leva mais para atravessar a
+ * cidade do que o prazo, e ficava indo e voltando sem chegar a lugar nenhum.
+ */
+function nextStop(world: World, ai: Ai): Vec {
   const { center } = world.map;
+  const { green, gray, purple, red } = world.bases;
   const stops: Vec[] = [
-    { x: center, y: center },
-    ...GANG_IDS.map((g) => world.bases[g]),
+    // Na frente do fliperama: dentro dele ninguém chega.
+    { x: center, y: center + 320 },
+    green,
+    { x: center, y: green.y },
+    gray,
+    { x: gray.x, y: center },
+    red,
+    { x: center, y: red.y },
+    purple,
+    { x: purple.x, y: center },
   ];
-  const turn = Math.floor(world.tick / secondsToSteps(SEARCH_SECONDS));
-  return stops[(turn + GANG_IDS.indexOf(ai.gang)) % stops.length] ?? base;
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[ai.patrol % stops.length]!;
+    if (ai.sight(stop) === 0) return stop;
+    ai.patrol++;
+  }
+  return stops[0]!;
 }
 
 // --------------------------------------------------------------- apoio

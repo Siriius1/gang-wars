@@ -5,6 +5,7 @@
 
 import { DEFAULT_CONFIG, DIFFICULTIES, GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
+import { blackoutConfig } from "../sim/vision";
 import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
@@ -92,7 +93,7 @@ export function createScreens(root: HTMLElement): Screens {
           portrait(gang, gang === prefs.gang ? "fight" : "idle", 104, 118),
           el("div", "gang-side", "", [
             el("strong", "", "", [logo, new Text(text.gangs[gang])]),
-            stats(gang, text, prefs.lang),
+            stats(gang, text, prefs),
           ]),
           el("span", "gang-info", text.gangInfo[gang]),
         );
@@ -356,15 +357,17 @@ function segmented(
 }
 
 /** Barras de nascer, vida e soco, em relação à melhor gangue em cada uma. */
-function stats(gang: GangId, text: Strings, lang: Lang): HTMLElement {
-  const all = GANG_IDS.map((g) => DEFAULT_CONFIG.gangs[g]);
-  const mine = DEFAULT_CONFIG.gangs[gang];
+function stats(gang: GangId, text: Strings, prefs: Prefs): HTMLElement {
+  // Às escuras, os números são outros: o cartão mostra os da partida.
+  const { gangs } = prefs.blackout ? blackoutConfig() : DEFAULT_CONFIG;
+  const all = GANG_IDS.map((g) => gangs[g]);
+  const mine = gangs[gang];
   const fastest = Math.min(...all.map((g) => g.spawnInterval));
   const rows: [string, number, string][] = [
     [
       text.statSpawn,
       fastest / mine.spawnInterval,
-      `${mine.spawnInterval.toLocaleString(lang === "pt" ? "pt-BR" : "en-US")} s`,
+      `${mine.spawnInterval.toLocaleString(prefs.lang === "pt" ? "pt-BR" : "en-US")} s`,
     ],
     [
       text.statHp,

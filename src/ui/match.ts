@@ -10,7 +10,7 @@
 import { createAi, updateAi } from "../sim/ai";
 import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
 import { trainingConfig } from "../sim/training";
-import { BLACKOUT } from "../sim/vision";
+import { blackoutConfig } from "../sim/vision";
 import type { GangId, World } from "../sim/types";
 import { STEPS_PER_SECOND, createWorld, step } from "../sim/world";
 import { weatherAt } from "./atmosphere";
@@ -92,7 +92,7 @@ export function createMatch(
     mode === "learn"
       ? trainingConfig(player)
       : options.blackout
-        ? { ...DEFAULT_CONFIG, vision: BLACKOUT }
+        ? blackoutConfig()
         : DEFAULT_CONFIG,
   );
   const humanGang = mode === "watch" ? null : player;

@@ -4,7 +4,7 @@ import { attack } from "./commands";
 import { DEFAULT_CONFIG } from "./config";
 import { ruleTestConfig } from "./testConfig";
 import type { World } from "./types";
-import { BLACKOUT, inBlackout, sightOf } from "./vision";
+import { BLACKOUT, blackoutConfig, inBlackout, sightOf } from "./vision";
 import { STEPS_PER_SECOND, addUnit, createWorld, step } from "./world";
 
 /** Mundo vazio; às escuras, se pedido. */
@@ -71,6 +71,33 @@ describe("às escuras", () => {
       expect(guard.order.kind === "attackMove").toBe(!dark);
     }
   });
+
+  it("a ronda chega em cada ponto antes de ir para o próximo", () => {
+    // Na cidade com prédios: um ponto dentro de um deles travaria a ronda.
+    const world = createWorld(3, { ...blackoutConfig() });
+    for (const unit of [...world.units.values()]) world.units.delete(unit.id);
+    for (const gang of ["gray", "purple", "red"] as const)
+      world.bases[gang].destroyed = true;
+    world.eliminated.push("gray", "red");
+    const ai = createAi(world, "green");
+    // O último roxo, encolhido na praça do canto oposto.
+    const { purple, red } = world.bases;
+    addUnit(world, "purple", red.x + 280, red.y);
+    expect(purple.destroyed).toBe(true);
+    world.bases.green.spawnCooldown = Infinity;
+    for (let i = 0; i < 30; i++)
+      addUnit(
+        world,
+        "green",
+        world.bases.green.x + 300 + (i % 6) * 25,
+        world.bases.green.y - 350 + Math.floor(i / 6) * 25,
+      );
+    for (let i = 0; i < 400 * STEPS_PER_SECOND && !world.finished; i++) {
+      updateAi(world, ai);
+      step(world);
+    }
+    expect(world.winner).toBe("green");
+  }, 30_000);
 
   it("sem base, o rival escondido é procurado pela cidade", () => {
     const world = quietWorld();
