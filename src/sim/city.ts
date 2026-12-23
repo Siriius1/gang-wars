@@ -37,22 +37,34 @@ export type City = {
   /** Prédio de cada casa (-1 = não é prédio). */
   buildingAt: Int32Array;
   buildings: Building[];
+  /** O prédio do meio do mapa, à mesma distância das quatro bases. */
+  landmark: Building | undefined;
 };
 
-/** Casas de um quarto de mapa, por lado. O centro fica entre a 26 e a 27. */
-const QUADRANT = 27;
+/** Casas de um quarto de mapa, por lado. O centro fica entre a 33 e a 34. */
+const QUADRANT = 34;
 
 /**
  * Quarteirões ao longo de cada eixo do quarto de mapa, de fora para o centro.
  * O que fica entre eles é rua: 0-1 a avenida da borda, 7 uma rua, 13-14 uma
- * avenida, 20 uma rua e 25-26 a avenida do centro.
+ * avenida, 20 uma rua, 26-27 a avenida em volta da praça central e 33 a
+ * metade da avenida que corta a cidade no meio (a outra metade é o espelho).
  */
 const BLOCK_SPANS: readonly (readonly [number, number])[] = [
   [2, 6],
   [8, 12],
   [15, 19],
-  [21, 24],
+  [21, 25],
+  [28, 32],
 ];
+
+/**
+ * A praça central vai desta casa até o meio do mapa. As avenidas do meio
+ * terminam nela.
+ */
+const SQUARE_FROM = 28;
+/** O marco no meio da praça: 6 casas de largura por 4 de altura. */
+const LANDMARK_HALF = { w: 3, h: 2 };
 
 /**
  * As faixas de rua que cortam o mapa inteiro, em casas [primeira, última],
@@ -93,17 +105,33 @@ const alleyH: Pattern = (r, _c, h) => (r === h >> 1 ? "." : "#");
 const cross: Pattern = (r, c, h, w) =>
   r === h >> 1 || c === w >> 1 ? "." : "#";
 
+/** Um prédio só, com um canteiro na frente (embaixo). */
+const gardenFront: Pattern = (r, _c, h) => (r === h - 1 ? "g" : "#");
+/** Um prédio só, com um canteiro do lado do centro. */
+const gardenSide: Pattern = (_r, c, _h, w) => (c === w - 1 ? "g" : "#");
+
 /**
- * Quarteirões do quarto de mapa, linha por linha (A a D de cima para baixo,
- * A a D da esquerda para a direita). B×B é a praça da base; D×D, colada no
- * centro, vira a praça do cruzamento central depois do espelho.
+ * Quarteirões do quarto de mapa, linha por linha (A a E de cima para baixo,
+ * A a E da esquerda para a direita). B×B é a praça da base; E×E é a praça
+ * central, pintada à parte. A grade é simétrica na diagonal (viela deitada
+ * de um lado, em pé do outro): os caminhos para o vizinho do lado e para o
+ * de baixo são equivalentes.
  */
 const BLOCKS: readonly (readonly Pattern[])[] = [
-  [park, alleyH, alleyV, solid],
-  [alleyV, plaza, solid, cross],
-  [alleyH, solid, cross, park],
-  [solid, cross, park, plaza],
+  [park, alleyH, alleyV, solid, cross],
+  [alleyV, plaza, solid, cross, alleyH],
+  [alleyH, solid, cross, gardenFront, solid],
+  [solid, cross, gardenSide, park, alleyV],
+  [cross, alleyV, solid, alleyH, plaza],
 ];
+
+/** A praça central e o marco no meio dela (undefined fora da praça). */
+function squareAt(x: number, y: number): string | undefined {
+  if (x < SQUARE_FROM || y < SQUARE_FROM) return undefined;
+  const landmark =
+    x >= QUADRANT - LANDMARK_HALF.w && y >= QUADRANT - LANDMARK_HALF.h;
+  return landmark ? "#" : "p";
+}
 
 /** O quarto de mapa em texto: "#" prédio, "." rua, "p" praça, "g" parque. */
 export function quadrantLayout(): string[] {
@@ -111,6 +139,11 @@ export function quadrantLayout(): string[] {
   for (let y = 0; y < QUADRANT; y++) {
     let row = "";
     for (let x = 0; x < QUADRANT; x++) {
+      const square = squareAt(x, y);
+      if (square) {
+        row += square;
+        continue;
+      }
       const by = blockOf(y);
       const bx = blockOf(x);
       if (by < 0 || bx < 0) {
@@ -168,7 +201,9 @@ export function createCity(map: Octagon, buildings = true): City {
 
   keepBuildingsRectangular(tiles, cols);
   const { buildingAt, list } = splitBuildings(tiles, cols, tile);
-  return { tile, cols, tiles, buildingAt, buildings: list };
+  const middle = buildingAt[half * cols + half]!;
+  const landmark = middle < 0 ? undefined : list[middle];
+  return { tile, cols, tiles, buildingAt, buildings: list, landmark };
 }
 
 /**

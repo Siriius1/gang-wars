@@ -93,7 +93,7 @@ export function createMatch(
       y: base.y + (world.map.center - base.y) * 0.06,
       // A mesma altura de cidade em qualquer monitor: numa tela grande, os
       // bonecos não começam minúsculos.
-      zoom: Math.min(2, Math.max(1, canvas.clientHeight / 760)),
+      zoom: Math.min(2, Math.max(1, canvas.clientHeight / 700)),
     };
   };
   let camera = home();

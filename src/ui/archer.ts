@@ -23,7 +23,7 @@ import type { Pose } from "./pose";
 import { drawGround, shade } from "./sprites";
 
 /** Altura do arqueiro no mundo: um pouco maior que os bonecos da rua. */
-const HEIGHT = 42;
+const HEIGHT = 51;
 
 // Tempos do ciclo, em segundos depois do disparo.
 /** A corda vibra e o arco dá um tranco. */

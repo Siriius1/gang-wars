@@ -77,7 +77,7 @@ export type GameConfig = {
     cornerCut: number;
     /**
      * Distância de cada base ao centro, em fração do lado, nos dois eixos.
-     * 0,30556 × 5400 = 1650: a base fica no meio da praça dela.
+     * 0,34559 × 6800 = 2350: a base fica no meio da praça dela.
      */
     baseOffset: number;
     /**
@@ -211,7 +211,7 @@ export type GameConfig = {
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
-  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.30556, buildings: true },
+  map: { size: 6800, cornerCut: 0.2, baseOffset: 0.34559, buildings: true },
   gangs: {
     green: {
       spawnInterval: 1.5,
@@ -244,17 +244,17 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   unit: {
     maxPerGang: 150,
-    radius: 8,
-    speed: 80,
-    aggroRange: 150,
-    leashRange: 300,
-    punchReach: 4,
+    radius: 10,
+    speed: 100,
+    aggroRange: 180,
+    leashRange: 360,
+    punchReach: 5,
     punchInterval: 0.5,
   },
-  base: { size: 350, hp: 4000 },
+  base: { size: 420, hp: 4000 },
   pressure: { startSeconds: 900, collapseSeconds: 600 },
-  archer: { range: 395, damage: 10, interval: 1 },
-  economy: { baseBounty: 500, firstAidRadius: 545 },
+  archer: { range: 465, damage: 10, interval: 1 },
+  economy: { baseBounty: 500, firstAidRadius: 650 },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {
@@ -279,12 +279,12 @@ export const DEFAULT_CONFIG: GameConfig = {
   },
   ai: {
     rallyFraction: 0.18,
-    defenseRadius: 550,
+    defenseRadius: 660,
     homeDefense: 4,
     awayDefense: 1.2,
     minArmySeconds: 30,
     fullArmy: 0.9,
-    battleRadius: 400,
+    battleRadius: 480,
     siegeRatio: 1.4,
     joinFocus: 1.5,
     leaderRatio: 1.3,

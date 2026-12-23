@@ -19,7 +19,7 @@ describe("moveUnits", () => {
     const world = createWorld(1, emptyConfig());
     const unit = addUnit(world, "green", C, C);
     moveUnits(world, [unit.id], C + 500, C);
-    run(world, 370); // 500 px a 80 px/s = 6,25 s = 375 passos
+    run(world, 295); // 500 px a 100 px/s = 5 s = 300 passos
     expect(unit.x).toBeLessThan(C + 500);
     run(world, 10);
     expect(unit.x).toBeCloseTo(C + 500);

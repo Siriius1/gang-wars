@@ -76,7 +76,7 @@ const FADE_COLUMN = 100;
 /** Passos que o alarme de uma base continua depois da última pancada nela. */
 const ALARM_STEPS = 120;
 /** Os pés ficam este tanto abaixo do ponto do boneco no motor. */
-const FEET = 7;
+const FEET = 9;
 /** Segundos em que uma base destruída ainda treme de pé, antes de virar pó. */
 const CRUMBLE_SECONDS = 0.45;
 const FONT = "600 13px system-ui, sans-serif";

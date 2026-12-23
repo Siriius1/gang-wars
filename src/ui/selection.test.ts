@@ -14,6 +14,8 @@ import {
 
 function emptyWorld() {
   const config = structuredClone(DEFAULT_CONFIG);
+  // Sem prédios: o meio do mapa, onde os testes montam a cena, fica livre.
+  config.map.buildings = false;
   for (const gang of GANG_IDS) config.gangs[gang].startingUnits = 0;
   return createWorld(1, config);
 }

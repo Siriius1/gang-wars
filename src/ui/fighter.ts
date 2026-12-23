@@ -32,7 +32,7 @@ import {
 } from "./pose";
 
 /** Altura do boneco em pixels do mundo, do pé ao topo da cabeça. */
-export const FIGHTER_HEIGHT = 36;
+export const FIGHTER_HEIGHT = 45;
 
 // ------------------------------------------------------------- as peças
 

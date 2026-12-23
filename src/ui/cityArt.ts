@@ -876,18 +876,31 @@ function zebra(
 }
 
 /**
- * O cruzamento do centro, onde as avenidas largas se encontram. As faixas
- * dos quatro lados já vêm das ruas; aqui entram as duas em X, para
- * atravessar na diagonal.
+ * Os quatro cruzamentos nas quinas da praça central. As faixas dos quatro
+ * lados já vêm das ruas; aqui entram as duas em X, para atravessar na
+ * diagonal.
  */
 function drawScramble(ctx: CanvasRenderingContext2D, scene: Scene): void {
   const { city, runs } = scene;
   const t = city.tile;
-  const widest = runs.reduce((w, r) => (r[1] - r[0] > w[1] - w[0] ? r : w));
-  const a = widest[0] * t;
-  const size = (widest[1] + 1) * t - a;
+  // As duas avenidas em volta da praça central: as mais perto do meio, sem
+  // contar a que passa por ele.
+  const middle = city.cols / 2;
+  const ring = runs.filter(([a, b]) => b > a && !(a < middle && b >= middle));
+  const near = ring.filter(([a, b]) => Math.abs((a + b + 1) / 2 - middle) < 8);
+  for (const [x] of near)
+    for (const [y] of near) diagonals(ctx, x * t, y * t, 2 * t);
+}
+
+/** Duas faixas de pedestre em X no cruzamento que começa em (x, y). */
+function diagonals(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+): void {
   ctx.save();
-  ctx.translate(a + size / 2, a + size / 2);
+  ctx.translate(x + size / 2, y + size / 2);
   ctx.fillStyle = C.zebra;
   const half = size * 0.6;
   for (const angle of [Math.PI / 4, -Math.PI / 4]) {

@@ -19,6 +19,8 @@ const C = DEFAULT_CONFIG.map.size / 2;
 
 function emptyWorld(): World {
   const config = structuredClone(DEFAULT_CONFIG);
+  // Sem prédios: o meio do mapa, onde os testes montam a cena, fica livre.
+  config.map.buildings = false;
   for (const gang of GANG_IDS) {
     config.gangs[gang].startingUnits = 0;
     config.gangs[gang].spawnInterval = 1e9;
