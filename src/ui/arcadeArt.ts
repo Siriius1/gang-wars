@@ -65,10 +65,14 @@ export function drawArcadeZone(ctx: Ctx, world: World, seconds: number): void {
   ctx.save();
   // O tapete inteiro pega a cor do dono.
   if (arcade.owner) {
-    ctx.globalCompositeOperation = "soft-light";
-    ctx.globalAlpha = 0.6 + 0.1 * Math.sin(seconds * 2);
+    // Só o tapete: o segundo retângulo recorta o prédio do meio.
+    const carpet = new Path2D();
+    carpet.rect(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m);
+    carpet.rect(b.x, b.y, b.w, b.h);
+    ctx.globalCompositeOperation = "color";
+    ctx.globalAlpha = 0.72 + 0.1 * Math.sin(seconds * 2);
     ctx.fillStyle = color(arcade.owner);
-    ctx.fillRect(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m);
+    ctx.fill(carpet, "evenodd");
     ctx.globalCompositeOperation = "source-over";
   }
   ctx.lineCap = "round";
@@ -99,8 +103,9 @@ export function drawArcadeCrest(ctx: Ctx, world: World, seconds: number): void {
   // Sem dono ainda, o brasão de quem toma vai aparecendo.
   const alpha = arcade.owner ? 1 : 0.15 + 0.6 * arcade.progress;
   const x = b.x + b.w / 2;
-  const y = b.y + b.h * 0.27 + Math.sin(seconds * 1.6) * 5;
-  const size = 116;
+  // O meio do palco redondo pintado no telhado.
+  const y = b.y + b.h * 0.29 + Math.sin(seconds * 1.6) * 5;
+  const size = 150;
   const tint = GANG_STYLE[gang].main;
 
   ctx.save();

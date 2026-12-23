@@ -373,7 +373,9 @@ export function placeProps(city: City, plazas: readonly Rect[]): Prop[] {
     }
   }
 
-  for (const b of city.buildings) shopProps(b, random, add);
+  // O fliperama já tem os vasos e as lanternas pintados na fachada.
+  for (const b of city.buildings)
+    if (b !== city.landmark) shopProps(b, random, add);
   return props.sort((a, b) => a.y - b.y);
 }
 
