@@ -11,7 +11,8 @@ import purpleArt from "./assets/bases/purple.webp";
 import redArt from "./assets/bases/red.webp";
 import { logoImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
-import { drawArcher, shade, unitArt } from "./sprites";
+import { drawRoofArcher } from "./archer";
+import { shade } from "./sprites";
 
 /**
  * As medidas abaixo valem para uma base de 160 de lado; a pintura cresce na
@@ -281,6 +282,8 @@ export function drawBase(
   size: number,
   gang: GangId,
   archerFacing: number,
+  /** Segundos desde a última flecha do arqueiro (Infinity: nenhuma). */
+  archerSince: number,
   damage: number,
   time: number,
   /** Quanto cada porta está aberta (0 a 1), na ordem de LOOKS. */
@@ -334,9 +337,25 @@ export function drawBase(
 
   if (damage > 0.2) drawDamage(ctx, x, y, damage, time, at);
 
-  const archer = at(look.archer);
-  drawRoofArcher(ctx, archer.x, archer.y, gang, archerFacing);
   ctx.restore();
+
+  // O arqueiro fica fora da ampliação: tem o tamanho dos bonecos da rua.
+  const feet = archerFeet(gang, { x, y }, size);
+  drawRoofArcher(ctx, feet.x, feet.y, gang, archerFacing, archerSince, time);
+}
+
+/** Onde ficam os pés do arqueiro no telhado, no mundo. */
+export function archerFeet(
+  gang: GangId,
+  base: { x: number; y: number },
+  size: number,
+): { x: number; y: number } {
+  const k = size / ART_BASE;
+  const [fx, fy] = LOOKS[gang].archer;
+  return {
+    x: base.x + k * (-ART_SIZE / 2 + fx * ART_SIZE),
+    y: base.y + k * (-ART_TOP + fy * ART_SIZE) + 9,
+  };
 }
 
 /**
@@ -398,66 +417,6 @@ function drawOpenDoor(
     s * 0.7,
   );
   ctx.restore();
-}
-
-/** O arqueiro do telhado com a arte do boneco da gangue e um arco na mão. */
-function drawRoofArcher(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  gang: GangId,
-  facing: number,
-): void {
-  const art = unitArt(gang);
-  if (!art) {
-    drawArcher(ctx, x, y, GANG_STYLE[gang], facing);
-    return;
-  }
-  const h = 30;
-  const w = (h * art.naturalWidth) / art.naturalHeight;
-  const fx = Math.cos(facing);
-  const fy = Math.sin(facing);
-  const side = fx >= 0 ? 1 : -1;
-  const feetY = y + 9;
-
-  ctx.fillStyle = "rgba(0,0,0,0.35)";
-  ctx.beginPath();
-  ctx.ellipse(x, feetY, 8, 3, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Arco atrás do corpo quando mira para cima; na frente, para baixo.
-  const bowX = x + fx * 7;
-  const bowY = feetY - h * 0.55 + fy * 5;
-  const drawBow = (): void => {
-    ctx.strokeStyle = "#15171c";
-    ctx.lineWidth = 3.4;
-    ctx.beginPath();
-    ctx.arc(bowX, bowY, 9, facing - 1.15, facing + 1.15);
-    ctx.stroke();
-    ctx.strokeStyle = "#a5692f";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(240,240,240,0.85)";
-    ctx.lineWidth = 0.7;
-    ctx.beginPath();
-    ctx.moveTo(
-      bowX + Math.cos(facing - 1.15) * 9,
-      bowY + Math.sin(facing - 1.15) * 9,
-    );
-    ctx.lineTo(
-      bowX + Math.cos(facing + 1.15) * 9,
-      bowY + Math.sin(facing + 1.15) * 9,
-    );
-    ctx.stroke();
-  };
-  if (fy < 0) drawBow();
-  ctx.save();
-  ctx.translate(x, feetY);
-  // A arte olha para a direita; vira no espelho quando mira à esquerda.
-  ctx.scale(side, 1);
-  ctx.drawImage(art, -w / 2, -h, w, h);
-  ctx.restore();
-  if (fy >= 0) drawBow();
 }
 
 /** Enquanto a pintura carrega: um bloco simples na cor da gangue. */
