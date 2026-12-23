@@ -15,6 +15,7 @@ import greenArt from "./assets/fighters/green.webp";
 import greenTurnArt from "./assets/fighters/green-turn.webp";
 import handsArt from "./assets/fighters/hands.webp";
 import jacketsArt from "./assets/fighters/jackets.webp";
+import jacketsTurnArt from "./assets/fighters/jackets-turn.webp";
 import purpleArt from "./assets/fighters/purple.webp";
 import purpleTurnArt from "./assets/fighters/purple-turn.webp";
 import redArt from "./assets/fighters/red.webp";
@@ -42,7 +43,7 @@ export const FIGHTER_HEIGHT = 36;
 
 // ------------------------------------------------------------- as peças
 
-type SheetName = GangId | `${GangId}Turn` | "hands" | "jackets";
+type SheetName = GangId | `${GangId}Turn` | "hands" | "jackets" | "jacketsTurn";
 
 const SHEETS: Record<SheetName, { url: string; width: number }> = {
   // width: largura da folha original, em que os números abaixo foram medidos.
@@ -57,6 +58,7 @@ const SHEETS: Record<SheetName, { url: string; width: number }> = {
   redTurn: { url: redTurnArt, width: 1536 },
   hands: { url: handsArt, width: 1536 },
   jackets: { url: jacketsArt, width: 1254 },
+  jacketsTurn: { url: jacketsTurnArt, width: 1536 },
 };
 
 type XY = readonly [x: number, y: number];
@@ -140,56 +142,68 @@ const TURNED: Record<"front" | "back", { torso: Piece; pelvis: Piece }> = {
   front: {
     torso: {
       sheet: "turn",
-      rect: [68, 516, 312, 440],
-      pivot: [224, 912],
+      rect: [34, 548, 316, 440],
+      pivot: [192, 944],
       scale: 1.02,
     },
     pelvis: {
       sheet: "turn",
-      rect: [790, 700, 320, 222],
-      pivot: [950, 741],
+      rect: [798, 658, 324, 222],
+      pivot: [960, 700],
       scale: 0.92,
     },
   },
   back: {
     torso: {
       sheet: "turn",
-      rect: [434, 516, 312, 440],
-      pivot: [590, 908],
+      rect: [415, 548, 316, 440],
+      pivot: [573, 943],
       scale: 1.02,
     },
     pelvis: {
       sheet: "turn",
-      rect: [1160, 700, 322, 222],
-      pivot: [1321, 741],
+      rect: [1182, 658, 324, 222],
+      pivot: [1344, 700],
       scale: 0.92,
     },
   },
 };
 
+/** A jaqueta da loja de frente (linha de cima) ou de costas (de baixo). */
+function jacketTurned(level: number, side: "front" | "back"): Piece {
+  const x = 256 + 512 * (level - 1);
+  const bottom = side === "front" ? 462 : 974;
+  return {
+    sheet: "jacketsTurn",
+    rect: [x - 168, bottom - 436, 336, 448],
+    pivot: [x, bottom - 34],
+    scale: 1.02,
+  };
+}
+
 const HEAD_BACK: Piece = {
   sheet: "turn",
-  rect: [1190, 84, 266, 300],
-  pivot: [1320, 338],
-  scale: 1.07,
+  rect: [1222, 120, 240, 260],
+  pivot: [1342, 337],
+  scale: 1.3,
 };
 const HEAD_BACK_SIDE: Piece = {
   sheet: "turn",
-  rect: [816, 84, 266, 300],
-  pivot: [944, 334],
-  scale: 1.07,
+  rect: [832, 120, 240, 260],
+  pivot: [955, 336],
+  scale: 1.3,
 };
 const HEAD_FRONT_SIDE: Piece = {
   sheet: "turn",
-  rect: [452, 84, 272, 312],
-  pivot: [578, 340],
-  scale: 1.07,
+  rect: [452, 120, 260, 260],
+  pivot: [572, 336],
+  scale: 1.3,
 };
 const HEAD_FRONT: Piece = {
   sheet: "turn",
-  rect: [92, 84, 256, 312],
-  pivot: [225, 344],
-  scale: 1.07,
+  rect: [76, 120, 240, 260],
+  pivot: [196, 338],
+  scale: 1.3,
 };
 
 /** Uma cabeça por vista, de costas (-VIEWS) até de frente (VIEWS). */
@@ -440,7 +454,7 @@ function turnArt(
   const wide = Math.abs(index) === 2 ? 0.86 : 1;
   return {
     head,
-    torso: TURNED[side].torso,
+    torso: jacket ? jacketTurned(gear.defense, side) : TURNED[side].torso,
     pelvis: TURNED[side].pelvis,
     torsoSize: [wide, 1],
     pelvisSize: [wide, 1],
@@ -572,11 +586,16 @@ function assemble(
     const p = turned(waist, at, lean);
     return { x: p.x, y: p.y + sink };
   };
+  // Um pouco virado para longe, o tronco ainda é o de lado: os ombros ficam
+  // onde a arte os tem, senão o buraco da manga aparece.
+  const sideTorso = profile || view.index === -1;
   const shoulderN = upperBody(
-    spread(SHOULDER_N, SHOULDER_MID, SHOULDER_SPAN, -1),
+    sideTorso
+      ? SHOULDER_N
+      : spread(SHOULDER_N, SHOULDER_MID, SHOULDER_SPAN, -1),
   );
   const shoulderF = upperBody(
-    spread(SHOULDER_F, SHOULDER_MID, SHOULDER_SPAN, 1),
+    sideTorso ? SHOULDER_F : spread(SHOULDER_F, SHOULDER_MID, SHOULDER_SPAN, 1),
   );
   const neck = upperBody(profile ? NECK : [NECK[0] * across, NECK[1]]);
   const [hipNx, hipNy] = spread(HIP_N, HIP_MID, HIP_SPAN, -1);
@@ -608,6 +627,20 @@ function assemble(
   const foreF = pose.armF + pose.elbowF;
   const handN = along(elbowN, foreN, FOREARM);
   const handF = along(elbowF, foreF, FOREARM);
+  if (Math.abs(view.index) >= 3) {
+    // De lado, só dá para ver o braço ir para a frente. De frente, dá para
+    // ver que ele também fecha: as mãos vêm para o meio do corpo. De costas,
+    // só um pouco, para os punhos não sumirem; e braço erguido não fecha.
+    const close = view.index > 0 ? 0.42 : 0.14;
+    for (const [hand, upper, fore, side] of [
+      [handN, pose.armN, foreN, Math.sign(open)],
+      [handF, pose.armF, foreF, -Math.sign(open)],
+    ] as const) {
+      const ahead = Math.sin(upper) * UPPER_ARM + Math.sin(fore) * FOREARM;
+      if (hand.y > shoulderN.y - 110)
+        hand.x += side * Math.min(95, Math.max(0, ahead) * close);
+    }
+  }
 
   const { spin } = pose;
   ctx.save();
@@ -689,7 +722,10 @@ function assemble(
     // O punho vai antes da manga, que cobre o pulso; as luvas têm punho
     // próprio e vão por cima.
     const gloved = gear.attack > 0;
-    if (!gloved) draw(fist, hand, -fore, far);
+    // Vindo para a câmera, a ordem inverte: o punho é o que está mais perto.
+    const coming = view.index >= 3 && hand.y < elbow.y + 60;
+    if (coming) bone(jacket?.upperArm ?? BODY.upperArm, shoulder, elbow, far);
+    if (!gloved && !coming) draw(fist, hand, -fore, far);
     bone(jacket?.forearm ?? BODY.forearm, elbow, hand, far);
     if (gloved) {
       const back = Math.min(26, reach * 0.3) / reach;
@@ -698,8 +734,8 @@ function assemble(
         y: hand.y + (elbow.y - hand.y) * back,
       };
       draw(fist, wrist, -fore, far);
-    }
-    bone(jacket?.upperArm ?? BODY.upperArm, shoulder, elbow, far);
+    } else if (coming) draw(fist, hand, -fore, far, [1.12, 1.12]);
+    if (!coming) bone(jacket?.upperArm ?? BODY.upperArm, shoulder, elbow, far);
   };
   // De frente, o pé aparece curto e com a ponta para baixo.
   const shoeSize: XY = [Math.max(0.58, across), 1];
@@ -756,10 +792,9 @@ function assemble(
       legF(false);
     }
     trunk();
-    if (!front) head();
+    head();
     if (nearArmN) armN();
     if (nearArmF) armF(false);
-    if (front) head();
   }
   ctx.restore();
 
