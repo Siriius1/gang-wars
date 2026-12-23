@@ -42,6 +42,8 @@ export class Animations {
   readonly units = new Map<number, UnitLook>();
   /** Para onde cada arqueiro está mirando. */
   readonly archers = new Map<GangId, number>();
+  /** Passo da última flecha de cada arqueiro (a pose sai daí). */
+  readonly archerShots = new Map<GangId, number>();
   /** Posições no começo do passo, para interpolar o desenho. */
   readonly previous = new Map<number, Vec>();
   /** Bonecos que ainda estão saindo pela porta. */
@@ -136,6 +138,7 @@ export class Animations {
         case "arrow": {
           const target = world.units.get(event.targetId);
           const base = world.bases[event.from];
+          this.archerShots.set(event.from, world.tick);
           if (target) {
             this.archers.set(
               event.from,

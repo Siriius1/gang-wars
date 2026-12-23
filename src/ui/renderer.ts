@@ -14,6 +14,7 @@ import {
 } from "./animation";
 import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effects } from "./effects";
+import { drawFlyingArrow } from "./archer";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
 import { logoImage } from "./emblems";
@@ -266,6 +267,8 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
           size,
           base.gang,
           animations.archers.get(base.gang) ?? Math.PI / 2,
+          (now - (animations.archerShots.get(base.gang) ?? -Infinity)) /
+            STEPS_PER_SECOND,
           1 - base.hp / base.maxHp,
           now / STEPS_PER_SECOND,
           Array.from({ length: doorCount(base.gang) }, (_, i) =>
@@ -412,29 +415,7 @@ function drawEffects(ctx: CanvasRenderingContext2D, frame: Frame): void {
     const p = progress(effect, world.tick, alpha);
     switch (effect.kind) {
       case "arrow": {
-        // A flecha sobe e desce num arco até o alvo.
-        const x = effect.from.x + (effect.to.x - effect.from.x) * p;
-        const lift = Math.sin(p * Math.PI) * 40;
-        const y = effect.from.y + (effect.to.y - effect.from.y) * p - lift;
-        const angle =
-          Math.atan2(effect.to.y - effect.from.y, effect.to.x - effect.from.x) -
-          Math.cos(p * Math.PI) * 0.35;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.strokeStyle = "#c9a36b";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(-12, 0);
-        ctx.lineTo(6, 0);
-        ctx.stroke();
-        ctx.fillStyle = "#e9edf2";
-        ctx.beginPath();
-        ctx.moveTo(9, 0);
-        ctx.lineTo(4, -2.6);
-        ctx.lineTo(4, 2.6);
-        ctx.fill();
-        ctx.restore();
+        drawFlyingArrow(ctx, effect, p);
         break;
       }
       case "hit": {

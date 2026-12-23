@@ -4,6 +4,7 @@
 // também pausa os efeitos.
 
 import { STEPS_PER_SECOND } from "../sim/world";
+import { archerFeet } from "./baseArt";
 import type { GangId, Vec, World } from "../sim/types";
 
 export type Effect =
@@ -11,6 +12,8 @@ export type Effect =
       kind: "arrow";
       start: number;
       life: number;
+      /** Gangue do arqueiro (cor das penas). */
+      gang: GangId;
       from: Vec;
       targetId: number;
       /** Último lugar conhecido do alvo, caso ele morra no caminho. */
@@ -37,6 +40,9 @@ export type Effect =
 
 const seconds = (s: number): number => Math.round(s * STEPS_PER_SECOND);
 
+/** Parte da vida da flecha em voo; o resto é o impacto no alvo. */
+export const ARROW_FLIGHT = 0.8;
+
 export class Effects {
   list: Effect[] = [];
 
@@ -58,11 +64,21 @@ export class Effects {
           const base = world.bases[event.from];
           const target = unitAt(event.targetId);
           if (!target) break;
+          // Sai do arco, na altura do peito do arqueiro, do lado do alvo.
+          const feet = archerFeet(event.from, base, world.config.base.size);
+          const aim = Math.atan2(target.y - feet.y, target.x - feet.x);
+          const from = {
+            x: feet.x + Math.cos(aim) * 12,
+            y: feet.y - 19 + Math.sin(aim) * 8,
+          };
+          const distance = Math.hypot(target.x - from.x, target.y - from.y);
           this.list.push({
             kind: "arrow",
+            gang: event.from,
             start: now,
-            life: seconds(0.25),
-            from: { x: base.x, y: base.y - 30 },
+            // Voa a uns 1100 px/s; o fim do tempo é o impacto.
+            life: seconds(Math.max(0.16, distance / 1100) / ARROW_FLIGHT),
+            from,
             targetId: event.targetId,
             to: { x: target.x, y: target.y },
           });

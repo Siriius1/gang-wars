@@ -179,11 +179,13 @@ export function preloadUnitArt(onReady: () => void): void {
 }
 
 /** A arte cortada em partes, pronta para animar (ver rig.ts). */
-type ArtRig = {
+export type ArtRig = {
   w: number;
   h: number;
   parts: Record<PartName, HTMLCanvasElement>;
   pivots: Record<PartName, Point>;
+  /** Ponta de cada braço (o pixel mais longe do ombro), para pôr coisas na mão. */
+  hands: { armL: Point; armR: Point };
 };
 
 const rigs = new Map<GangId, ArtRig>();
@@ -243,9 +245,38 @@ function rigOf(gang: GangId, img: HTMLImageElement): ArtRig | null {
     canvas.getContext("2d")?.putImageData(data, 0, 0);
     parts[name] = canvas;
   });
-  const rig = { w, h, parts, pivots: layout.pivots };
+  const handOf = (name: "armL" | "armR"): Point => {
+    const index = PART_ORDER.indexOf(name);
+    const pivot = layout.pivots[name];
+    let best = pivot;
+    let bestDistance = -1;
+    for (let i = 0; i < w * h; i++) {
+      if (layout.labels[i] !== index) continue;
+      const px = i % w;
+      const py = (i - px) / w;
+      const d = (px - pivot.x) ** 2 + (py - pivot.y) ** 2;
+      if (d > bestDistance) {
+        bestDistance = d;
+        best = { x: px, y: py };
+      }
+    }
+    return best;
+  };
+  const rig = {
+    w,
+    h,
+    parts,
+    pivots: layout.pivots,
+    hands: { armL: handOf("armL"), armR: handOf("armR") },
+  };
   rigs.set(gang, rig);
   return rig;
+}
+
+/** A arte do boneco já cortada em partes, ou null enquanto carrega. */
+export function unitRig(gang: GangId): ArtRig | null {
+  const img = unitArt(gang);
+  return img ? rigOf(gang, img) : null;
 }
 
 function drawArtUnit(
