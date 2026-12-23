@@ -7,6 +7,13 @@ import type { GangId } from "../sim/types";
 
 export type Lang = "pt" | "en";
 
+export type ArcadeText = {
+  name: string;
+  free: string;
+  contested: string;
+  taking: (gang: string) => string;
+};
+
 export type Strings = {
   gangs: Record<GangId, string>;
   /** Uma frase sobre o jeito de cada gangue, para o menu. */
@@ -23,6 +30,8 @@ export type Strings = {
   pressureSoon: (time: string) => string;
   /** Aviso enquanto as bases desmoronam. */
   pressureOn: string;
+  /** A plaquinha do fliperama. */
+  arcade: ArcadeText;
   /** Linhas da dica de controles. */
   hint: string[];
 
@@ -78,6 +87,12 @@ export type Strings = {
 export const STRINGS: Record<Lang, Strings> = {
   pt: {
     gangs: { green: "Verde", gray: "Cinza", purple: "Roxa", red: "Vermelha" },
+    arcade: {
+      name: "Fliperama",
+      free: "sem dono",
+      contested: "em disputa",
+      taking: (gang) => `${gang} tomando`,
+    },
     gangInfo: {
       green: "Muitos e frágeis. Ganha no número.",
       gray: "Equilibrada: nem tantos, nem tão fortes.",
@@ -154,6 +169,12 @@ export const STRINGS: Record<Lang, Strings> = {
   },
   en: {
     gangs: { green: "Green", gray: "Gray", purple: "Purple", red: "Red" },
+    arcade: {
+      name: "Arcade",
+      free: "unclaimed",
+      contested: "contested",
+      taking: (gang) => `${gang} taking over`,
+    },
     gangInfo: {
       green: "Many and fragile. Wins by numbers.",
       gray: "Balanced: not too many, not too strong.",

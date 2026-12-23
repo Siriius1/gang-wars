@@ -1094,7 +1094,7 @@ function drawSquare(ctx: CanvasRenderingContext2D, p: Rect, mark: Rect): void {
 
   // Tapete em xadrez em volta do marco, com fio de néon na beirada.
   const cell = 20;
-  const wide = 3 * cell;
+  const wide = 5 * cell;
   const x0 = mark.x - wide;
   const y0 = mark.y - wide;
   const nx = (mark.w + 2 * wide) / cell;
@@ -1104,7 +1104,7 @@ function drawSquare(ctx: CanvasRenderingContext2D, p: Rect, mark: Rect): void {
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
       const ring = Math.min(i, j, nx - 1 - i, ny - 1 - j);
-      if (ring > 2) continue;
+      if (ring > 4) continue;
       ctx.fillStyle = (i + j) % 2 ? "#3b3459" : "#6d5f93";
       ctx.fillRect(x0 + i * cell, y0 + j * cell, cell, cell);
     }

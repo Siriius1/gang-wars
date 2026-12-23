@@ -17,6 +17,7 @@ import {
   type Motion,
   type UnitLook,
 } from "./animation";
+import { drawArcadeChip, drawArcadeCrest, drawArcadeZone } from "./arcadeArt";
 import { visibleBounds, type Camera, type View } from "./camera";
 import { progress, type Effect, type Effects } from "./effects";
 import {
@@ -120,6 +121,8 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     const seconds = now / STEPS_PER_SECOND;
     painter?.drawLife(ctx, bounds, camera.zoom, seconds, dpr);
     const props = painter?.props(bounds, camera.zoom, dpr) ?? [];
+    drawArcadeZone(ctx, world, seconds);
+    drawArcadeCrest(ctx, world, seconds);
     drawSelectionRings(ctx, frame);
     drawActors(ctx, frame, props);
     painter?.drawAbove(ctx, bounds, camera.zoom, seconds, props);
@@ -937,6 +940,19 @@ function drawMinimap(ctx: CanvasRenderingContext2D, frame: Frame): void {
   const ground = minimapGround(world);
   if (ground) ctx.drawImage(ground, 0, 0, world.map.size, world.map.size);
 
+  // O fliperama na cor do dono; em disputa, pisca.
+  const { arcade } = world;
+  if (arcade) {
+    const { x, y, w, h } = arcade.building;
+    const blink = arcade.contested && frame.animations.tick % 30 < 15;
+    ctx.fillStyle =
+      arcade.owner && !blink ? GANG_STYLE[arcade.owner].main : "#ff8fdc";
+    ctx.fillRect(x - 60, y - 60, w + 120, h + 120);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 1.5 / k;
+    ctx.strokeRect(x - 60, y - 60, w + 120, h + 120);
+  }
+
   // Bonecos agrupados por gangue: uma troca de cor por gangue, não por boneco.
   const dot = 2.6 / k;
   for (const gang of GANG_IDS) {
@@ -996,7 +1012,18 @@ function drawClock(ctx: CanvasRenderingContext2D, frame: Frame): void {
   if (seconds >= start) warning = text.pressureOn;
   else if (start - seconds <= 60)
     warning = text.pressureSoon(formatTime(start - seconds));
+  drawArcadeChip(
+    ctx,
+    world,
+    x,
+    warning ? 88 : 54,
+    text.arcade,
+    text.gangs,
+    frame.animations.tick / STEPS_PER_SECOND,
+  );
   if (!warning) return;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
   ctx.font = FONT;
   const width = ctx.measureText(warning).width + 24;
   glass(ctx, x - width / 2, 54, width, 28, 14);
