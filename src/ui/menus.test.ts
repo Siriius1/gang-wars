@@ -21,28 +21,37 @@ describe("preferências", () => {
       lang: "en",
       gang: "green",
       difficulty: "normal",
+      sound: 0.5,
+      music: 0.4,
     });
     expect(loadPrefs(null, "pt").lang).toBe("pt");
   });
 
   it("salva e lê de volta", () => {
     const storage = memory();
-    savePrefs(storage, { lang: "pt", gang: "red", difficulty: "hard" });
-    expect(loadPrefs(storage, "en")).toEqual({
+    const mine = {
       lang: "pt",
       gang: "red",
       difficulty: "hard",
-    });
+      sound: 0,
+      music: 1,
+    } as const;
+    savePrefs(storage, mine);
+    expect(loadPrefs(storage, "en")).toEqual(mine);
   });
 
   it("valor estragado ou mexido à mão volta para o padrão", () => {
     expect(loadPrefs(memory("{quebrado"), "en").gang).toBe("green");
+    expect(loadPrefs(memory('{"sound":9,"music":"x"}'), "en")).toMatchObject({
+      sound: 0.5,
+      music: 0.4,
+    });
     expect(
       loadPrefs(
         memory(JSON.stringify({ gang: "blue", difficulty: "insane", lang: 3 })),
         "pt",
       ),
-    ).toEqual({ lang: "pt", gang: "green", difficulty: "normal" });
+    ).toMatchObject({ lang: "pt", gang: "green", difficulty: "normal" });
   });
 
   it("se o navegador recusar salvar, o jogo segue", () => {
@@ -52,9 +61,7 @@ describe("preferências", () => {
         throw new Error("cheio");
       },
     };
-    expect(() =>
-      savePrefs(full, { lang: "pt", gang: "gray", difficulty: "easy" }),
-    ).not.toThrow();
+    expect(() => savePrefs(full, loadPrefs(null, "pt"))).not.toThrow();
   });
 });
 

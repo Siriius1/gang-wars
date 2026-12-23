@@ -4,7 +4,8 @@
 // - botão direito: anda até o ponto ou ataca o inimigo sob o cursor
 //   (também vale no minimapa);
 // - F e depois clique esquerdo: atacar andando (Esc ou botão direito cancela);
-// - Ctrl+A seleciona todos.
+// - Ctrl+A seleciona todos;
+// - Ctrl+1 a 9 guarda um grupo e 1 a 9 chama (com Shift, soma).
 // Fora isso, o Esc é a pausa (app.ts).
 // O atacar andando dos RTS costuma ser A + clique, mas aqui o A já move a
 // câmera (WASD), então ficou o F, de "fight".
@@ -20,7 +21,9 @@ export type OrderAction =
   | { kind: "click"; at: Vec; additive: boolean }
   | { kind: "command"; at: Vec }
   | { kind: "attackMove"; at: Vec }
-  | { kind: "all" };
+  | { kind: "all" }
+  | { kind: "saveGroup"; slot: number }
+  | { kind: "group"; slot: number; additive: boolean };
 
 export type OrderInput = {
   /** Retângulo sendo arrastado agora, em coordenadas do mundo. */
@@ -110,6 +113,16 @@ export function createOrderInput(
       // Sem isso, o navegador selecionaria o texto da página.
       e.preventDefault();
       actions.push({ kind: "all" });
+    }
+    // Pelo código da tecla, e não pela letra: com Shift, o 1 vira "!".
+    const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1];
+    if (digit && !e.repeat) {
+      const slot = Number(digit);
+      if (e.ctrlKey || e.metaKey) {
+        // Sem isso, o Chrome trocaria de aba.
+        e.preventDefault();
+        actions.push({ kind: "saveGroup", slot });
+      } else actions.push({ kind: "group", slot, additive: e.shiftKey });
     }
     if (e.ctrlKey || e.metaKey) return;
     if (e.key.toLowerCase() === "f") armed = true;

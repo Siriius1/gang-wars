@@ -57,7 +57,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /** A moeda desenhada em CSS (um círculo dourado). */
 const coin = (): HTMLElement => el("span", "coin");
 
-export function createShop(world: World, gang: GangId, text: Strings): Shop {
+export function createShop(
+  world: World,
+  gang: GangId,
+  text: Strings,
+  onBuy: () => void,
+): Shop {
   const root = el("div", "shop");
   const style = GANG_STYLE[gang];
   // As cores da gangue entram no CSS como variáveis: a loja veste a gangue.
@@ -132,6 +137,7 @@ export function createShop(world: World, gang: GangId, text: Strings): Shop {
       buy.append(coin(), price);
       buy.addEventListener("click", () => {
         if (!buyUpgrade(world, gang, id)) return;
+        onBuy();
         // Brilho rápido no cartão comprado. Tirar e pôr a classe de novo
         // (com uma leitura de layout no meio) reinicia a animação.
         card.classList.remove("bought");

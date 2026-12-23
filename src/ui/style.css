@@ -980,6 +980,109 @@ body:has(.title-screen) .fullscreen-toggle {
   background: rgba(30, 32, 40, 0.95);
 }
 
+.sound {
+  position: fixed;
+  right: calc(clamp(110px, 22vmin, 200px) + 32px);
+  bottom: 66px;
+  z-index: 3;
+}
+
+body:has(.title-screen) .sound {
+  top: 16px;
+  right: 58px;
+  bottom: auto;
+}
+
+.sound-toggle {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(14, 15, 19, 0.82);
+  cursor: pointer;
+}
+
+.sound-toggle:hover {
+  background: rgba(30, 32, 40, 0.95);
+}
+
+.sound-toggle svg {
+  width: 20px;
+  fill: none;
+  stroke: #eceef2;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sound-panel {
+  position: absolute;
+  font-family: system-ui, sans-serif;
+  right: 0;
+  bottom: 42px;
+  width: 220px;
+  box-sizing: border-box;
+  padding: 14px 16px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    rgba(34, 38, 58, 0.96),
+    rgba(12, 13, 22, 0.97)
+  );
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+body:has(.title-screen) .sound-panel {
+  top: 42px;
+  bottom: auto;
+}
+
+.sound-panel[hidden] {
+  display: none;
+}
+
+.sound-panel label {
+  display: block;
+  margin-bottom: 12px;
+  color: #dfe3ec;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.sound-panel input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin: 9px 0 0;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    #ffd23f var(--fill, 50%),
+    rgba(255, 255, 255, 0.16) var(--fill, 50%)
+  );
+  cursor: pointer;
+}
+
+.sound-panel input::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.sound-panel p {
+  margin: 0;
+  color: #98a0b3;
+  font-size: 11px;
+}
+
 /* Quem pede menos movimento no sistema fica sem chuva e sem saltos. */
 @media (prefers-reduced-motion: reduce) {
   .title-screen::before,
