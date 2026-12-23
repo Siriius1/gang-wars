@@ -5,6 +5,8 @@
 import type { Difficulty, UpgradeId } from "../sim/config";
 import type { GangId } from "../sim/types";
 
+import type { GOALS, TrophyId } from "./records";
+
 export type Lang = "pt" | "en";
 
 export type ArcadeText = {
@@ -103,6 +105,21 @@ export type Strings = {
   colGang: string;
   colBorn: string;
   colLost: string;
+
+  // Conquistas e recordes
+  trophiesTitle: string;
+  trophyUnlocked: string;
+  trophies: Record<
+    TrophyId,
+    { name: string; how: (goals: typeof GOALS) => string }
+  >;
+  close: string;
+  factWins: string;
+  factStreak: string;
+  factBestKnockouts: string;
+  factKnockouts: string;
+  factFastest: (difficulty: string) => string;
+  winsShort: (wins: number) => string;
 };
 
 export const STRINGS: Record<Lang, Strings> = {
@@ -205,6 +222,61 @@ export const STRINGS: Record<Lang, Strings> = {
     colGang: "Gangue",
     colBorn: "Nasceram",
     colLost: "Morreram",
+    trophiesTitle: "Conquistas",
+    trophyUnlocked: "Conquista desbloqueada",
+    trophies: {
+      firstWin: { name: "Dono da rua", how: () => "Vença uma partida" },
+      greenWin: { name: "Veneno", how: () => "Vença com a Verde" },
+      grayWin: { name: "Alcateia", how: () => "Vença com a Cinza" },
+      purpleWin: { name: "Estouro da boiada", how: () => "Vença com a Roxa" },
+      redWin: { name: "Fogo na rua", how: () => "Vença com a Vermelha" },
+      allGangs: {
+        name: "Quatro coroas",
+        how: () => "Vença com as quatro gangues",
+      },
+      hardWin: { name: "Casca-grossa", how: () => "Vença no Difícil" },
+      blackoutWin: { name: "Olhos de gato", how: () => "Vença às escuras" },
+      fastWin: {
+        name: "Relâmpago",
+        how: (g) => `Vença em até ${g.fastSeconds / 60} minutos`,
+      },
+      homelessWin: {
+        name: "Sem teto",
+        how: () => "Vença depois de perder a base",
+      },
+      streak: {
+        name: "Pegando fogo",
+        how: (g) => `Vença ${g.streak} partidas seguidas`,
+      },
+      punches: {
+        name: "Punho de ferro",
+        how: (g) => `Derrube ${g.punches} inimigos numa partida`,
+      },
+      legend: {
+        name: "Lenda do bairro",
+        how: (g) => `Derrube ${g.legend} inimigos ao todo`,
+      },
+      wrecker: {
+        name: "Bola de demolição",
+        how: (g) => `Derrube as ${g.wrecker} bases rivais numa partida`,
+      },
+      arcade: {
+        name: "Ficha infinita",
+        how: (g) =>
+          `Seja dono do fliperama por ${g.arcadeSeconds / 60} minutos`,
+      },
+      dressed: {
+        name: "Na estica",
+        how: () => "Compre o ataque e a defesa completos",
+      },
+    },
+    close: "Fechar",
+    factWins: "Vitórias",
+    factStreak: "Maior sequência",
+    factBestKnockouts: "Nocautes numa partida",
+    factKnockouts: "Nocautes ao todo",
+    factFastest: (level) => `Mais rápida no ${level}`,
+    winsShort: (n) => (n === 1 ? "1 vitória" : `${n} vitórias`),
   },
   en: {
     gangs: { green: "Green", gray: "Gray", purple: "Purple", red: "Red" },
@@ -305,6 +377,57 @@ export const STRINGS: Record<Lang, Strings> = {
     colGang: "Gang",
     colBorn: "Spawned",
     colLost: "Died",
+    trophiesTitle: "Trophies",
+    trophyUnlocked: "Trophy unlocked",
+    trophies: {
+      firstWin: { name: "Street owner", how: () => "Win a match" },
+      greenWin: { name: "Venom", how: () => "Win with Green" },
+      grayWin: { name: "Wolf pack", how: () => "Win with Gray" },
+      purpleWin: { name: "Stampede", how: () => "Win with Purple" },
+      redWin: { name: "Street fire", how: () => "Win with Red" },
+      allGangs: { name: "Four crowns", how: () => "Win with all four gangs" },
+      hardWin: { name: "Tough as nails", how: () => "Win on Hard" },
+      blackoutWin: { name: "Cat eyes", how: () => "Win a blackout match" },
+      fastWin: {
+        name: "Lightning",
+        how: (g) => `Win within ${g.fastSeconds / 60} minutes`,
+      },
+      homelessWin: {
+        name: "Homeless",
+        how: () => "Win after losing your base",
+      },
+      streak: {
+        name: "On fire",
+        how: (g) => `Win ${g.streak} matches in a row`,
+      },
+      punches: {
+        name: "Iron fist",
+        how: (g) => `Knock out ${g.punches} enemies in one match`,
+      },
+      legend: {
+        name: "Neighborhood legend",
+        how: (g) => `Knock out ${g.legend} enemies in total`,
+      },
+      wrecker: {
+        name: "Wrecking ball",
+        how: (g) => `Destroy all ${g.wrecker} rival bases in one match`,
+      },
+      arcade: {
+        name: "Endless token",
+        how: (g) => `Own the arcade for ${g.arcadeSeconds / 60} minutes`,
+      },
+      dressed: {
+        name: "Dressed to win",
+        how: () => "Buy full attack and defense",
+      },
+    },
+    close: "Close",
+    factWins: "Wins",
+    factStreak: "Best streak",
+    factBestKnockouts: "Knockouts in a match",
+    factKnockouts: "Total knockouts",
+    factFastest: (level) => `Fastest on ${level}`,
+    winsShort: (n) => (n === 1 ? "1 win" : `${n} wins`),
   },
 };
 

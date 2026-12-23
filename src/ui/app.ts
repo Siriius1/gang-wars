@@ -7,6 +7,14 @@ import { createFullscreenButton } from "./fullscreen";
 import { STRINGS, detectLang } from "./i18n";
 import { startLoop } from "./loop";
 import { createMatch, ranking, type Match, type MatchMode } from "./match";
+import {
+  addMatch,
+  loadRecords,
+  newTrophies,
+  saveRecords,
+  type TrophyId,
+} from "./records";
+import { createToasts } from "./trophies";
 import { createScreens, type EndInfo } from "./menu";
 import { createRenderer } from "./renderer";
 import { loadPrefs, savePrefs, type Prefs } from "./settings";
@@ -63,6 +71,35 @@ export function startApp(canvas: HTMLCanvasElement): void {
   document.body.append(root);
   const screens = createScreens(root);
 
+  let records = loadRecords(storage);
+  const toasts = createToasts(() => sound.ui("trophy"));
+  /** As que saíram nesta partida, para a tela de fim. */
+  let earned: TrophyId[] = [];
+  /** Se o resultado desta partida já entrou nos recordes. */
+  let counted = false;
+
+  /** Dá as conquistas que o jogador já merece nesta partida. */
+  const award = (): void => {
+    const feats = match?.feats();
+    if (!feats) return;
+    const fresh = newTrophies(records, feats);
+    if (!fresh.length) return;
+    records = { ...records, trophies: [...records.trophies, ...fresh] };
+    earned.push(...fresh);
+    saveRecords(storage, records);
+    toasts.show(fresh, STRINGS[prefs.lang]);
+  };
+  /** Soma a partida aos recordes, uma vez só: na derrota ou no fim. */
+  const countMatch = (): void => {
+    const feats = match?.feats();
+    if (!feats || counted) return;
+    counted = true;
+    records = { ...records, totals: addMatch(records.totals, feats) };
+    saveRecords(storage, records);
+    award();
+  };
+  let sinceAward = 0;
+
   /** null com o menu aberto: não há partida nenhuma rodando atrás dele. */
   let match: Match | null = null;
   let paused = false;
@@ -86,6 +123,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
     paused = false;
     defeatShown = false;
     endShown = false;
+    earned = [];
+    counted = false;
   };
 
   const openMenu = (): void => {
@@ -101,6 +140,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       },
       onPlay: () => play("play"),
       onWatch: () => play("watch"),
+      records: () => records,
     });
   };
 
@@ -114,6 +154,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     kind: EndInfo["kind"],
     canKeepWatching: boolean,
   ): void => {
+    toasts.clear();
     screens.showEnd(
       {
         kind,
@@ -124,6 +165,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
         born: stats.born,
         lost: stats.lost,
         canKeepWatching,
+        trophies: earned,
       },
       STRINGS[prefs.lang],
       {
@@ -150,6 +192,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       sound.setScene("end");
       // Quem já caiu ouviu a derrota na hora.
       if (!defeatShown) sound.finish(kind !== "defeat");
+      countMatch();
       showEnd(match, kind, false);
       return;
     }
@@ -161,6 +204,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     ) {
       defeatShown = true;
       sound.finish(false);
+      countMatch();
       showEnd(match, "defeat", true);
     }
   };
@@ -196,6 +240,12 @@ export function startApp(canvas: HTMLCanvasElement): void {
     frame(alpha, seconds) {
       match?.frame(paused ? 1 : alpha, seconds, view, dpr);
       checkEnd();
+      // As do meio da partida saem na hora, conferidas uma vez por segundo.
+      sinceAward += seconds;
+      if (sinceAward > 1 && !counted && !match?.inScene()) {
+        sinceAward = 0;
+        award();
+      }
     },
   });
 }

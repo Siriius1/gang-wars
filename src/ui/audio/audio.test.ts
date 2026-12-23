@@ -19,6 +19,7 @@ describe("efeitos sonoros", () => {
     collapse: synth.collapse,
     alarm: synth.alarm,
     thunder: synth.thunder,
+    trophy: synth.trophy,
     order: () => synth.order(true),
     buy: synth.buy,
     win: () => synth.fanfare(true),

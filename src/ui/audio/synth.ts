@@ -161,6 +161,15 @@ export function collapse(): Samples {
   });
 }
 
+/** Conquista: quatro cordas subindo, a última soando por mais tempo. */
+export function trophy(): Samples {
+  const out = new Float32Array(Math.round(1.7 * RATE));
+  [587, 740, 880, 1175].forEach((hz, i) =>
+    add(out, pluck(hz, i === 3 ? 1.25 : 0.7), i * 0.11, i === 3 ? 0.6 : 0.42),
+  );
+  return limit(out, 0.85);
+}
+
 /** Segundos do laço da chuva. */
 export const RAIN_SECONDS = 4;
 

@@ -1123,3 +1123,265 @@ body:has(.title-screen) .sound-panel {
   font-size: 14px;
   color: #ffe08a;
 }
+
+/* ------------------------------------------------------- conquistas */
+
+.medal {
+  display: inline-block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  background-size: 400% 400%;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+}
+
+.medal.locked {
+  filter: grayscale(1) brightness(0.42);
+}
+
+/* O botão no canto da tela inicial. */
+.trophy-button {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px 5px 6px;
+  border-radius: 999px;
+  font-size: 14px;
+}
+
+.trophy-button .medal {
+  width: 34px;
+  height: 34px;
+}
+
+/* O aviso de medalha nova, no alto e no meio. */
+.toasts {
+  position: fixed;
+  top: 92px;
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  pointer-events: none;
+  font-family: system-ui, sans-serif;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 26px 10px 12px;
+  border: 1px solid rgba(255, 210, 63, 0.6);
+  border-radius: 16px;
+  background: linear-gradient(
+    100deg,
+    rgba(46, 32, 8, 0.96),
+    rgba(14, 16, 28, 0.96) 60%
+  );
+  box-shadow:
+    0 0 34px rgba(255, 196, 60, 0.35),
+    0 12px 30px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  animation: toast 4.6s ease both;
+}
+
+.toast .medal {
+  width: 74px;
+  height: 74px;
+  animation: medal-spin 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.toast div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toast strong {
+  font-size: 21px;
+}
+
+.toast-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #ffd23f;
+}
+
+.toast-how {
+  font-size: 13px;
+  color: #c6ccdb;
+}
+
+@keyframes toast {
+  0% {
+    opacity: 0;
+    transform: translateY(-46px) scale(0.92);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+}
+
+@keyframes medal-spin {
+  from {
+    transform: rotateY(540deg) scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast,
+  .toast .medal,
+  .earned .medal {
+    animation: none;
+  }
+}
+
+/* O quadro com todas. */
+.title-screen.board-screen {
+  place-items: center;
+  background:
+    linear-gradient(rgba(6, 7, 16, 0.62), rgba(6, 7, 16, 0.78)),
+    var(--art) center top / cover no-repeat #070914;
+}
+
+.panel.trophies .actions {
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.panel.trophies {
+  width: min(1080px, 94vw);
+  max-height: 94vh;
+  overflow: auto;
+}
+
+.trophy-board {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 8px;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  text-align: center;
+}
+
+.fact strong {
+  font-size: 22px;
+  color: #ffd23f;
+}
+
+.fact span {
+  font-size: 11.5px;
+  color: #b9c0d0;
+}
+
+.gang-wins {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.gang-wins span {
+  padding: 4px 14px;
+  border: 1px solid var(--gang);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gang) 22%, transparent);
+  font-size: 13px;
+}
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trophy-grid li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 210, 63, 0.4);
+  border-radius: 12px;
+  background: linear-gradient(
+    110deg,
+    rgba(255, 196, 60, 0.16),
+    rgba(255, 255, 255, 0.03)
+  );
+  text-align: left;
+}
+
+.trophy-grid li.locked {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.trophy-grid li div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trophy-grid strong {
+  font-size: 15px;
+}
+
+.trophy-grid li div span {
+  font-size: 12.5px;
+  color: #b9c0d0;
+}
+
+.trophy-grid li.locked strong {
+  color: #97a0b3;
+}
+
+/* As que saíram na partida, na tela de fim. */
+.earned {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 14px;
+  margin-bottom: 16px;
+}
+
+.earned .medal {
+  animation: medal-spin 0.9s cubic-bezier(0.2, 1.3, 0.4, 1) both;
+}
+
+.earned figure {
+  width: 84px;
+  margin: 0;
+  text-align: center;
+}
+
+.earned figcaption {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffd23f;
+}

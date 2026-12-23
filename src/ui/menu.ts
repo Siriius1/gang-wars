@@ -13,11 +13,14 @@ import logoUrl from "./assets/logo.svg";
 import titleUrl from "./assets/title.webp";
 import { drawPose, movePose } from "./fighter";
 import { NO_GEAR } from "./gear";
+import { GOALS, TROPHY_IDS, type Records, type TrophyId } from "./records";
+import { medal, trophyBoard } from "./trophies";
 
 export type MenuHandlers = {
   onChange(prefs: Prefs): void;
   onPlay(): void;
   onWatch(): void;
+  records(): Records;
 };
 
 export type EndInfo = {
@@ -33,6 +36,8 @@ export type EndInfo = {
   lost: Record<GangId, number>;
   /** A partida continua e dá para seguir assistindo. */
   canKeepWatching: boolean;
+  /** Conquistas que saíram nesta partida. */
+  trophies: readonly TrophyId[];
 };
 
 export type EndHandlers = {
@@ -134,7 +139,31 @@ export function createScreens(root: HTMLElement): Screens {
           language,
         ]),
       );
-      const page = el("div", "screen title-screen", "", [panel]);
+      // No canto, para não brigar com o Jogar: abre o quadro por cima.
+      const { trophies } = handlers.records();
+      const shelf = button(
+        `${text.trophiesTitle} ${trophies.length}/${TROPHY_IDS.length}`,
+        "secondary",
+        () => {
+          const close = button(text.close, "primary", () => {
+            screens.showMenu(prefs, handlers);
+          });
+          const board = el("div", "panel trophies", "", [
+            el("h2", "", text.trophiesTitle),
+            trophyBoard(handlers.records(), text),
+            el("div", "actions", "", [close]),
+          ]);
+          const over = screen(board);
+          over.classList.add("title-screen", "board-screen");
+          over.style.setProperty("--art", `url("${titleUrl}")`);
+          over.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
+          show(over, close);
+        },
+      );
+      shelf.classList.add("trophy-button");
+      shelf.prepend(medal("firstWin"));
+
+      const page = el("div", "screen title-screen", "", [panel, shelf]);
       page.style.setProperty("--art", `url("${titleUrl}")`);
       page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
       show(page, play);
@@ -209,6 +238,17 @@ export function createScreens(root: HTMLElement): Screens {
         );
       });
       panel.append(table);
+      if (info.trophies.length) {
+        const row = el("div", "earned");
+        for (const [i, id] of info.trophies.entries()) {
+          const badge = medal(id);
+          badge.style.animationDelay = `${0.35 + i * 0.22}s`;
+          const { name, how } = text.trophies[id];
+          badge.title = how(GOALS);
+          row.append(el("figure", "", "", [badge, el("figcaption", "", name)]));
+        }
+        panel.append(row);
+      }
 
       const again = button(text.playAgain, "primary", handlers.onPlayAgain);
       const actions = el("div", "actions");

@@ -27,6 +27,7 @@ import {
   type OrderAction,
   type OrderInput,
 } from "./orderInput";
+import type { Feats } from "./records";
 import type { Frame } from "./renderer";
 import {
   Markers,
@@ -62,6 +63,8 @@ export type Match = {
   readonly mode: MatchMode;
   readonly player: GangId;
   readonly stats: MatchStats;
+  /** O que o jogador fez até agora, para as conquistas. null assistindo. */
+  feats(): Feats | null;
   /** Há uma cena passando (combo final, queda de base). */
   inScene(): boolean;
   skipScene(): void;
@@ -87,6 +90,23 @@ export function createMatch(
   const animations = new Animations();
   const effects = new Effects();
   const stats: MatchStats = { born: zeros(), lost: zeros() };
+  let knockouts = 0;
+  let bases = 0;
+  let arcadeTicks = 0;
+  /** Anota os feitos do jogador neste passo. */
+  const countFeats = (): void => {
+    if (!humanGang) return;
+    if (world.arcade?.owner === humanGang && !world.finished) arcadeTicks++;
+    const fallen = world.events.filter((e) => e.kind === "unitDied");
+    for (const e of world.events) {
+      if (e.kind === "baseDestroyed") {
+        if (world.bases[e.gang].lastHitBy === humanGang) bases++;
+      } else if (e.kind === "reward" && e.gang === humanGang) {
+        // Moeda paga onde alguém acabou de cair: foi a gangue dele.
+        if (fallen.some((f) => f.x === e.x && f.y === e.y)) knockouts++;
+      }
+    }
+  };
   let lastSeenId = 0;
   const countBirths = (): void => {
     // Os ids crescem sempre: quem tem id maior que o último visto é novo.
@@ -252,6 +272,22 @@ export function createMatch(
     player,
     stats,
 
+    feats: () =>
+      humanGang && {
+        gang: humanGang,
+        difficulty: options.difficulty,
+        blackout: options.blackout,
+        won: world.finished && world.winner === humanGang,
+        seconds: world.tick / STEPS_PER_SECOND,
+        knockouts,
+        bases,
+        homeless: world.bases[humanGang].destroyed,
+        arcadeSeconds: arcadeTicks / STEPS_PER_SECOND,
+        fullyDressed: (["attack", "defense"] as const).every(
+          (id) => world.upgrades[humanGang][id] >= world.config.shop[id].length,
+        ),
+      },
+
     inScene: () => cinema.active,
     skipScene: () => cinema.skip(),
 
@@ -272,6 +308,7 @@ export function createMatch(
       step(world);
       for (const event of world.events)
         if (event.kind === "unitDied") stats.lost[event.gang]++;
+      countFeats();
       countBirths();
       animations.afterStep(world);
       effects.addFromEvents(world, animations.tick);

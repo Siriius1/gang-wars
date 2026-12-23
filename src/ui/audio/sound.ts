@@ -19,7 +19,7 @@ export type Volumes = { sound: number; music: number };
 /** Onde o jogador está: muda o volume e as camadas da música. */
 export type Scene = "menu" | "match" | "paused" | "end";
 
-export type UiSound = "tick" | "move" | "attack" | "buy" | "group";
+export type UiSound = "tick" | "move" | "attack" | "buy" | "group" | "trophy";
 
 export type Sound = {
   setVolumes(volumes: Volumes): void;
@@ -60,6 +60,7 @@ const MAKERS: Record<string, () => Samples> = {
   jackpot: synth.jackpot,
   collapse: synth.collapse,
   alarm: synth.alarm,
+  trophy: synth.trophy,
   rain: synth.rain,
   thunder: synth.thunder,
   tick: () => synth.tick(660),
@@ -269,7 +270,14 @@ export function createSound(initial: Volumes): Sound {
     },
 
     ui(name) {
-      play(name, name === "buy" ? 0.55 : name === "tick" ? 0.3 : 0.35);
+      play(
+        name,
+        name === "buy" || name === "trophy"
+          ? 0.55
+          : name === "tick"
+            ? 0.3
+            : 0.35,
+      );
     },
 
     scene(cue) {
