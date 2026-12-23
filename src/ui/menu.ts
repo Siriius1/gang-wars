@@ -6,6 +6,8 @@
 import { DEFAULT_CONFIG, DIFFICULTIES, GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import { blackoutConfig } from "../sim/vision";
+import { strengthChart } from "./chart";
+import type { MatchHistory } from "./history";
 import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
@@ -35,6 +37,7 @@ export type EndInfo = {
   ranking: GangId[];
   born: Record<GangId, number>;
   lost: Record<GangId, number>;
+  history: MatchHistory;
   /** A partida continua e dá para seguir assistindo. */
   canKeepWatching: boolean;
   /** Conquistas que saíram nesta partida. */
@@ -211,7 +214,7 @@ export function createScreens(root: HTMLElement): Screens {
             : info.winner
               ? text.wins(text.gangs[info.winner])
               : text.draw;
-      const panel = el("div", `panel small end ${info.kind}`);
+      const panel = el("div", `panel small end wide ${info.kind}`);
       if (info.winner) {
         // Os vencedores comemorando no topo da tela.
         const winner = info.winner;
@@ -257,7 +260,13 @@ export function createScreens(root: HTMLElement): Screens {
           ]),
         );
       });
-      panel.append(table);
+      // Lado a lado em tela larga, para o painel não ficar mais alto.
+      panel.append(
+        el("div", "end-facts", "", [
+          table,
+          strengthChart(info.history, info.player, text),
+        ]),
+      );
       if (info.trophies.length) {
         const row = el("div", "earned");
         for (const [i, id] of info.trophies.entries()) {

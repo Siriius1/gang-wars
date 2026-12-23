@@ -100,6 +100,12 @@ export type Strings = {
   statHp: string;
   statPunch: string;
 
+  // Aviso de base atacada
+  alarmTitle: string;
+  alarmGo: string;
+  /** Junta nomes: "Cinza, Roxa e Vermelha". */
+  list: (names: readonly string[]) => string;
+
   // Pausa
   paused: string;
   fullscreen: string;
@@ -119,6 +125,10 @@ export type Strings = {
   playAgain: string;
   menu: string;
   duration: (time: string) => string;
+  chartTitle: string;
+  chartNote: string;
+  /** Legenda da marca de base derrubada. */
+  chartFell: string;
   colGang: string;
   colBorn: string;
   colLost: string;
@@ -229,6 +239,9 @@ export const STRINGS: Record<Lang, Strings> = {
     eliminated: "eliminada",
     wins: (gang) => `A gangue ${gang} venceu!`,
     draw: "Empate: ninguém sobrou",
+    alarmTitle: "Sua base está sob ataque!",
+    alarmGo: "Ver",
+    list: (names) => joined(names, "e"),
     selected: (n) => (n === 1 ? "1 selecionado" : `${n} selecionados`),
     unknown: "? bonecos",
     pressureSoon: (time) => `As bases começam a desmoronar em ${time}`,
@@ -296,6 +309,9 @@ export const STRINGS: Record<Lang, Strings> = {
     playAgain: "Jogar de novo",
     menu: "Menu",
     duration: (time) => `Partida de ${time}`,
+    chartTitle: "Força de cada gangue",
+    chartNote: "Em bonecos verdes: 1 vermelho vale 4",
+    chartFell: "base derrubada",
     colGang: "Gangue",
     colBorn: "Nasceram",
     colLost: "Morreram",
@@ -444,6 +460,9 @@ export const STRINGS: Record<Lang, Strings> = {
     eliminated: "eliminated",
     wins: (gang) => `The ${gang} gang wins!`,
     draw: "Draw: nobody is left",
+    alarmTitle: "Your base is under attack!",
+    alarmGo: "View",
+    list: (names) => joined(names, "and"),
     selected: (n) => `${n} selected`,
     unknown: "? fighters",
     pressureSoon: (time) => `Bases start crumbling in ${time}`,
@@ -511,6 +530,9 @@ export const STRINGS: Record<Lang, Strings> = {
     playAgain: "Play again",
     menu: "Menu",
     duration: (time) => `Match time: ${time}`,
+    chartTitle: "Strength of each gang",
+    chartNote: "In green fighters: 1 red is worth 4",
+    chartFell: "base destroyed",
     colGang: "Gang",
     colBorn: "Spawned",
     colLost: "Died",
@@ -579,6 +601,11 @@ function pct(value: number): string {
 }
 
 /** 754 segundos viram "12:34". */
+function joined(names: readonly string[], and: string): string {
+  if (names.length < 2) return names.join();
+  return `${names.slice(0, -1).join(", ")} ${and} ${names[names.length - 1]}`;
+}
+
 export function formatTime(seconds: number): string {
   const s = Math.floor(seconds);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;

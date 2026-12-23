@@ -157,7 +157,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   const showEnd = (
-    { world, mode, player, stats }: Match,
+    { world, mode, player, stats, history }: Match,
     kind: EndInfo["kind"],
     canKeepWatching: boolean,
   ): void => {
@@ -171,6 +171,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
         ranking: ranking(world),
         born: stats.born,
         lost: stats.lost,
+        history,
         canKeepWatching,
         trophies: earned,
       },
