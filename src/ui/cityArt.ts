@@ -9,6 +9,7 @@
 // terreno de um prédio, nenhum boneco fica atrás de parede, e o prédio pode
 // morar no cache do chão, embaixo dos bonecos.
 
+import type { Light } from "./atmosphere";
 import { DEFAULT_CONFIG } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import type { Octagon } from "../sim/map";
@@ -21,6 +22,7 @@ import {
   drawBoats,
   drawPetals,
   drawProp,
+  propGlows,
   drawPropLights,
   drawPropShadow,
   drawSea,
@@ -119,6 +121,8 @@ export type CityPainter = {
     zoom: number,
     dpr: number,
   ): void;
+  /** Tudo o que acende de noite. */
+  lights: readonly Light[];
   /** O que mexe no chão: baía, semáforos, vitrines. seconds: tempo da partida. */
   drawLife(
     ctx: CanvasRenderingContext2D,
@@ -393,7 +397,28 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   // balanço de uma árvore de poucos pixels não apareceria mesmo.
   const live = (zoom: number, dpr: number): boolean => zoom * dpr > 0.6;
 
+  const lights: Light[] = [
+    ...propGlows(props),
+    // Vitrines na calçada, e as janelas do prédio inteiro, bem de leve.
+    ...city.buildings.flatMap((b): Light[] => {
+      const x = b.x + b.w / 2;
+      const rgb = b.id % 3 === 0 ? "255,140,200" : "255,196,120";
+      return [
+        { x, y: b.y + b.h, rx: b.w * 0.62, ry: 84, rgb, force: 0.8 },
+        {
+          x,
+          y: b.y + b.h / 2,
+          rx: b.w * 0.72,
+          ry: b.h * 0.72,
+          rgb: "255,214,170",
+          force: 0.34,
+        },
+      ];
+    }),
+  ];
+
   return {
+    lights,
     drawLife(ctx, bounds, zoom, seconds, dpr) {
       drawSea(ctx, map, shore, bounds, zoom, seconds);
       drawBoats(ctx, map, bounds, seconds, zoom * dpr);

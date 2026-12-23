@@ -161,6 +161,53 @@ export function collapse(): Samples {
   });
 }
 
+/** Segundos do laço da chuva. */
+export const RAIN_SECONDS = 4;
+
+/** Chuva no asfalto, em laço: um chiado macio com pingos soltos por cima. */
+export function rain(): Samples {
+  const hiss = noise(4021);
+  const soft = lowpass();
+  const deep = lowpass();
+  const tail = 0.5;
+  let drop = 0;
+  const raw = new Float32Array(Math.round((RAIN_SECONDS + tail) * RATE));
+  for (let i = 0; i < raw.length; i++) {
+    const n = hiss();
+    if (n > 0.9994) drop = 1;
+    drop *= 0.996;
+    // O chiado sem o grave: sobra o meio, que é onde a chuva mora.
+    const body = soft(n, 3600) - deep(n, 500);
+    raw[i] = body * 0.34 + n * drop * 0.1;
+  }
+  // O fim se mistura com o começo, para a emenda não aparecer.
+  const out = new Float32Array(Math.round(RAIN_SECONDS * RATE));
+  const blend = raw.length - out.length;
+  for (let i = 0; i < out.length; i++) {
+    const u = i / blend;
+    out[i] =
+      u < 1
+        ? raw[i]! * Math.sqrt(u) + raw[out.length + i]! * Math.sqrt(1 - u)
+        : raw[i]!;
+  }
+  return limit(out, 0.8);
+}
+
+/** Trovão ao longe: um ronco grave que rola e some. */
+export function thunder(): Samples {
+  const hiss = noise(77);
+  const low = lowpass();
+  const lower = lowpass();
+  return render(3.6, (t) => {
+    const roll =
+      0.55 +
+      0.45 * Math.sin(t * 5.3) * Math.sin(t * 2.1 + 1) +
+      0.3 * Math.sin(t * 11);
+    const n = lower(low(hiss(), 130), 130) * 9;
+    return warm(n * roll * Math.min(1, t * 7) * Math.exp(-t * 0.95)) * 0.8;
+  });
+}
+
 /** Tambor de taiko: o couro grande e a madeira da borda. */
 export function taiko(hz = 74, length = 0.9): Samples {
   const hiss = noise(Math.round(hz * 13));

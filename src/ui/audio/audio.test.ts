@@ -18,6 +18,7 @@ describe("efeitos sonoros", () => {
     jackpot: synth.jackpot,
     collapse: synth.collapse,
     alarm: synth.alarm,
+    thunder: synth.thunder,
     order: () => synth.order(true),
     buy: synth.buy,
     win: () => synth.fanfare(true),
@@ -30,6 +31,14 @@ describe("efeitos sonoros", () => {
     expect(peak(s)).toBeLessThanOrEqual(1);
     // Termina em silêncio: cortado no meio, daria um estalo.
     expect(Math.abs(s[s.length - 1]!)).toBeLessThan(0.001);
+  });
+
+  it("a chuva emenda sem estalo e não estoura", () => {
+    const s = synth.rain();
+    expect(s.length).toBe(synth.RAIN_SECONDS * synth.RATE);
+    expect(peak(s)).toBeLessThanOrEqual(0.81);
+    expect(power(s)).toBeGreaterThan(0.02);
+    expect(Math.abs(s[0]! - s[s.length - 1]!)).toBeLessThan(0.25);
   });
 
   it("é sempre o mesmo som", () => {

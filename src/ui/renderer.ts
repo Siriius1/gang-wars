@@ -57,6 +57,13 @@ import {
   SEA_COLOR,
   type CityPainter,
 } from "./cityArt";
+import {
+  drawDaylight,
+  drawRain,
+  drawSplashes,
+  type Light,
+  type Weather,
+} from "./atmosphere";
 import { drawDarkness, screenSight } from "./darkness";
 import type { Sight } from "../sim/vision";
 import { drawProp, propBox, type Prop } from "./cityDecor";
@@ -81,6 +88,8 @@ export type Frame = {
   box: { a: Vec; b: Vec } | null;
   markers: MarkerView[];
   showHint: boolean;
+  /** Hora do dia e chuva; sem isto, é meio-dia de sol. */
+  weather?: Weather;
   /** A cena em andamento (combo final, queda de base) e o instante dela. */
   scene?: { now: Scene; t: number } | null;
 };
@@ -114,6 +123,7 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
   return function draw(frame: Frame): void {
     const { world, camera, view, dpr } = frame;
     const scene = frame.scene ?? null;
+    const { weather } = frame;
     // Nas cenas, a luz acende: o combo e a queda precisam aparecer.
     const sight = scene ? null : screenSight(world, frame.player);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -150,8 +160,24 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     painter?.drawAbove(ctx, bounds, camera.zoom, seconds, props);
     // No combo, só os golpes dos atores: os da rua estão congelados.
     if (scene?.now.kind !== "finisher") drawEffects(ctx, frame, sight);
+    if (weather) {
+      // A luz e a chuva cobrem a tela, e não o mundo: saem da câmera.
+      drawSplashes(ctx, weather.rain, bounds, camera.zoom, seconds);
+      ctx.save();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawDaylight(
+        ctx,
+        weather,
+        [...(painter?.lights ?? []), ...landmarkLights(world, seconds)],
+        world.units.values(),
+        camera,
+        view,
+      );
+      drawRain(ctx, weather, camera, view, seconds);
+      ctx.restore();
+    }
     if (sight) {
-      // O véu cobre a tela, e não o mundo: sai da câmera e volta.
+      // O véu também cobre a tela.
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawDarkness(ctx, world, frame.player, camera, view, (id, unit) =>
@@ -188,6 +214,33 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     drawMinimap(ctx, frame, sight);
     if (frame.showHint) drawHint(ctx, frame);
   };
+}
+
+/** As luzes que mudam na partida: as bases, os incêndios e o fliperama. */
+function landmarkLights(world: World, seconds: number): Light[] {
+  const lights: Light[] = [];
+  const { size } = world.config.base;
+  for (const gang of GANG_IDS) {
+    const { x, y, destroyed } = world.bases[gang];
+    const flicker = destroyed ? 0.8 + 0.2 * Math.sin(seconds * 11 + x) : 1;
+    lights.push({
+      x,
+      y: y + (destroyed ? 0 : 20),
+      rx: size * (destroyed ? 0.5 : 0.95),
+      ry: size * (destroyed ? 0.45 : 0.9),
+      rgb: destroyed ? "255,130,50" : "255,226,190",
+      force: 0.8 * flicker,
+    });
+  }
+  if (world.arcade) {
+    const { x, y, w, h } = world.arcade.building;
+    const at = { x: x + w / 2, y: y + h / 2 };
+    lights.push(
+      { ...at, rx: w * 0.95, ry: h, rgb: "255,150,225", force: 0.75 },
+      { ...at, rx: w * 0.6, ry: h * 0.7, rgb: "255,230,190", force: 0.6 },
+    );
+  }
+  return lights;
 }
 
 // ----------------------------------------------------------- cenário

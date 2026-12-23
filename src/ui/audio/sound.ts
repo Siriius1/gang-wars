@@ -35,6 +35,8 @@ export type Sound = {
   finish(win: boolean): void;
   /** Os golpes da cena final. */
   scene(cue: Cue): void;
+  /** Chuva de 0 a 1, e o clarão do relâmpago (o trovão vem depois). */
+  weather(rain: number, flash: number): void;
 };
 
 /**
@@ -58,6 +60,8 @@ const MAKERS: Record<string, () => Samples> = {
   jackpot: synth.jackpot,
   collapse: synth.collapse,
   alarm: synth.alarm,
+  rain: synth.rain,
+  thunder: synth.thunder,
   tick: () => synth.tick(660),
   group: () => synth.tick(880),
   move: () => synth.order(false),
@@ -77,6 +81,8 @@ export function createSound(initial: Volumes): Sound {
   let turn = 0;
   const buffers = new Map<string, AudioBuffer>();
   const layers = new Map<Layer, GainNode>();
+  let rainGain: GainNode | null = null;
+  let raining = 0;
   const gate = new Gate();
   const tension = new Tension();
 
@@ -274,6 +280,28 @@ export function createSound(initial: Volumes): Sound {
         play("metal0", 0.6, 0, 0.6);
         play("ko1", 0.7, 0, 0.55);
       } else play("ko2", 0.6, 0, 0.8);
+    },
+
+    weather(rain, flash) {
+      if (flash > 0.5 && gate.pass("thunder", performance.now() / 1000, 3))
+        window.setTimeout(() => play("thunder", 0.5), 900);
+      const buffer = buffers.get("rain");
+      if (!context || !effects || !buffer) return;
+      if (!rainGain) {
+        if (rain <= 0) return;
+        rainGain = context.createGain();
+        rainGain.gain.value = 0;
+        rainGain.connect(effects);
+        const source = context.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        source.connect(rainGain);
+        source.start();
+      }
+      if (Math.abs(rain - raining) < 0.02 && rain !== 0) return;
+      if (rain === raining) return;
+      raining = rain;
+      rainGain.gain.setTargetAtTime(rain * 0.16, context.currentTime, 0.6);
     },
 
     finish(win) {

@@ -6,6 +6,7 @@
 // transparente. As posições são sorteadas uma vez, sempre iguais para a mesma
 // cidade; o movimento é função do tempo, então a pausa para tudo.
 
+import type { Light } from "./atmosphere";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import type { Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
@@ -542,6 +543,28 @@ const LIGHTS: Partial<Record<PieceName, [string, number, number, number]>> = {
   stoneLantern: ["255,200,100", 0.58, 20, 0.55],
   vending: ["150,225,255", 0.55, 20, 0.4],
 };
+
+/** As luzes dos enfeites para o mapa de luz da noite (atmosphere.ts). */
+export function propGlows(props: readonly Prop[]): Light[] {
+  const glows: Light[] = [];
+  for (const p of props) {
+    const light = LIGHTS[p.piece];
+    if (!light) continue;
+    const [rgb, at, radius] = light;
+    const lamp = p.piece === "lamp";
+    const lift = HEIGHT[p.piece] * p.size * at;
+    glows.push({
+      x: p.x,
+      // O poste ilumina o chão em volta; a lanterna, o que está perto dela.
+      y: p.y - lift * (lamp ? 0.35 : 0.7),
+      rx: lamp ? 128 : radius * 2.8,
+      ry: lamp ? 96 : radius * 2.4,
+      rgb,
+      force: lamp ? 0.85 : 0.75,
+    });
+  }
+  return glows;
+}
 
 export function drawPropLights(
   ctx: CanvasRenderingContext2D,

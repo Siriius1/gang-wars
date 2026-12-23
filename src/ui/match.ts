@@ -10,7 +10,8 @@ import { createAi, updateAi } from "../sim/ai";
 import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
 import { BLACKOUT } from "../sim/vision";
 import type { GangId, World } from "../sim/types";
-import { createWorld, step } from "../sim/world";
+import { STEPS_PER_SECOND, createWorld, step } from "../sim/world";
+import { weatherAt } from "./atmosphere";
 import { Animations } from "./animation";
 import { screenToWorld, type Camera, type View } from "./camera";
 import { Cinema, restingPlace, sceneFor, type Scene } from "./cinema";
@@ -306,6 +307,11 @@ export function createMatch(
         setCursor(aiming ? "crosshair" : "default");
       }
 
+      const weather = weatherAt(
+        options.seed,
+        (animations.tick + alpha) / STEPS_PER_SECOND,
+      );
+      sound.weather(weather.rain, weather.flash);
       shop?.update();
       effects.trackTargets(world);
       draw({
@@ -324,12 +330,14 @@ export function createMatch(
         markers: markers.list(world, clock),
         // A dica some depois que o jogador mexeu na câmera e deu uma ordem.
         scene: cinema.scene && { now: cinema.scene, t: cinema.t },
+        weather,
         showHint: mode === "play" && !(input.used() && commanded),
       });
     },
 
     dispose() {
       input.dispose();
+      sound.weather(0, 0);
       canvas.removeEventListener("mousedown", skipByMouse);
       window.removeEventListener("keydown", skipByKey);
       document.body.classList.remove("in-scene");
