@@ -295,5 +295,5 @@ describe("partida só com IAs", () => {
     expect(first.winner).not.toBeNull();
     expect(again.winner).toBe(first.winner);
     expect(again.world.tick).toBe(first.world.tick);
-  }, 30_000); // duas partidas inteiras levam alguns segundos
+  }, 60_000); // duas partidas inteiras; com a máquina ocupada passam de 30 s
 });

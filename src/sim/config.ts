@@ -75,7 +75,10 @@ export type GameConfig = {
     size: number;
     /** Quanto de cada canto é cortado, em fração do lado. */
     cornerCut: number;
-    /** Distância de cada base ao centro, em fração do lado, nos dois eixos. */
+    /**
+     * Distância de cada base ao centro, em fração do lado, nos dois eixos.
+     * 0,30556 × 5400 = 1650: a base fica no meio da praça dela.
+     */
     baseOffset: number;
     /**
      * Se a cidade tem prédios. Sem eles, sobram só as ruas: os testes de
@@ -100,7 +103,10 @@ export type GameConfig = {
     punchInterval: number;
   };
   base: {
-    /** Lado do quadrado da base. */
+    /**
+     * Lado do quadrado da base. 250 ocupa a praça como os prédios do bairro
+     * ocupam o quarteirão (era 160 e parecia pequena na cidade).
+     */
     size: number;
     hp: number;
   };
@@ -116,6 +122,10 @@ export type GameConfig = {
     collapseSeconds: number;
   };
   archer: {
+    /**
+     * Alcance, medido do centro da base. Cresceu junto com a base (300 → 345),
+     * para o arqueiro alcançar a mesma distância além da parede.
+     */
     range: number;
     damage: number;
     /** Segundos entre uma flecha e a próxima. */
@@ -124,7 +134,7 @@ export type GameConfig = {
   economy: {
     /** Moedas para quem dá o último golpe numa base. */
     baseBounty: number;
-    /** Até onde da base o primeiros socorros cura. */
+    /** Até onde do centro da base o primeiros socorros cura (cresceu com a base). */
     firstAidRadius: number;
   };
   shop: Record<UpgradeId, UpgradeLevel[]>;
@@ -186,38 +196,39 @@ export type GameConfig = {
 // equilíbrio, e o ajuste fino de cada gangue também (npm run balance; veja o
 // HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%;
 // com a loja e o limite de 150, depois do reajuste fino, em 2048 partidas:
-// 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%.
+// 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%;
+// com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
-  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.31, buildings: true },
+  map: { size: 5400, cornerCut: 0.2, baseOffset: 0.30556, buildings: true },
   gangs: {
     green: {
       spawnInterval: 1.5,
-      hp: 43.9,
-      dps: 6.634,
+      hp: 45.66,
+      dps: 6.899,
       startingUnits: 8,
       bounty: 1,
     },
     gray: {
       spawnInterval: 3,
-      hp: 59.97,
-      dps: 9.048,
+      hp: 64.47,
+      dps: 9.727,
       startingUnits: 4,
       bounty: 2,
     },
     purple: {
       spawnInterval: 4.5,
-      hp: 79.27,
-      dps: 11.891,
+      hp: 76.26,
+      dps: 11.439,
       startingUnits: 3,
       bounty: 3,
     },
     red: {
       spawnInterval: 6,
-      hp: 98.94,
-      dps: 14.941,
+      hp: 95.38,
+      dps: 14.403,
       startingUnits: 2,
       bounty: 4,
     },
@@ -231,10 +242,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     punchReach: 4,
     punchInterval: 0.5,
   },
-  base: { size: 160, hp: 4000 },
+  base: { size: 250, hp: 4000 },
   pressure: { startSeconds: 900, collapseSeconds: 600 },
-  archer: { range: 300, damage: 10, interval: 1 },
-  economy: { baseBounty: 500, firstAidRadius: 450 },
+  archer: { range: 345, damage: 10, interval: 1 },
+  economy: { baseBounty: 500, firstAidRadius: 495 },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {

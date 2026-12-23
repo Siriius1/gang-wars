@@ -229,7 +229,13 @@ function drawActors(ctx: CanvasRenderingContext2D, frame: Frame): void {
       // Ainda esperando a porta abrir: não aparece.
       if (age < EXIT_DELAY) continue;
       const walked = (age - EXIT_DELAY) * EXIT_SPEED;
-      const path = exitPath(unit.gang, world.bases[unit.gang], spawn.door, p);
+      const path = exitPath(
+        unit.gang,
+        world.bases[unit.gang],
+        world.config.base.size,
+        spawn.door,
+        p,
+      );
       const along = walkAlong(path, walked);
       if (along) {
         p = along.at;

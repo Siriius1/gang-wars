@@ -13,6 +13,12 @@ import { logoImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
 import { drawArcher, shade, unitArt } from "./sprites";
 
+/**
+ * As medidas abaixo valem para uma base de 160 de lado; a pintura cresce na
+ * mesma proporção da base do motor (config.base.size), para o prédio pintado
+ * cobrir sempre a base de verdade.
+ */
+const ART_BASE = 160;
 /** Lado da pintura no mundo. O prédio ocupa a parte de cima; o pátio, a de baixo. */
 const ART_SIZE = 230;
 /** Quanto a pintura começa acima do centro da base (o prédio cobre a base). */
@@ -154,13 +160,15 @@ export function doorCount(gang: GangId): number {
 export function doorStep(
   gang: GangId,
   base: { x: number; y: number },
+  size: number,
   door: number,
 ): { x: number; y: number } {
   const d = LOOKS[gang].doors[door] ?? LOOKS[gang].doors[0];
   if (!d) return { x: base.x, y: base.y };
+  const k = size / ART_BASE;
   return {
-    x: base.x - ART_SIZE / 2 + ((d.x0 + d.x1) / 2) * ART_SIZE,
-    y: base.y - ART_TOP + d.y1 * ART_SIZE - 2,
+    x: base.x + k * (-ART_SIZE / 2 + ((d.x0 + d.x1) / 2) * ART_SIZE),
+    y: base.y + k * (-ART_TOP + d.y1 * ART_SIZE - 2),
   };
 }
 
@@ -173,16 +181,18 @@ export function doorStep(
 export function exitPath(
   gang: GangId,
   base: { x: number; y: number },
+  size: number,
   door: number,
   target: { x: number; y: number },
 ): { x: number; y: number }[] {
-  const start = doorStep(gang, base, door);
-  const gate = { x: base.x, y: base.y - ART_TOP + ART_SIZE + 6 };
+  const k = size / ART_BASE;
+  const start = doorStep(gang, base, size, door);
+  const gate = { x: base.x, y: base.y + k * (-ART_TOP + ART_SIZE + 6) };
   const path = [start, gate];
   // Ponto de nascer acima do pé do pátio: dá a volta pelo lado dele.
   if (target.y < gate.y - 30) {
     const side = target.x >= base.x ? 1 : -1;
-    const sideX = base.x + side * (ART_SIZE / 2 + 16);
+    const sideX = base.x + side * k * (ART_SIZE / 2 + 16);
     path.push({ x: sideX, y: gate.y + 4 });
     if (target.y < base.y + 20) path.push({ x: sideX, y: target.y });
   }
@@ -277,6 +287,12 @@ export function drawBase(
   doorsOpen: readonly number[],
 ): void {
   const look = LOOKS[gang];
+  // Desenha tudo na medida de referência e amplia em volta do centro.
+  const k = size / ART_BASE;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.translate(-x, -y);
   const left = x - ART_SIZE / 2;
   const top = y - ART_TOP;
   const at = ([fx, fy]: Spot): { x: number; y: number } => ({
@@ -288,7 +304,7 @@ export function drawBase(
   if (image) {
     ctx.drawImage(image, left, top, ART_SIZE, ART_SIZE);
   } else {
-    drawPlaceholder(ctx, x, y, size, gang);
+    drawPlaceholder(ctx, x, y, ART_BASE, gang);
   }
   look.doors.forEach((door, i) => {
     const open = doorsOpen[i] ?? 0;
@@ -320,6 +336,7 @@ export function drawBase(
 
   const archer = at(look.archer);
   drawRoofArcher(ctx, archer.x, archer.y, gang, archerFacing);
+  ctx.restore();
 }
 
 /**
