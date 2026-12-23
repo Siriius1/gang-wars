@@ -94,7 +94,26 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
-Entregas 1 a 15 mescladas na `main` (as últimas: #22, base e equilíbrio, e #23, visual novo).
+Entregas 1 a 22 mescladas na `main` (as últimas: #23, visual novo, e #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial).
+
+Ruínas e fluidez, branch `feat/gang-ruins`:
+
+- **Cada base tem a própria ruína** (`ruinArt.ts`, `assets/ruins/`). Antes, as quatro viravam o mesmo monte de entulho, sem relação com o que estava ali. Agora a pintura é a mesma base, destruída, no mesmo enquadramento da inteira, então ela continua encaixada no lote. Fuligem e pedaços espalhados na praça ligam a ruína ao chão, e o letreiro caído, a brasa e a fumaça são de cada gangue. Os muros do lote não caem na animação: só o prédio.
+- **De onde vinham as engasgadas**, medido quadro a quadro no Chrome: a placa de vídeo prepara cada tipo de desenho na primeira vez que ele aparece (100 a 185 ms), a música era composta na mesma linha que desenha o jogo, as imagens só eram decodificadas na hora de aparecer, e o chão da cidade era repintado a cada partida.
+- **O que mudou:** um ensaio atrás do menu desenha uma vez cada coisa pesada (`rehearsal.ts`); a música e os sons são compostos em outra linha, num Web Worker (`audio/composer.ts`); as imagens chegam já decodificadas (`bitmap.ts`); o chão pintado é aproveitado de uma partida para a outra, e pinta um pedaço por quadro. Começo da partida: de até 446 ms parado para no máximo 18 ms. Queda de base: de 118 ms para uns 30 ms.
+- **Descartado:** pintar os quadros dos bonecos com antecedência. Era a primeira suspeita, mas a medição mostrou que quase não pesavam.
+- **Motor mais rápido** (`grid.ts`, `world.ts`): a busca de inimigos descarta cedo quem está longe e não cria listas à toa. As regras não mudaram: duas partidas com a mesma semente terminam com o mesmo vencedor e no mesmo instante de antes.
+- **Equilíbrio refeito** nos dois modos, sempre com sementes novas (vida / dano por segundo):
+
+  | Modo       | Verde         | Cinza         | Roxa          | Vermelha        | Partidas | Resultado (V/C/R/Vm)      |
+  | ---------- | ------------- | ------------- | ------------- | --------------- | -------- | ------------------------- |
+  | Normal     | 41,8 / 6,31   | 61,3 / 9,245  | 78,6 / 11,79  | 101,2 / 15,28   | 768      | 27,3 / 24,3 / 26,4 / 21,6 |
+  | Normal     | 41,55 / 6,272 | 61,4 / 9,26   | 78,5 / 11,775 | 101,9 / 15,385  | 512      | 19,3 / 27,9 / 26,8 / 25,2 |
+  | Normal     | 41,7 / 6,296  | 61,25 / 9,238 | 78,5 / 11,773 | 101,65 / 15,348 | 768      | 24,5 / 22,8 / 25,9 / 26,6 |
+  | Às escuras | 42 / 6,34     | 61,7 / 9,305  | 80 / 12       | 99,7 / 15,06    | 256      | 32,0 / 24,6 / 23,4 / 19,1 |
+  | Às escuras | 41,9 / 6,324  | 61,57 / 9,285 | 80,12 / 12,02 | 99,98 / 15,102  | 512      | 24,0 / 26,8 / 23,2 / 25,6 |
+
+  Ficou a última linha de cada modo. Uma confirmação do modo normal, com mais 512 partidas e outras sementes, deu 21,1 / 25,2 / 28,5 / 25,0. Somando as duas rodadas, em 1280 partidas: **Verde 23,1%, Cinza 23,8%, Roxa 27,0%, Vermelha 25,9%**, com 1,2 ponto de margem de erro para cada (às escuras, 1,9). Diferenças desse tamanho já se confundem com sorte, então apertar mais exigiria milhares de partidas por tentativa. Os números novos vieram de uma conta que junta todas as rodadas anteriores e estima quanto a força de cada gangue muda a chance de vitória, em vez de ajustar uma de cada vez no olho.
 
 Defesa e colisão da base, branch `fix/base-defense-and-collision`:
 
@@ -124,7 +143,7 @@ Entregas 16 a 22 (pedidos do Leo de 23/12/2026), empilhadas numa sequência de b
 - **Conquistas e recordes** (`records.ts`, `trophies.ts`): 16 medalhas, guardadas no `localStorage`, sem conta. O que vem do navegador é conferido campo a campo.
 - **Tutorial** (`src/sim/training.ts`, `lessons.ts`, `coach.ts`, `guideArt.ts`): 11 lições na cidade de verdade, com os rivais parados. Cada uma pede uma coisa só e espera o jogador fazer. Usa o mesmo motor, com outra configuração, para não existir uma segunda versão das regras. Os testes jogam as lições de rua com as quatro gangues.
 
-**Equilíbrio** com o mapa maior e o fliperama (vida / dano por segundo; os números antigos davam 40% de vitórias à Verde):
+**Equilíbrio** com o mapa maior e o fliperama, antes do reajuste contado acima (vida / dano por segundo; os números antigos davam 40% de vitórias à Verde):
 
 | Verde        | Cinza        | Roxa         | Vermelha      | Partidas | Resultado (V/C/R/Vm)      |
 | ------------ | ------------ | ------------ | ------------- | -------- | ------------------------- |
@@ -136,7 +155,7 @@ Entregas 16 a 22 (pedidos do Leo de 23/12/2026), empilhadas numa sequência de b
 
 Ficou a última. Aprendizado: a Verde responde mais à força da Cinza do que à própria. Com 192 partidas, o erro é de uns 3 pontos para cada lado; não vale ajustar por diferença menor que isso.
 
-**Equilíbrio às escuras:** o modo tem a própria tabela de vida e dano (`blackoutConfig` em `vision.ts`). Com os números do modo normal, a Vermelha vencia 47% e a Roxa 6% (96 partidas). Com a tabela, em 256 partidas: Verde 32,0%, Cinza 24,6%, Roxa 23,4%, Vermelha 19,1%, com 16 minutos em média. Para medir de novo, passe `--set vision.unit=260 --set vision.base=490` e os números da tabela no `npm run balance`.
+**Equilíbrio às escuras**, também antes do reajuste: o modo tem a própria tabela de vida e dano (`blackoutConfig` em `vision.ts`). Com os números do modo normal, a Vermelha vencia 47% e a Roxa 6% (96 partidas). Com a tabela, em 256 partidas: Verde 32,0%, Cinza 24,6%, Roxa 23,4%, Vermelha 19,1%, com 16 minutos em média. Para medir de novo, passe `--set vision.unit=260 --set vision.base=490` e os números da tabela no `npm run balance`.
 
 O teste também achou um defeito: 7% das partidas às escuras não acabavam (18 em 256). A IA procurava os escondidos trocando de destino a cada 25 s, menos do que leva para atravessar a cidade, e um dos pontos caía dentro do fliperama. Agora ela só muda de ponto depois de ver o atual; sobraram 2 em 256 que passam de uma hora.
 

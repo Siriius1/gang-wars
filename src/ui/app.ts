@@ -16,6 +16,7 @@ import {
 } from "./records";
 import { createToasts } from "./trophies";
 import { createScreens, type EndInfo } from "./menu";
+import { createRehearsal } from "./rehearsal";
 import { createRenderer } from "./renderer";
 import { loadPrefs, savePrefs, type Prefs } from "./settings";
 import { createSoundButton } from "./soundButton";
@@ -252,12 +253,26 @@ export function startApp(canvas: HTMLCanvasElement): void {
   if (params.has("watch")) play("watch");
   else openMenu();
 
+  // O ensaio roda atrás do primeiro menu, depois que ele aparece por inteiro.
+  let rehearse: ReturnType<typeof createRehearsal> | null = null;
+  let rehearsed = params.has("watch");
+  let menuSeconds = 0;
+  const rehearsal = (seconds: number): void => {
+    menuSeconds += seconds;
+    if (menuSeconds < 0.5) return;
+    rehearse ??= createRehearsal(draw, STRINGS[prefs.lang]);
+    if (!rehearse(view, dpr)) return;
+    rehearsed = true;
+    rehearse = null;
+  };
+
   startLoop({
     step() {
       if (!paused) match?.step();
     },
     frame(alpha, seconds) {
-      match?.frame(paused ? 1 : alpha, seconds, view, dpr);
+      if (match) match.frame(paused ? 1 : alpha, seconds, view, dpr);
+      else if (!rehearsed) rehearsal(seconds);
       checkEnd();
       // As do meio da partida saem na hora, conferidas uma vez por segundo.
       sinceAward += seconds;

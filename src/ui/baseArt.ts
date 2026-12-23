@@ -4,13 +4,16 @@
 // brilhando, luzinhas. Os efeitos não têm estado: cada partícula é uma
 // função do tempo, então nada precisa ser guardado nem atualizado no passo.
 
+import { GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import grayArt from "./assets/bases/gray.webp";
 import greenArt from "./assets/bases/green.webp";
 import purpleArt from "./assets/bases/purple.webp";
 import redArt from "./assets/bases/red.webp";
+import { bitmapNow, loadBitmap } from "./bitmap";
 import { logoImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
+import { ruinUrl } from "./ruinArt";
 import { drawRoofArcher } from "./archer";
 import { NO_GEAR, type Gear } from "./gear";
 import { shade } from "./sprites";
@@ -21,9 +24,9 @@ import { shade } from "./sprites";
  * inteiro, com pátio e cerca (a pintura tem uma borda vazia de uns 3 px),
  * para ninguém pisar em cima dela.
  */
-const ART_BASE = 224;
+export const ART_BASE = 224;
 /** Lado da pintura no mundo. O prédio ocupa a parte de cima; o pátio, a de baixo. */
-const ART_SIZE = 230;
+export const ART_SIZE = 230;
 /** Quanto a pintura começa acima do centro da base: fica centrada nela. */
 const ART_TOP = ART_SIZE / 2;
 
@@ -205,7 +208,6 @@ export function exitPath(
 
 // ------------------------------------------------------------ imagens
 
-const artImages = new Map<GangId, HTMLImageElement>();
 const composed = new Map<GangId, HTMLCanvasElement>();
 
 /**
@@ -215,16 +217,11 @@ const composed = new Map<GangId, HTMLCanvasElement>();
 function baseImage(gang: GangId): HTMLCanvasElement | null {
   const ready = composed.get(gang);
   if (ready) return ready;
-  let art = artImages.get(gang);
-  if (!art) {
-    art = new Image();
-    art.src = LOOKS[gang].url;
-    artImages.set(gang, art);
-  }
+  const art = bitmapNow(LOOKS[gang].url);
   const logo = logoImage(gang);
-  if (!art.complete || art.naturalWidth === 0 || !logo) return null;
+  if (!art || !logo) return null;
 
-  const side = art.naturalWidth;
+  const side = art.width;
   const canvas = document.createElement("canvas");
   canvas.width = side;
   canvas.height = side;
@@ -252,7 +249,7 @@ function baseImage(gang: GangId): HTMLCanvasElement | null {
 
 /** Bolinha de luz macia de uma cor, desenhada uma vez e reaproveitada. */
 const glowSprites = new Map<string, HTMLCanvasElement>();
-function glowSprite(color: string): HTMLCanvasElement {
+export function glowSprite(color: string): HTMLCanvasElement {
   let sprite = glowSprites.get(color);
   if (sprite) return sprite;
   sprite = document.createElement("canvas");
@@ -470,7 +467,7 @@ function drawGlow(
  * brasas. Chamado com a mistura "lighter": onde elas se somam, a chama clareia
  * sozinha, e a forma muda o tempo todo.
  */
-function drawFire(
+export function drawFire(
   ctx: CanvasRenderingContext2D,
   p: { x: number; y: number },
   time: number,
@@ -517,7 +514,7 @@ function drawFire(
 }
 
 /** Fumaça subindo e se abrindo: bolas macias que crescem e somem. */
-function drawSmoke(
+export function drawSmoke(
   ctx: CanvasRenderingContext2D,
   p: { x: number; y: number },
   time: number,
@@ -632,6 +629,8 @@ const CHUNKS_Y = 6;
 /** Segundos rachando de pé, e quanto dura a queda inteira. */
 export const CRACK_SECONDS = 0.5;
 export const FALL_SECONDS = 1.7;
+/** Daqui para baixo, em fração da pintura, é o pátio, e não o prédio. */
+const YARD = 0.72;
 
 const jitter = (seed: number): number => {
   const s = Math.sin(seed * 91.7) * 43758.5453;
@@ -749,6 +748,23 @@ function brokenImages(gang: GangId, image: HTMLCanvasElement) {
   return art;
 }
 
+/** Abre as pinturas das bases e das ruínas antes da hora. */
+export function loadBases(): Promise<unknown> {
+  for (const gang of GANG_IDS) logoImage(gang);
+  return Promise.all(
+    GANG_IDS.flatMap((gang) => [
+      loadBitmap(LOOKS[gang].url),
+      loadBitmap(ruinUrl(gang)),
+    ]),
+  );
+}
+
+/** Monta com antecedência o que a queda de uma base vai precisar. */
+export function prepareFall(gang: GangId): void {
+  const image = baseImage(gang);
+  if (image) brokenImages(gang, image);
+}
+
 /**
  * A base desabando: racha em brasa, e os pedaços afundam um a um. `since` em
  * segundos desde a queda; os escombros já devem estar desenhados embaixo.
@@ -782,6 +798,8 @@ export function drawFallingBase(
   }
   const scale = image.width / side;
   for (const piece of brokenPieces()) {
+    // O pátio não desaba: o chão da ruína é o mesmo, e já está embaixo.
+    if (piece.middle[1] > YARD) continue;
     const u = (since - CRACK_SECONDS - piece.delay) / 0.55;
     if (u >= 1) continue;
     const down = Math.max(0, u) ** 2;
@@ -830,25 +848,6 @@ export function drawFallingBase(
     }
     ctx.restore();
   }
-}
-
-/** O que sobra depois da queda: fogo baixo e fumaça entre os escombros. */
-export function drawRuins(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-  time: number,
-): void {
-  const k = size / ART_BASE;
-  drawSmoke(ctx, { x: x - 45 * k, y: y - 20 * k }, time, 0.7, 2.6, "#242428");
-  drawSmoke(ctx, { x: x + 50 * k, y: y + 25 * k }, time, 2.3, 2.1, "#2c2c30");
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  drawFire(ctx, { x: x - 45 * k, y: y - 12 * k }, time, 0.4, 1.7);
-  drawFire(ctx, { x: x + 50 * k, y: y + 32 * k }, time, 1.9, 1.3);
-  drawFire(ctx, { x: x + 8 * k, y: y - 52 * k }, time, 3.3, 1.1);
-  ctx.restore();
 }
 
 /** #rrggbb com transparência. */

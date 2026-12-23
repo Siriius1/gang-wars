@@ -3,7 +3,6 @@
 // pixels do mundo: o renderer já aplicou a câmera antes.
 
 import type { GangId } from "../sim/types";
-import ruinsUrl from "./assets/city/ruins.webp";
 import { GANG_STYLE, OUTLINE } from "./palette";
 
 const grounds = new Map<GangId, HTMLCanvasElement>();
@@ -81,29 +80,6 @@ export function drawDot(
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.fill();
-}
-
-/** Ruínas de uma base destruída, com a marca de queimado em volta. */
-let ruins: HTMLImageElement | null = null;
-export function drawRubble(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number,
-): void {
-  const h = size / 2;
-  const scorch = ctx.createRadialGradient(x, y, 10, x, y, h * 1.45);
-  scorch.addColorStop(0, "rgba(12,10,14,0.85)");
-  scorch.addColorStop(0.6, "rgba(12,10,14,0.6)");
-  scorch.addColorStop(1, "rgba(12,10,14,0)");
-  ctx.fillStyle = scorch;
-  ctx.fillRect(x - h * 1.45, y - h * 1.45, h * 2.9, h * 2.9);
-  if (!ruins) {
-    ruins = new Image();
-    ruins.src = ruinsUrl;
-  }
-  if (ruins.complete && ruins.naturalWidth > 0)
-    ctx.drawImage(ruins, x - h, y - h, size, size);
 }
 
 // --------------------------------------------------------------- comuns

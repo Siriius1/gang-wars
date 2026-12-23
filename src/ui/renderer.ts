@@ -48,7 +48,6 @@ import {
   doorCount,
   drawBase,
   drawFallingBase,
-  drawRuins,
   exitPath,
   FALL_SECONDS,
 } from "./baseArt";
@@ -69,7 +68,8 @@ import {
 import { drawDarkness, screenSight } from "./darkness";
 import type { Sight } from "../sim/vision";
 import { drawProp, propBox, type Prop } from "./cityDecor";
-import { drawDot, drawRubble } from "./sprites";
+import { drawRuin } from "./ruinArt";
+import { drawDot } from "./sprites";
 
 export type Frame = {
   world: World;
@@ -118,9 +118,19 @@ const REDUCED_MOTION =
     ? null
     : window.matchMedia("(prefers-reduced-motion: reduce)");
 
+/** Duas cidades com as mesmas ruas e prédios se pintam igual. */
+function sameCity(a: World["city"], b: World["city"]): boolean {
+  return (
+    a.tile === b.tile &&
+    a.tiles.length === b.tiles.length &&
+    a.buildings.length === b.buildings.length &&
+    a.tiles.every((kind, i) => kind === b.tiles[i])
+  );
+}
+
 export function createRenderer(ctx: CanvasRenderingContext2D) {
-  // Um pintor por cidade: a partida nova traz outro World, mas o mesmo
-  // traçado; trocar só quando a cidade muda mantém o cache do chão.
+  // Um pintor por traçado: a partida nova traz outro World, mas a cidade é a
+  // mesma, e com ela o chão já pintado. Repintar tudo travava o começo.
   let painter: CityPainter | null = null;
   let paintedCity: World["city"] | null = null;
 
@@ -148,7 +158,8 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     }
 
     if (paintedCity !== world.city) {
-      painter = createCityPainter(world.city, world.map);
+      if (!paintedCity || !sameCity(paintedCity, world.city))
+        painter = createCityPainter(world.city, world.map);
       paintedCity = world.city;
     }
     const bounds = visibleBounds(camera, view);
@@ -639,13 +650,13 @@ function drawGangBase(
       (e) => e.kind === "collapse" && e.gang === gang,
     );
     const since = fall ? (now - fall.start) / STEPS_PER_SECOND : Infinity;
-    drawRubble(ctx, base.x, base.y, size);
+    // Até o prédio rachar por inteiro, ele ainda está de pé por cima dela.
+    if (since >= CRACK_SECONDS) drawRuin(ctx, base.x, base.y, size, gang, time);
     if (since < FALL_SECONDS) {
       // Treme cada vez mais forte enquanto racha.
       if (since < CRACK_SECONDS) x += Math.sin(since * 90) * 9 * since;
       drawFallingBase(ctx, x, base.y, size, gang, since);
     }
-    if (since > CRACK_SECONDS) drawRuins(ctx, base.x, base.y, size, time);
     return;
   }
   drawBase(

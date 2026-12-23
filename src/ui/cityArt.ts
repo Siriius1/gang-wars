@@ -10,6 +10,7 @@
 // morar no cache do chão, embaixo dos bonecos.
 
 import type { Light } from "./atmosphere";
+import { loadBitmap } from "./bitmap";
 import { drawMural, loadMurals, placeMurals, type Mural } from "./graffiti";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
@@ -44,7 +45,7 @@ const CHUNK = 600;
 /** Pedaços guardados, no máximo (cada um tem até 1200×1200 pixels). */
 const MAX_CHUNKS = 48;
 /** Pedaços novos pintados por quadro: o resto espera, para não travar. */
-const CHUNKS_PER_FRAME = 3;
+const CHUNKS_PER_FRAME = 1;
 /** Escala da versão pequena do mapa inteiro. */
 const OVERVIEW_SCALE = 0.25;
 
@@ -306,12 +307,11 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   const chunks = new Map<string, HTMLCanvasElement>();
   let overview: HTMLCanvasElement | null = null;
 
-  // Carrega a arte dos prédios: cada arquivo uma vez só, e o cache é apagado
-  // uma vez, quando todos chegam (até lá, vale o prédio desenhado em código).
+  // Carrega a arte: cada arquivo uma vez só, e o cache é apagado
+  // uma vez, quando tudo chega (até lá, vale o prédio desenhado em código).
   // Apagar a cada imagem repintaria o mapa inteiro dezenas de vezes.
-  const art = new Map<number, HTMLImageElement>();
-  const images = new Map<string, HTMLImageElement>();
-  const loads: Promise<unknown>[] = [];
+  const art = new Map<number, ImageBitmap>();
+  const loads: Promise<unknown>[] = [loadDecor(), loadMurals()];
   const helipads = new Set<number>();
   const signs: Sign[] = [];
   for (const [size, urls] of artBySize()) {
@@ -322,17 +322,14 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
       if (url === HELIPAD_URL) helipads.add(b.id);
       const panel = panels.get(url);
       if (panel) signs.push({ building: b, panel });
-      let img = images.get(url);
-      if (!img) {
-        img = new Image();
-        img.src = url;
-        images.set(url, img);
-        loads.push(img.decode().catch(() => undefined));
-      }
-      art.set(b.id, img);
+      loads.push(
+        loadBitmap(url).then((image) => {
+          if (image) art.set(b.id, image);
+        }),
+      );
     }
   }
-  let artReady = loads.length === 0;
+  let artReady = false;
   void Promise.all(loads).then(() => {
     artReady = true;
     chunks.clear();
@@ -389,12 +386,6 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
       map.center,
     ),
   };
-  const repaint = (): void => {
-    chunks.clear();
-    overview = null;
-  };
-  loadDecor(repaint);
-  loadMurals(repaint);
 
   function getOverview(): HTMLCanvasElement | null {
     if (overview) return overview;
@@ -527,7 +518,7 @@ type Scene = {
   /** 1 se a linha/coluna i é de uma rua que corta o mapa (não viela). */
   inRun: Uint8Array;
   /** Imagem pintada de cada prédio que tem uma. */
-  art: ReadonlyMap<number, HTMLImageElement>;
+  art: ReadonlyMap<number, ImageBitmap>;
   /** Se as imagens já carregaram (antes disso, prédio desenhado em código). */
   artReady: () => boolean;
   /** Enfeites de pé (cityDecor.ts). */
@@ -722,8 +713,7 @@ function paint(
   for (const b of visible) drawShadow(ctx, b);
   for (const b of visible) {
     const img = scene.artReady() ? scene.art.get(b.id) : undefined;
-    if (img?.complete && img.naturalWidth > 0)
-      ctx.drawImage(img, b.x, b.y, b.w, b.h);
+    if (img) ctx.drawImage(img, b.x, b.y, b.w, b.h);
     else drawBuilding(ctx, b, scale);
   }
   // Sombras dos enfeites por último: algumas caem no terraço dos prédios.

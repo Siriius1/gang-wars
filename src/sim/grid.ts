@@ -20,9 +20,12 @@ export class SpatialGrid<T extends Positioned> {
     else this.cells.set(key, [item]);
   }
 
-  /** Itens a até radius de (x, y), na ordem em que foram inseridos em cada quadrado. */
-  query(x: number, y: number, radius: number): T[] {
-    const found: T[] = [];
+  /**
+   * Itens a até radius de (x, y), na ordem em que foram inseridos em cada
+   * quadrado. Com `found`, soma os achados a essa lista em vez de criar outra.
+   */
+  query(x: number, y: number, radius: number, found: T[] = []): T[] {
+    if (this.cells.size === 0) return found;
     const radiusSq = radius * radius;
     const x0 = this.cell(x - radius);
     const x1 = this.cell(x + radius);

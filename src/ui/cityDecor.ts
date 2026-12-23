@@ -7,6 +7,7 @@
 // cidade; o movimento é função do tempo, então a pausa para tudo.
 
 import type { Light } from "./atmosphere";
+import { loadBitmap } from "./bitmap";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import type { Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
@@ -93,27 +94,20 @@ type Art = {
 };
 
 const art = new Map<PieceName, Art>();
-let started = false;
+let loading: Promise<void> | null = null;
 
-/** Carrega a folha e recorta as peças. onReady: quando dá para desenhar. */
-export function loadDecor(onReady: () => void): void {
-  if (started) {
-    if (art.size) onReady();
-    return;
-  }
-  started = true;
-  const image = new Image();
-  image.onload = () => {
-    cutPieces(image);
-    onReady();
-  };
-  image.src = decorUrl;
+/** Carrega a folha e recorta as peças, uma vez só. */
+export function loadDecor(): Promise<void> {
+  loading ??= loadBitmap(decorUrl).then((image) => {
+    if (image) cutPieces(image);
+  });
+  return loading;
 }
 
-function cutPieces(image: HTMLImageElement): void {
+function cutPieces(image: ImageBitmap): void {
   const sheet = document.createElement("canvas");
-  sheet.width = image.naturalWidth;
-  sheet.height = image.naturalHeight;
+  sheet.width = image.width;
+  sheet.height = image.height;
   const c = sheet.getContext("2d", { willReadFrequently: true });
   if (!c) return;
   c.drawImage(image, 0, 0);
