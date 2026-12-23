@@ -6,6 +6,7 @@
 // no primeiro gesto do jogador.
 
 import type { GangId, World } from "../../sim/types";
+import type { Cue } from "../cinema";
 import type { Camera, View } from "../camera";
 import { Gate, hear, Tension } from "./mix";
 import { LAYERS, layerLevels, makeLayer, type Layer } from "./music";
@@ -32,6 +33,8 @@ export type Sound = {
   ): void;
   ui(sound: UiSound): void;
   finish(win: boolean): void;
+  /** Os golpes da cena final. */
+  scene(cue: Cue): void;
 };
 
 /**
@@ -261,6 +264,16 @@ export function createSound(initial: Volumes): Sound {
 
     ui(name) {
       play(name, name === "buy" ? 0.55 : name === "tick" ? 0.3 : 0.35);
+    },
+
+    scene(cue) {
+      turn = (turn + 1) % 12;
+      if (cue === "blow") play(`punch${turn % 4}`, 0.5, 0, 0.9 + turn * 0.01);
+      else if (cue === "final") {
+        // Grave e lento, para combinar com a câmera lenta.
+        play("metal0", 0.6, 0, 0.6);
+        play("ko1", 0.7, 0, 0.55);
+      } else play("ko2", 0.6, 0, 0.8);
     },
 
     finish(win) {

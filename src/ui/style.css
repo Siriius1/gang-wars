@@ -1098,3 +1098,12 @@ body:has(.title-screen) .sound-panel {
   font-size: 30px;
   line-height: 1.15;
 }
+
+/* ------------------------------------------------------------- cenas */
+
+/* No combo final e na queda de uma base, só o canvas aparece. */
+.in-scene .shop,
+.in-scene .sound,
+.in-scene .fullscreen-toggle {
+  visibility: hidden;
+}

@@ -12,6 +12,7 @@ import type { GangId, World } from "../sim/types";
 import { createWorld, step } from "../sim/world";
 import { Animations } from "./animation";
 import { screenToWorld, type Camera, type View } from "./camera";
+import { Cinema, restingPlace, sceneFor, type Scene } from "./cinema";
 import { Effects } from "./effects";
 import type { Sound } from "./audio/sound";
 import { Groups, middleOf } from "./groups";
@@ -58,6 +59,9 @@ export type Match = {
   readonly mode: MatchMode;
   readonly player: GangId;
   readonly stats: MatchStats;
+  /** Há uma cena passando (combo final, queda de base). */
+  inScene(): boolean;
+  skipScene(): void;
   step(): void;
   frame(alpha: number, seconds: number, view: View, dpr: number): void;
   dispose(): void;
@@ -193,6 +197,45 @@ export function createMatch(
     }
   };
 
+  // As cenas. A do combo segura a partida; a da base roda junto, devagar.
+  const cinema = new Cinema();
+  /** Passos que a câmera lenta está devendo. */
+  let owed = 0;
+  let staged: Scene | null = null;
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+  const openScene = (): void => {
+    // Uma cena por vez, e nenhuma com a aba escondida: ninguém veria.
+    if (cinema.active || document.hidden || calm.matches) return;
+    const scene = sceneFor(world, humanGang);
+    if (!scene) return;
+    cinema.start(scene, camera);
+    staged = scene;
+    owed = 0;
+    if (scene.kind === "finisher")
+      effects.stage(scene.loser.gang, animations.tick);
+    document.body.classList.add("in-scene");
+  };
+  /** Fecha a cena que acabou de passar e devolve a rua como ela ficou. */
+  const closeScene = (): void => {
+    if (!staged) return;
+    if (staged.kind === "finisher")
+      effects.layDown(
+        staged.loser.gang,
+        restingPlace(staged),
+        staged.side,
+        animations.tick,
+      );
+    staged = null;
+    document.body.classList.remove("in-scene");
+  };
+  const skipByMouse = (): void => cinema.skip();
+  const skipByKey = (e: KeyboardEvent): void => {
+    if (e.key === " " && cinema.active) cinema.skip();
+  };
+  canvas.addEventListener("mousedown", skipByMouse);
+  window.addEventListener("keydown", skipByKey);
+
   const setCursor = (wanted: string): void => {
     if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
   };
@@ -203,7 +246,21 @@ export function createMatch(
     player,
     stats,
 
+    inScene: () => cinema.active,
+    skipScene: () => cinema.skip(),
+
     step() {
+      if (cinema.active) {
+        if (document.hidden) {
+          cinema.scene = null;
+          closeScene();
+        } else if (cinema.holds()) return;
+        else {
+          owed += cinema.pace();
+          if (owed < 1) return;
+          owed -= 1;
+        }
+      }
       for (const ai of ais) updateAi(world, ai);
       animations.beforeStep(world);
       step(world);
@@ -213,15 +270,25 @@ export function createMatch(
       animations.afterStep(world);
       effects.addFromEvents(world, animations.tick);
       sound.hearWorld(world, humanGang, camera, view);
+      openScene();
     },
 
     frame(alpha, seconds, nextView, dpr) {
       view = nextView;
       clock += seconds;
 
-      camera = input.update(camera, view, seconds);
+      const playing = cinema.active;
+      const moved = input.update(camera, view, seconds);
+      if (playing) {
+        // A cena manda na câmera; o que o jogador apertou nela se perde.
+        if (!cinema.holds()) alpha = Math.min(1, owed + alpha * cinema.pace());
+        for (const cue of cinema.advance(seconds)) sound.scene(cue);
+        camera = cinema.camera(view) ?? camera;
+        orders?.take();
+        if (!cinema.active) closeScene();
+      } else camera = moved;
 
-      if (orders) {
+      if (orders && !playing) {
         for (const action of orders.take()) apply(action);
         pruneSelection(world, selected);
         // Mira sobre um inimigo quando há bonecos para mandar atacar.
@@ -251,12 +318,16 @@ export function createMatch(
         box: orders?.box() ?? null,
         markers: markers.list(world, clock),
         // A dica some depois que o jogador mexeu na câmera e deu uma ordem.
+        scene: cinema.scene && { now: cinema.scene, t: cinema.t },
         showHint: mode === "play" && !(input.used() && commanded),
       });
     },
 
     dispose() {
       input.dispose();
+      canvas.removeEventListener("mousedown", skipByMouse);
+      window.removeEventListener("keydown", skipByKey);
+      document.body.classList.remove("in-scene");
       orders?.dispose();
       shop?.dispose();
       setCursor("default");

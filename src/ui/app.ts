@@ -135,7 +135,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   /** Confere, a cada quadro, se a partida acabou para o jogador. */
   const checkEnd = (): void => {
-    if (!match) return;
+    // A cena final passa antes do resultado.
+    if (!match || match.inScene()) return;
     const { world, mode } = match;
     if (world.finished && !endShown) {
       endShown = true;
@@ -177,7 +178,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   window.addEventListener("keydown", (e) => {
     // defaultPrevented: o Esc já foi usado para cancelar o atacar andando.
-    if (e.key === "Escape" && !e.defaultPrevented) setPaused(!paused);
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    // Numa cena, o Esc pula a cena em vez de pausar.
+    if (match?.inScene()) match.skipScene();
+    else setPaused(!paused);
   });
   // Trocar de aba ou de programa não pausa: a partida segue (loop.ts).
 

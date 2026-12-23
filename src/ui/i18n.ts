@@ -14,6 +14,16 @@ export type ArcadeText = {
   taking: (gang: string) => string;
 };
 
+/** Os letreiros das cenas (o combo final e a queda de uma base). */
+export type SceneText = {
+  knockout: string;
+  eliminated: (gang: string) => string;
+  baseDown: string;
+  baseOf: (gang: string) => string;
+  hits: string;
+  skip: string;
+};
+
 export type Strings = {
   gangs: Record<GangId, string>;
   /** Uma frase sobre o jeito de cada gangue, para o menu. */
@@ -32,6 +42,7 @@ export type Strings = {
   pressureOn: string;
   /** A plaquinha do fliperama. */
   arcade: ArcadeText;
+  scenes: SceneText;
   /** Linhas da dica de controles. */
   hint: string[];
 
@@ -96,6 +107,14 @@ export const STRINGS: Record<Lang, Strings> = {
       free: "sem dono",
       contested: "em disputa",
       taking: (gang) => `${gang} tomando`,
+    },
+    scenes: {
+      knockout: "NOCAUTE!",
+      eliminated: (gang) => `Gangue ${gang} eliminada`,
+      baseDown: "BASE NO CHÃO!",
+      baseOf: (gang) => `A ${gang} perdeu a casa`,
+      hits: "GOLPES",
+      skip: "Clique ou espaço para pular",
     },
     gangInfo: {
       green: "Muitos e frágeis. Ganha no número.",
@@ -182,6 +201,14 @@ export const STRINGS: Record<Lang, Strings> = {
       free: "unclaimed",
       contested: "contested",
       taking: (gang) => `${gang} taking over`,
+    },
+    scenes: {
+      knockout: "KNOCKOUT!",
+      eliminated: (gang) => `${gang} gang eliminated`,
+      baseDown: "BASE DOWN!",
+      baseOf: (gang) => `${gang} lost its home`,
+      hits: "HITS",
+      skip: "Click or press space to skip",
     },
     gangInfo: {
       green: "Many and fragile. Wins by numbers.",

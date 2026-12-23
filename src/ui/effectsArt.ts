@@ -7,7 +7,7 @@
 
 import type { GangId } from "../sim/types";
 import { STEPS_PER_SECOND } from "../sim/world";
-import type { Effect } from "./effects";
+import { FLING, type Effect } from "./effects";
 import { drawFighter } from "./fighter";
 import { GANG_STYLE } from "./palette";
 import { KO_SECONDS } from "./pose";
@@ -120,9 +120,6 @@ export function drawHit(
   }
   ctx.stroke();
 }
-
-/** Até onde o corpo desliza no nocaute, em pixels. */
-const FLING = 30;
 
 /** Onde está o corpo nocauteado, no chão, no instante p. */
 export function koGround(
@@ -289,12 +286,12 @@ export function drawCollapse(
   }
   // Nuvem de poeira que sobe e se espalha.
   for (let i = 0; i < 38; i++) {
-    const u = (t - pseudo(i + 200) * 0.6) / 2.1;
+    const u = (t - 0.45 - pseudo(i + 200) * 0.9) / 2;
     if (u <= 0 || u >= 1) continue;
     const a = pseudo(i + 220) * Math.PI * 2;
     const far = half * (0.3 + 1.1 * ease(u) * pseudo(i + 240));
     const r = 40 + 85 * ease(u);
-    ctx.globalAlpha = Math.sin(Math.PI * Math.sqrt(u)) * 0.62;
+    ctx.globalAlpha = Math.sin(Math.PI * Math.sqrt(u)) * 0.5;
     ctx.drawImage(
       softBall(i % 3 ? "176,166,152" : "104,98,96"),
       at.x + Math.cos(a) * far - r,

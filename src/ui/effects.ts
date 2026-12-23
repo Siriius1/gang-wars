@@ -6,6 +6,7 @@
 import { STEPS_PER_SECOND } from "../sim/world";
 import { archerFeet } from "./baseArt";
 import { gearOf, type Gear } from "./gear";
+import { KO_SECONDS } from "./pose";
 import type { GangId, Vec, World } from "../sim/types";
 
 type Timed = { start: number; life: number };
@@ -39,6 +40,8 @@ export type Effect = Timed &
         gear: Gear;
         /** Direção para onde o corpo voa (para longe de quem bateu). */
         dir: Vec;
+        /** Em cena: quem aparece é o ator, e não este corpo. */
+        staged?: boolean;
       }
     | { kind: "collapse"; at: Vec; gang: GangId }
     | { kind: "coin"; at: Vec; gang: GangId; amount: number }
@@ -50,6 +53,8 @@ const seconds = (s: number): number => Math.round(s * STEPS_PER_SECOND);
 export const ARROW_FLIGHT = 0.8;
 /** Altura do peito de um boneco e do arqueiro, acima do ponto dele. */
 export const CHEST = 15;
+/** Até onde o corpo desliza no nocaute, em pixels. */
+export const FLING = 30;
 const ARCHER_CHEST = 27;
 /** Segundos em que uma base caindo ainda sacode a câmera. */
 const SHAKE_SECONDS = 1.1;
@@ -138,7 +143,7 @@ export class Effects {
           this.list.push({
             kind: "collapse",
             start: now,
-            life: seconds(2.8),
+            life: seconds(3.4),
             at: { x: base.x, y: base.y },
             gang: event.gang,
           });
@@ -177,6 +182,28 @@ export class Effects {
       });
     }
     this.list = this.list.filter((e) => now - e.start < e.life);
+  }
+
+  /**
+   * O corpo de quem perdeu a cena final: some durante ela (o ator está no
+   * lugar) e reaparece já caído onde o voo terminou.
+   */
+  layDown(gang: GangId, at: Vec, side: number, now: number): void {
+    for (const effect of this.list) {
+      if (effect.kind !== "ko" || effect.gang !== gang || !effect.staged)
+        continue;
+      effect.staged = false;
+      effect.start = now - seconds(KO_SECONDS);
+      effect.dir = { x: side, y: 0 };
+      effect.at = { x: at.x - side * FLING, y: at.y };
+    }
+  }
+
+  /** Tira da rua o corpo que a cena vai mostrar. */
+  stage(gang: GangId, now: number): void {
+    for (const effect of this.list)
+      if (effect.kind === "ko" && effect.gang === gang && effect.start === now)
+        effect.staged = true;
   }
 
   /** Atualiza o destino das flechas para seguir o alvo enquanto ele vive. */

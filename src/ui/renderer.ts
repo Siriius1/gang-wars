@@ -19,6 +19,8 @@ import {
 } from "./animation";
 import { drawArcadeChip, drawArcadeCrest, drawArcadeZone } from "./arcadeArt";
 import { visibleBounds, type Camera, type View } from "./camera";
+import type { Scene } from "./cinema";
+import { drawFinisher, drawSceneTitles, sceneShake } from "./cinemaArt";
 import { progress, type Effect, type Effects } from "./effects";
 import {
   drawCollapse,
@@ -39,7 +41,15 @@ import { logoImage } from "./emblems";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
-import { doorCount, drawBase, drawRuins, exitPath } from "./baseArt";
+import {
+  CRACK_SECONDS,
+  doorCount,
+  drawBase,
+  drawFallingBase,
+  drawRuins,
+  exitPath,
+  FALL_SECONDS,
+} from "./baseArt";
 import {
   createCityPainter,
   octagonPath,
@@ -69,6 +79,8 @@ export type Frame = {
   box: { a: Vec; b: Vec } | null;
   markers: MarkerView[];
   showHint: boolean;
+  /** A cena em andamento (combo final, queda de base) e o instante dela. */
+  scene?: { now: Scene; t: number } | null;
 };
 
 /** Abaixo deste zoom, os bonecos viram bolinhas (mais leve e mais legível). */
@@ -81,8 +93,6 @@ const FADE_COLUMN = 100;
 const ALARM_STEPS = 120;
 /** Os pés ficam este tanto abaixo do ponto do boneco no motor. */
 const FEET = 9;
-/** Segundos em que uma base destruída ainda treme de pé, antes de virar pó. */
-const CRUMBLE_SECONDS = 0.45;
 const FONT = "600 13px system-ui, sans-serif";
 /** Cor de tudo que é do jogador na interface: seleção, destaque no painel. */
 const HIGHLIGHT = "#ffd23f";
@@ -101,6 +111,7 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
 
   return function draw(frame: Frame): void {
     const { world, camera, view, dpr } = frame;
+    const scene = frame.scene ?? null;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawBackdrop(ctx, view);
 
@@ -112,6 +123,10 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     if (!REDUCED_MOTION?.matches) {
       const shake = frame.effects.shake(camera, now);
       ctx.translate(shake.x, shake.y);
+      if (scene) {
+        const jolt = sceneShake(scene.now, scene.t);
+        ctx.translate(jolt.x, jolt.y);
+      }
     }
 
     if (paintedCity !== world.city) {
@@ -129,11 +144,21 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
     drawSelectionRings(ctx, frame);
     drawActors(ctx, frame, props);
     painter?.drawAbove(ctx, bounds, camera.zoom, seconds, props);
-    drawEffects(ctx, frame);
-    drawMarkers(ctx, frame);
-    drawHealthBars(ctx, frame);
-    if (frame.box) drawBox(ctx, frame.box, camera.zoom);
+    // No combo, só os golpes dos atores: os da rua estão congelados.
+    if (scene?.now.kind !== "finisher") drawEffects(ctx, frame);
+    if (!scene) {
+      drawMarkers(ctx, frame);
+      drawHealthBars(ctx, frame);
+      if (frame.box) drawBox(ctx, frame.box, camera.zoom);
+    } else if (scene.now.kind === "finisher") {
+      drawFinisher(ctx, scene.now, scene.t, camera.zoom * dpr);
+    }
     ctx.restore();
+    if (scene) {
+      // Durante a cena, o painel sai da frente.
+      drawSceneTitles(ctx, view, scene.now, scene.t, frame.text);
+      return;
+    }
     // A partida acabou: papel picado na cor de quem venceu.
     if (world.finished && world.winner)
       drawConfetti(
@@ -269,7 +294,10 @@ function drawActors(
     if (visible(base.x, base.y)) items.push({ kind: "base", y: base.y, base });
   }
   const now = animations.tick + alpha;
+  const scene = frame.scene?.now;
+  const actor = scene?.kind === "finisher" ? scene.killerId : null;
   for (const unit of world.units.values()) {
+    if (unit.id === actor) continue;
     let p = animations.positionOf(unit.id, unit, alpha);
     let exit: Exit | null = null;
     const spawn = animations.spawns.get(unit.id);
@@ -303,7 +331,7 @@ function drawActors(
   // Quem caiu entra na mesma fila: os de pé, mais embaixo, passam na frente.
   if (detailed) {
     for (const effect of frame.effects.list) {
-      if (effect.kind !== "ko") continue;
+      if (effect.kind !== "ko" || effect.staged) continue;
       const p = progress(effect, animations.tick, alpha);
       const at = koGround(effect, p);
       if (visible(at.x, at.y))
@@ -530,12 +558,14 @@ function drawGangBase(
       (e) => e.kind === "collapse" && e.gang === gang,
     );
     const since = fall ? (now - fall.start) / STEPS_PER_SECOND : Infinity;
-    if (since >= CRUMBLE_SECONDS) {
-      drawRubble(ctx, base.x, base.y, size);
-      drawRuins(ctx, base.x, base.y, size, time);
-      return;
+    drawRubble(ctx, base.x, base.y, size);
+    if (since < FALL_SECONDS) {
+      // Treme cada vez mais forte enquanto racha.
+      if (since < CRACK_SECONDS) x += Math.sin(since * 90) * 9 * since;
+      drawFallingBase(ctx, x, base.y, size, gang, since);
     }
-    x += Math.sin(since * 90) * 5;
+    if (since > CRACK_SECONDS) drawRuins(ctx, base.x, base.y, size, time);
+    return;
   }
   drawBase(
     ctx,

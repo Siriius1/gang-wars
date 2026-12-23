@@ -626,6 +626,212 @@ function drawDamage(
   }
 }
 
+/** Pedaços em que a base se parte: colunas × linhas. */
+const CHUNKS_X = 7;
+const CHUNKS_Y = 6;
+/** Segundos rachando de pé, e quanto dura a queda inteira. */
+export const CRACK_SECONDS = 0.5;
+export const FALL_SECONDS = 1.7;
+
+const jitter = (seed: number): number => {
+  const s = Math.sin(seed * 91.7) * 43758.5453;
+  return s - Math.floor(s) - 0.5;
+};
+
+type Chunk = { points: Spot[]; middle: Spot; delay: number; spin: number };
+let chunks: Chunk[] | null = null;
+
+/**
+ * Uma grade de cantos sorteados, com as arestas quebradas: os pedaços
+ * vizinhos dividem as mesmas arestas, então a base começa inteira e só depois
+ * se separa.
+ */
+function brokenPieces(): Chunk[] {
+  if (chunks) return chunks;
+  const corner = (i: number, j: number): Spot => {
+    const edgeX = i === 0 || i === CHUNKS_X;
+    const edgeY = j === 0 || j === CHUNKS_Y;
+    const seed = i * 13 + j * 7 + 1;
+    return [
+      (i + (edgeX ? 0 : jitter(seed) * 0.8)) / CHUNKS_X,
+      (j + (edgeY ? 0 : jitter(seed + 50) * 0.8)) / CHUNKS_Y,
+    ];
+  };
+  /** A aresta entre dois cantos, em ziguezague (sem o último ponto). */
+  const edge = (a: Spot, b: Spot): Spot[] => {
+    // Sempre no mesmo sentido, para os dois vizinhos quebrarem igual.
+    const flip = a[0] + a[1] * 2 > b[0] + b[1] * 2;
+    const [p, q] = flip ? [b, a] : [a, b];
+    const straight =
+      (p[0] === q[0] && p[0] % 1 === 0) || (p[1] === q[1] && p[1] % 1 === 0);
+    if (straight) return [a];
+    const zigzag = [0.22, 0.45, 0.63, 0.84].map((t, i): Spot => {
+      const off = jitter(p[0] * 31 + q[1] * 57 + i * 9.1) * 0.045;
+      return [
+        p[0] + (q[0] - p[0]) * t - (q[1] - p[1]) * off * 6,
+        p[1] + (q[1] - p[1]) * t + (q[0] - p[0]) * off * 6,
+      ];
+    });
+    return [a, ...(flip ? zigzag.reverse() : zigzag)];
+  };
+  chunks = [];
+  for (let j = 0; j < CHUNKS_Y; j++)
+    for (let i = 0; i < CHUNKS_X; i++) {
+      const a = corner(i, j);
+      const b = corner(i + 1, j);
+      const c = corner(i + 1, j + 1);
+      const d = corner(i, j + 1);
+      const middle: Spot = [
+        (a[0] + b[0] + c[0] + d[0]) / 4,
+        (a[1] + b[1] + c[1] + d[1]) / 4,
+      ];
+      // O telhado cede primeiro no meio; as beiradas e o pátio vão depois.
+      const far = Math.hypot(middle[0] - 0.5, middle[1] - 0.3);
+      chunks.push({
+        points: [...edge(a, b), ...edge(b, c), ...edge(c, d), ...edge(d, a)],
+        middle,
+        delay: far * 0.75 + (jitter(i * 5 + j * 31) + 0.5) * 0.16,
+        spin: jitter(i * 17 + j * 3) * 0.9,
+      });
+    }
+  return chunks;
+}
+
+/** A pintura rachada e a queimada, montadas quando a primeira base cai. */
+const brokenArt = new Map<
+  GangId,
+  { cracked: HTMLCanvasElement; burnt: HTMLCanvasElement }
+>();
+
+function brokenImages(gang: GangId, image: HTMLCanvasElement) {
+  const ready = brokenArt.get(gang);
+  if (ready) return ready;
+  const side = image.width;
+  const copy = (paint: (c: CanvasRenderingContext2D) => void) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = side;
+    const c = canvas.getContext("2d");
+    if (c) {
+      c.drawImage(image, 0, 0);
+      // Só por cima da pintura: fora do lote a imagem é transparente.
+      c.globalCompositeOperation = "source-atop";
+      paint(c);
+    }
+    return canvas;
+  };
+  const art = {
+    cracked: copy((c) => {
+      c.lineJoin = "round";
+      for (const [width, color] of [
+        [0.012, "rgba(255,120,30,0.28)"],
+        [0.0062, "rgba(16,8,8,0.95)"],
+        [0.0018, "#ffc46a"],
+      ] as const) {
+        c.beginPath();
+        for (const { points } of brokenPieces()) {
+          points.forEach(([x, y], i) => {
+            if (i === 0) c.moveTo(x * side, y * side);
+            else c.lineTo(x * side, y * side);
+          });
+          c.closePath();
+        }
+        c.lineWidth = width * side;
+        c.strokeStyle = color;
+        c.stroke();
+      }
+    }),
+    burnt: copy((c) => {
+      c.fillStyle = "rgba(16,11,13,0.82)";
+      c.fillRect(0, 0, side, side);
+    }),
+  };
+  brokenArt.set(gang, art);
+  return art;
+}
+
+/**
+ * A base desabando: racha em brasa, e os pedaços afundam um a um. `since` em
+ * segundos desde a queda; os escombros já devem estar desenhados embaixo.
+ */
+export function drawFallingBase(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  gang: GangId,
+  since: number,
+): void {
+  const image = baseImage(gang);
+  if (!image) return;
+  const { cracked, burnt } = brokenImages(gang, image);
+  const k = size / ART_BASE;
+  const side = ART_SIZE * k;
+  const left = x - side / 2;
+  const top = y - ART_TOP * k;
+  if (since < CRACK_SECONDS) {
+    // A rachadura corre do meio do telhado para as beiradas.
+    ctx.drawImage(image, left, top, side, side);
+    ctx.save();
+    ctx.beginPath();
+    const reach = (since / CRACK_SECONDS) ** 1.5 * side;
+    ctx.arc(left + side / 2, top + side * 0.3, reach, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(cracked, left, top, side, side);
+    ctx.restore();
+    return;
+  }
+  const scale = image.width / side;
+  for (const piece of brokenPieces()) {
+    const u = (since - CRACK_SECONDS - piece.delay) / 0.55;
+    if (u >= 1) continue;
+    const down = Math.max(0, u) ** 2;
+    const mx = piece.middle[0] * side;
+    const my = piece.middle[1] * side;
+    ctx.save();
+    ctx.translate(left + mx, top + my + 46 * k * down);
+    ctx.rotate(piece.spin * down);
+    const shrink = 1 - 0.34 * down;
+    ctx.scale(shrink, shrink);
+    ctx.beginPath();
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (const [px, py] of piece.points) {
+      const qx = px * side;
+      const qy = py * side;
+      ctx.lineTo(qx - mx, qy - my);
+      x0 = Math.min(x0, qx);
+      y0 = Math.min(y0, qy);
+      x1 = Math.max(x1, qx);
+      y1 = Math.max(y1, qy);
+    }
+    ctx.closePath();
+    ctx.clip();
+    // Só o retalho da pintura que cabe no pedaço; escurece ao afundar.
+    const fade = u > 0.6 ? (1 - u) / 0.4 : 1;
+    for (const [art, alpha] of [
+      [cracked, fade],
+      [burnt, fade * Math.min(1, down * 1.6)],
+    ] as const) {
+      if (alpha <= 0) continue;
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(
+        art,
+        x0 * scale,
+        y0 * scale,
+        (x1 - x0) * scale,
+        (y1 - y0) * scale,
+        x0 - mx,
+        y0 - my,
+        x1 - x0,
+        y1 - y0,
+      );
+    }
+    ctx.restore();
+  }
+}
+
 /** O que sobra depois da queda: fogo baixo e fumaça entre os escombros. */
 export function drawRuins(
   ctx: CanvasRenderingContext2D,
