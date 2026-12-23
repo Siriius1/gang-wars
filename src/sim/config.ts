@@ -104,8 +104,8 @@ export type GameConfig = {
   };
   base: {
     /**
-     * Lado do quadrado da base. 250 ocupa a praça como os prédios do bairro
-     * ocupam o quarteirão (era 160 e parecia pequena na cidade).
+     * Lado do quadrado da base: o lote inteiro da pintura, com o pátio e a
+     * cerca. Se for menor que a pintura, os bonecos pisam em cima dela.
      */
     size: number;
     hp: number;
@@ -123,8 +123,8 @@ export type GameConfig = {
   };
   archer: {
     /**
-     * Alcance, medido do centro da base. Cresceu junto com a base (300 → 345),
-     * para o arqueiro alcançar a mesma distância além da parede.
+     * Alcance, medido do centro da base. Cresce junto com a base, para o
+     * arqueiro alcançar sempre 220 px além da parede.
      */
     range: number;
     damage: number;
@@ -144,6 +144,14 @@ export type GameConfig = {
     rallyFraction: number;
     /** Inimigos a até esta distância da base fazem a IA defender. */
     defenseRadius: number;
+    /**
+     * Quanta força a IA usa na defesa, em vezes a força da ameaça. Quem está
+     * em casa defende com sobra (4× a força = o dobro de bonecos), porque não
+     * custa nada; do exército que está longe, volta só o que faltar para
+     * vencer com folga pequena.
+     */
+    homeDefense: number;
+    awayDefense: number;
     /** Exército mínimo para atacar, em segundos de produção. */
     minArmySeconds: number;
     /** Com o exército neste tamanho (fração do limite), ataca de qualquer jeito. */
@@ -197,7 +205,8 @@ export type GameConfig = {
 // HANDOFF). Em 256 partidas: Verde 27%, Cinza 27%, Roxa 30%, Vermelha 15%;
 // com a loja e o limite de 150, depois do reajuste fino, em 2048 partidas:
 // 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%;
-// com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%.
+// com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%. Com a base
+// do tamanho do lote e a IA que não volta inteira, em 1536: 22%, 27%, 26% e 25%.
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
@@ -206,29 +215,29 @@ export const DEFAULT_CONFIG: GameConfig = {
   gangs: {
     green: {
       spawnInterval: 1.5,
-      hp: 45.66,
-      dps: 6.899,
+      hp: 45.95,
+      dps: 6.942,
       startingUnits: 8,
       bounty: 1,
     },
     gray: {
       spawnInterval: 3,
-      hp: 64.47,
-      dps: 9.727,
+      hp: 62.1,
+      dps: 9.37,
       startingUnits: 4,
       bounty: 2,
     },
     purple: {
       spawnInterval: 4.5,
-      hp: 76.26,
-      dps: 11.439,
+      hp: 78,
+      dps: 11.7,
       startingUnits: 3,
       bounty: 3,
     },
     red: {
       spawnInterval: 6,
-      hp: 95.38,
-      dps: 14.403,
+      hp: 98.24,
+      dps: 14.835,
       startingUnits: 2,
       bounty: 4,
     },
@@ -242,10 +251,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     punchReach: 4,
     punchInterval: 0.5,
   },
-  base: { size: 250, hp: 4000 },
+  base: { size: 350, hp: 4000 },
   pressure: { startSeconds: 900, collapseSeconds: 600 },
-  archer: { range: 345, damage: 10, interval: 1 },
-  economy: { baseBounty: 500, firstAidRadius: 495 },
+  archer: { range: 395, damage: 10, interval: 1 },
+  economy: { baseBounty: 500, firstAidRadius: 545 },
   // Uma partida rende de 300 a 600 moedas: ninguém compra tudo (a loja
   // inteira custa cerca de 1.200), então é preciso escolher um caminho.
   shop: {
@@ -269,8 +278,10 @@ export const DEFAULT_CONFIG: GameConfig = {
     firstAid: [{ price: 70, value: 2 }],
   },
   ai: {
-    rallyFraction: 0.15,
+    rallyFraction: 0.18,
     defenseRadius: 550,
+    homeDefense: 4,
+    awayDefense: 1.2,
     minArmySeconds: 30,
     fullArmy: 0.9,
     battleRadius: 400,

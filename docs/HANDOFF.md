@@ -87,6 +87,23 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 ## Próximo passo
 
+Entregas 1 a 14 mescladas na `main`, mais o arqueiro animado (#19), o andar mais suave (#20) e as roupas da loja nos bonecos (#21).
+
+Defesa e colisão da base, branch `fix/base-defense-and-collision`:
+
+- **A IA não volta inteira por causa de um inimigo.** Antes, qualquer inimigo a menos de 550 px da base chamava o exército todo de volta, então um boneco sozinho travava o ataque de uma gangue. Agora a IA compara força: quem está em casa defende com sobra (`homeDefense` 4), e do exército que está longe volta só o que faltar para vencer com folga pequena (`awayDefense` 1,2).
+- **Clicar na própria base não faz ninguém girar em volta dela:** o destino vai para fora da parede.
+- **Ninguém pisa na pintura:** a base passou de 250 para 350 de lado, o lote inteiro da pintura. Arqueiro (345 → 395) e primeiros socorros (495 → 545) cresceram junto, para alcançar a mesma distância além da parede.
+- **Equilíbrio:** as três correções mexeram nele (com os números antigos, Verde 19%, Cinza 39%, Roxa 25% e Vermelha 17% em 128 partidas). Rodadas com sementes novas (5001+), vida / dano por segundo:
+
+  | Verde         | Cinza         | Roxa        | Vermelha       | Partidas | Resultado (V/C/R/Vm)      |
+  | ------------- | ------------- | ----------- | -------------- | -------- | ------------------------- |
+  | 45,95 / 6,942 | 62,1 / 9,37   | 78,0 / 11,7 | 98,24 / 14,835 | 1536     | 21,5 / 27,0 / 26,2 / 25,2 |
+  | 46,27 / 6,991 | 61,73 / 9,314 | igual       | igual          | 1024     | 21,2 / 29,0 / 24,8 / 24,9 |
+  | 46,64 / 7,047 | 61,28 / 9,246 | igual       | igual          | 1024     | 20,5 / 22,9 / 28,5 / 27,9 |
+
+  Ficou a primeira linha, a que chega mais perto de 25% para todas. A Verde não ganha mais quando fica mais forte (1,5% a mais de vida e dano não mudou nada), então o próximo ajuste dela não deve ser por aí: olhar o limite de 150 bonecos e contra quem a IA dela briga primeiro. O mapa maior vai exigir refazer o equilíbrio de qualquer jeito.
+
 Entregas 1 a 10 mescladas na `main`, mais as correções da câmera na borda (#11), da pausa no Esc com a partida seguindo em segundo plano (#12) e o ajuste fino do equilíbrio (#14). O jogo está no ar em https://siriius1.github.io/gang-wars/ (todo push na `main` publica, depois do CI). Entrega 11 (ajustes rápidos) na branch `chore/quick-wins`.
 
 Base do tamanho do bairro (pedido do Leo), branch `fix/base-size`:

@@ -26,8 +26,9 @@ describe("cidade", () => {
     const bases = basePositions(map, baseOffset);
     for (const base of Object.values(bases)) {
       // O terreno desenhado da base mais a calçada em volta.
-      for (let dy = -130; dy <= 160; dy += 10) {
-        for (let dx = -140; dx <= 140; dx += 10) {
+      const reach = DEFAULT_CONFIG.base.size / 2 + 30;
+      for (let dy = -reach; dy <= reach; dy += 10) {
+        for (let dx = -reach; dx <= reach; dx += 10) {
           const i = tileIndex(city, base.x + dx, base.y + dy);
           expect(city.tiles[i]).toBe(TILE.plaza);
         }

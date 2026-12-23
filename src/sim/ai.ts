@@ -4,7 +4,8 @@
 // partidas só com IAs, sem tela.
 //
 // A cada decisão (no nível normal, 1 por segundo), a IA olha o mapa e escolhe, nesta ordem:
-// 1. defender: inimigo perto da base;
+// 1. defender: inimigo perto da base. Vai só quem é preciso para vencer; o
+//    resto do exército segue para as decisões abaixo;
 // 2. recuar: a briga da linha de frente está perdida;
 // 3. atacar: manda os reforços para o alvo;
 // 4. juntar: reúne os bonecos na frente da base e, quando estiver forte o
@@ -129,11 +130,14 @@ export function power(world: World, units: readonly Unit[]): number {
 
 function think(world: World, ai: Ai): void {
   shop(world, ai);
-  const mine = unitsOf(world, ai.gang);
-  if (mine.length === 0) return;
-  const rally = rallyPoint(world, ai, mine);
+  const all = unitsOf(world, ai.gang);
+  if (all.length === 0) return;
+  const rally = rallyPoint(world, ai, all);
 
-  if (defend(world, ai, mine)) return;
+  // Quem foi defender já tem ordem; as decisões abaixo são para os outros.
+  const defenders = defend(world, ai, all);
+  const mine = defenders.size ? all.filter((u) => !defenders.has(u)) : all;
+  if (mine.length === 0) return;
 
   if (ai.mode === "attack") {
     if (!ai.target || world.eliminated.includes(ai.target)) {
@@ -173,30 +177,47 @@ function think(world: World, ai: Ai): void {
 
 // ------------------------------------------------------------- situações
 
-/** Inimigos perto da base: chama quem estiver perto, ou todos se precisar. */
-function defend(world: World, ai: Ai, mine: Unit[]): boolean {
+/**
+ * Inimigos perto da base: chama do mais perto para o mais longe, até a força
+ * bastar, e devolve quem foi chamado. Antes ia o exército inteiro, e um
+ * boneco inimigo sozinho bastava para desfazer qualquer ataque.
+ */
+function defend(world: World, ai: Ai, mine: Unit[]): ReadonlySet<Unit> {
   const base = world.bases[ai.gang];
-  if (base.destroyed) return false;
-  const { defenseRadius } = ai.settings;
+  if (base.destroyed) return new Set();
+  const { defenseRadius, homeDefense, awayDefense } = ai.settings;
   const threats = [...world.units.values()].filter(
     (u) => u.gang !== ai.gang && distance(u, base) <= defenseRadius,
   );
-  if (threats.length === 0) return false;
+  if (threats.length === 0) return new Set();
 
+  // O destino é um inimigo de verdade (o mais perto do meio deles). O meio em
+  // si pode cair dentro da própria base, quando ela está cercada.
+  const middle = centroid(threats);
+  const to = threats.reduce((a, b) =>
+    distance(b, middle) < distance(a, middle) ? b : a,
+  );
   const threat = power(world, threats);
-  const nearHome = mine.filter((u) => distance(u, base) <= defenseRadius * 2);
-  // Se os de casa dão conta, o exército continua o ataque; senão, volta.
-  const defenders =
-    ai.mode === "attack" && power(world, nearHome) >= threat * 1.2
-      ? nearHome
-      : mine;
-  if (defenders === mine) {
+  const closest = mine
+    .map((unit) => ({ unit, home: distance(unit, base) }))
+    .sort((a, b) => a.home - b.home);
+  const defenders = new Set<Unit>();
+  let hp = 0;
+  let dps = 0;
+  for (const { unit, home } of closest) {
+    const margin = home <= defenseRadius * 2 ? homeDefense : awayDefense;
+    if (hp * dps >= threat * margin) break;
+    defenders.add(unit);
+    hp += unit.hp;
+    dps += unitDps(world, unit.gang);
+  }
+  // Precisou de todo mundo: o ataque acabou.
+  if (defenders.size === mine.length) {
     ai.mode = "gather";
     ai.target = null;
   }
-  const c = centroid(threats);
-  attackMove(world, ids(defenders), c.x, c.y);
-  return true;
+  attackMove(world, ids([...defenders]), to.x, to.y);
+  return defenders;
 }
 
 /** A linha de frente está apanhando de uma força bem maior? */

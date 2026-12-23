@@ -173,17 +173,19 @@ function drawTerritory(ctx: CanvasRenderingContext2D, world: World): void {
       ctx.globalAlpha = 1;
     }
 
-    // Sombra do lote (a arte ocupa de y - 88 até y + 142), para a direita e
-    // para baixo, como a dos prédios.
+    // Sombra do lote, para a direita e para baixo, como a dos prédios. Sai do
+    // tamanho da base, para acompanhar a pintura.
     if (alive) {
       ctx.fillStyle = "rgba(0,0,0,0.3)";
       ctx.beginPath();
-      ctx.moveTo(base.x + 112, base.y - 80);
-      ctx.lineTo(base.x + 132, base.y - 60);
-      ctx.lineTo(base.x + 132, base.y + 156);
-      ctx.lineTo(base.x - 100, base.y + 156);
-      ctx.lineTo(base.x - 112, base.y + 140);
-      ctx.lineTo(base.x + 112, base.y + 140);
+      const h = world.config.base.size / 2 - 4;
+      const drop = 24;
+      ctx.moveTo(base.x + h - drop, base.y - h);
+      ctx.lineTo(base.x + h + drop, base.y - h + 2 * drop);
+      ctx.lineTo(base.x + h + drop, base.y + h + drop);
+      ctx.lineTo(base.x - h + drop, base.y + h + drop);
+      ctx.lineTo(base.x - h, base.y + h);
+      ctx.lineTo(base.x + h - drop, base.y + h);
       ctx.closePath();
       ctx.fill();
     }

@@ -165,10 +165,47 @@ describe("IA", () => {
     const world = quietWorld();
     const base = world.bases.red;
     const red = squad(world, "red", 10, C, C);
-    squad(world, "green", 3, base.x - 300, base.y + 300);
+    // Força parecida com a dos 10 vermelhos: precisa de todos.
+    squad(world, "green", 40, base.x - 300, base.y + 300);
     const ai = createAi(world, "red");
     run(world, [ai], 1.1);
     expect(red.every((u) => u.order.kind === "attackMove")).toBe(true);
+  });
+
+  it("um inimigo sozinho na base não desfaz o ataque", () => {
+    const world = quietWorld();
+    const { red: base, green } = world.bases;
+    const red = squad(world, "red", 40, C, C);
+    squad(world, "green", 1, base.x - 300, base.y + 300);
+    const ai = createAi(world, "red");
+    ai.mode = "attack";
+    ai.target = "green";
+    attackMove(
+      world,
+      red.map((u) => u.id),
+      green.x,
+      green.y,
+    );
+    run(world, [ai], 1.1);
+    expect(ai.mode).toBe("attack");
+    const back = red.filter(
+      (u) => u.order.kind === "attackMove" && u.order.x > C,
+    );
+    expect(back).toHaveLength(1);
+  });
+
+  it("um inimigo rondando a base não impede a IA de sair para atacar", () => {
+    const world = quietWorld();
+    const { red: base, gray, purple, green } = world.bases;
+    squad(world, "red", 15, base.x - 250, base.y + 250);
+    squad(world, "gray", 1, gray.x - 250, gray.y - 250);
+    squad(world, "purple", 40, purple.x + 250, purple.y + 250);
+    squad(world, "green", 90, green.x + 250, green.y - 250);
+    squad(world, "green", 1, base.x - 450, base.y + 200);
+    const ai = createAi(world, "red");
+    run(world, [ai], 1.1);
+    expect(ai.mode).toBe("attack");
+    expect(ai.target).toBe("gray");
   });
 });
 
