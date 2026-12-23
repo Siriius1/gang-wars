@@ -65,7 +65,7 @@ import {
   type Light,
   type Weather,
 } from "./atmosphere";
-import { drawDarkness, screenSight } from "./darkness";
+import { baseInSight, drawDarkness, screenSight } from "./darkness";
 import type { Sight } from "../sim/vision";
 import { drawProp, propBox, type Prop } from "./cityDecor";
 import { drawRuin } from "./ruinArt";
@@ -442,7 +442,9 @@ function drawActors(
   if (detailed) drawUnderfoot(ctx, items, animations, gears, pixels > 0.6);
   for (const item of items) {
     if (item.kind === "base") {
-      drawGangBase(ctx, frame, item.base, size, now, gears[item.base.gang]);
+      const { base } = item;
+      const seen = baseInSight(sight, base, size);
+      drawGangBase(ctx, frame, base, size, now, gears[base.gang], seen);
       continue;
     }
     if (item.kind === "prop") {
@@ -640,6 +642,8 @@ function drawGangBase(
   size: number,
   now: number,
   gear: Gear,
+  /** Às escuras, base fora de vista aparece inteira e parada. */
+  seen: boolean,
 ): void {
   const { animations, effects } = frame;
   const { gang } = base;
@@ -657,6 +661,10 @@ function drawGangBase(
       if (since < CRACK_SECONDS) x += Math.sin(since * 90) * 9 * since;
       drawFallingBase(ctx, x, base.y, size, gang, since);
     }
+    return;
+  }
+  if (!seen) {
+    drawBase(ctx, x, base.y, size, gang, Math.PI / 2, Infinity, 0, time, []);
     return;
   }
   drawBase(
@@ -864,14 +872,15 @@ function drawHealthBars(
   }
   for (const gang of GANG_IDS) {
     const base = world.bases[gang];
-    if (base.destroyed || (sight && sight(base) <= 0)) continue;
-    const half = world.config.base.size / 2;
+    const { size } = world.config.base;
+    if (base.destroyed || !baseInSight(sight, base, size)) continue;
+    const half = size / 2;
     bar(
       ctx,
       base.x,
       // Logo acima da pintura, que sobe um pouco além do quadrado da base.
       base.y - half - 14 - 6 * scale,
-      world.config.base.size * 0.8 * Math.min(scale, 2),
+      size * 0.8 * Math.min(scale, 2),
       8 * scale,
       base.hp / base.maxHp,
     );
@@ -1034,7 +1043,10 @@ function drawHud(
       x + 54,
       top + 33,
     );
-    if (!base.destroyed && !(secret && (sight?.(base) ?? 1) <= 0)) {
+    if (
+      !base.destroyed &&
+      (!secret || baseInSight(sight, base, world.config.base.size))
+    ) {
       const w = 74;
       bar(ctx, right - w / 2, top + 30, w, 6, base.hp / base.maxHp);
     }
@@ -1132,7 +1144,11 @@ function drawMinimap(
     const hit =
       frame.animations.tick -
       (frame.animations.baseHits.get(gang) ?? -Infinity);
-    if (!base.destroyed && hit < ALARM_STEPS && (!sight || sight(base) > 0)) {
+    if (
+      !base.destroyed &&
+      hit < ALARM_STEPS &&
+      baseInSight(sight, base, world.config.base.size)
+    ) {
       const pulse = (frame.animations.tick % 45) / 45;
       ctx.strokeStyle = `rgba(255,70,70,${1 - pulse})`;
       ctx.lineWidth = 2.5 / k;

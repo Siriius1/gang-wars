@@ -200,7 +200,7 @@ export function sceneFor(world: World, player: GangId | null): Scene | null {
   for (const event of world.events) {
     if (event.kind !== "baseDestroyed") continue;
     const base = world.bases[event.gang];
-    if (!world.finished && !mine(event.gang) && !mine(base.lastHitBy)) continue;
+    if (!world.finished && !mine(event.gang) && !mine(event.by)) continue;
     return {
       kind: "downfall",
       at: { x: base.x, y: base.y },

@@ -54,6 +54,32 @@ describe("às escuras", () => {
     }
   });
 
+  it("vai até onde viu o alvo, e não até onde ele está agora", () => {
+    const world = quietWorld();
+    const hunter = addUnit(world, "green", C, C);
+    const prey = addUnit(world, "purple", C + 200, C);
+    attack(world, [hunter.id], { kind: "unit", id: prey.id });
+    // Some de repente, bem longe dali.
+    prey.x = prey.anchor.x = C + 900;
+    prey.y = prey.anchor.y = C + 700;
+    for (let i = 0; i < 30; i++) step(world);
+    expect(hunter.order).toEqual({ kind: "attackMove", x: C + 200, y: C });
+  });
+
+  it("enquanto vê o alvo, atualiza o lugar em que ele foi visto", () => {
+    const world = quietWorld();
+    const hunter = addUnit(world, "green", C, C);
+    const prey = addUnit(world, "purple", C + 200, C);
+    attack(world, [hunter.id], { kind: "unit", id: prey.id });
+    prey.x = prey.anchor.x = C + 150;
+    prey.y = prey.anchor.y = C + 120;
+    step(world);
+    expect(hunter.order).toMatchObject({
+      kind: "attack",
+      seen: { x: C + 150, y: C + 120 },
+    });
+  });
+
   it("a IA não reage a quem ela não viu", () => {
     for (const dark of [true, false]) {
       const world = quietWorld(dark);

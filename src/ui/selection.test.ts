@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
+import { BLACKOUT, sightOf } from "../sim/vision";
 import { addUnit, createWorld, step } from "../sim/world";
+import { baseInSight } from "./darkness";
 import {
   MARKER_SECONDS,
   Markers,
@@ -110,6 +112,30 @@ describe("ordens", () => {
     expect(
       targetAt(world, "green", world.bases.green.x, world.bases.green.y, 0),
     ).toBeUndefined();
+  });
+
+  it("às escuras, mira em base de longe, mas não em boneco escondido", () => {
+    const world = emptyWorld();
+    world.config.vision = BLACKOUT;
+    const { red } = world.bases;
+    const hidden = addUnit(world, "red", C, C);
+    expect(targetAt(world, "green", hidden.x, hidden.y, 4)).toBeUndefined();
+    expect(targetAt(world, "green", red.x, red.y, 0)?.kind).toBe("base");
+    addUnit(world, "green", C + 100, C);
+    expect(targetAt(world, "green", hidden.x, hidden.y, 4)?.kind).toBe("unit");
+  });
+
+  it("às escuras, quem soca a base pela quina enxerga a base", () => {
+    const world = emptyWorld();
+    world.config.vision = BLACKOUT;
+    const { red } = world.bases;
+    const { size } = world.config.base;
+    const seen = (): boolean =>
+      baseInSight(sightOf(world, ["green"]), red, size);
+    expect(seen()).toBe(false);
+    addUnit(world, "green", red.x + size / 2 + 10, red.y + size / 2 + 10);
+    expect(sightOf(world, ["green"])(red)).toBe(0);
+    expect(seen()).toBe(true);
   });
 
   it("só bonecos do jogador recebem a ordem", () => {

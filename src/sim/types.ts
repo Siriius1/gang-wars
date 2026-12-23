@@ -21,8 +21,11 @@ export type Order =
   | { kind: "idle" }
   /** Anda até o ponto e ignora inimigos no caminho. */
   | { kind: "move"; x: number; y: number }
-  /** Persegue o alvo e soca até ele morrer. */
-  | { kind: "attack"; target: TargetRef }
+  /**
+   * Persegue o alvo e soca até ele morrer. Às escuras, `seen` guarda onde a
+   * gangue viu o alvo pela última vez.
+   */
+  | { kind: "attack"; target: TargetRef; seen?: Vec }
   /** Anda até o ponto, mas briga com quem encontrar no caminho. */
   | { kind: "attackMove"; x: number; y: number };
 
@@ -65,7 +68,8 @@ export type GameEvent =
   | { kind: "arrow"; from: GangId; targetId: number }
   | { kind: "punch"; attackerId: number; target: TargetRef }
   | { kind: "unitDied"; id: number; gang: GangId; x: number; y: number }
-  | { kind: "baseDestroyed"; gang: GangId }
+  /** `by`: quem derrubou na porrada; null se foi a pressão do tempo. */
+  | { kind: "baseDestroyed"; gang: GangId; by: GangId | null }
   /** Moedas ganhas por uma gangue (kill ou base derrubada), em (x, y). */
   | { kind: "reward"; gang: GangId; amount: number; x: number; y: number }
   /** O fliperama mudou de dono (from = o dono anterior, se tinha). */

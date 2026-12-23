@@ -180,7 +180,7 @@ function script(
     () => {
       purple.hp = 0;
       purple.destroyed = true;
-      happen([{ kind: "baseDestroyed", gang: "purple" }]);
+      happen([{ kind: "baseDestroyed", gang: "purple", by: null }]);
       animations.tick += 12;
       return at(purple.x, purple.y, 1, NOON);
     },
