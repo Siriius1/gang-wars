@@ -22,6 +22,7 @@ describe("preferências", () => {
       gang: "green",
       difficulty: "normal",
       blackout: false,
+      taught: false,
       sound: 0.5,
       music: 0.4,
     });
@@ -35,6 +36,7 @@ describe("preferências", () => {
       gang: "red",
       difficulty: "hard",
       blackout: true,
+      taught: true,
       sound: 0,
       music: 1,
     } as const;

@@ -13,6 +13,8 @@ export type Prefs = {
   difficulty: Difficulty;
   /** Modo às escuras: cada um só vê em volta dos próprios bonecos. */
   blackout: boolean;
+  /** Já abriu o tutorial: o convite do menu para de piscar. */
+  taught: boolean;
   /** Volumes de 0 a 1. Os padrões são baixos de propósito. */
   sound: number;
   music: number;
@@ -28,6 +30,7 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
     gang: "green",
     difficulty: "normal",
     blackout: false,
+    taught: false,
     sound: 0.5,
     music: 0.4,
   };
@@ -44,6 +47,7 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   if (DIFFICULTIES.includes(s.difficulty as Difficulty))
     prefs.difficulty = s.difficulty as Difficulty;
   if (typeof s.blackout === "boolean") prefs.blackout = s.blackout;
+  if (typeof s.taught === "boolean") prefs.taught = s.taught;
   if (isVolume(s.sound)) prefs.sound = s.sound;
   if (isVolume(s.music)) prefs.music = s.music;
   return prefs;

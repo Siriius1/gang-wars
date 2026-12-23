@@ -38,6 +38,8 @@ import { gearOf, type Gear } from "./gear";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
 import { logoImage } from "./emblems";
+import { drawGuide } from "./guideArt";
+import type { Guide } from "./lessons";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
@@ -92,6 +94,8 @@ export type Frame = {
   weather?: Weather;
   /** A cena em andamento (combo final, queda de base) e o instante dela. */
   scene?: { now: Scene; t: number } | null;
+  /** No tutorial, o que a lição aponta no mapa. */
+  guide?: Guide | null;
 };
 
 /** Abaixo deste zoom, os bonecos viram bolinhas (mais leve e mais legível). */
@@ -207,11 +211,18 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
         (now - world.tick) / STEPS_PER_SECOND,
       );
 
+    const { guide } = frame;
+    const point = (): void => {
+      if (guide) drawGuide(ctx, guide, camera, view, world.map.size, seconds);
+    };
+    // A seta do minimapa vem por cima dele; as outras, embaixo dos painéis.
+    if (guide?.kind !== "minimap") point();
     drawHud(ctx, frame, sight);
     drawClock(ctx, frame);
     drawSelectionCount(ctx, frame);
     drawGroups(ctx, frame);
     drawMinimap(ctx, frame, sight);
+    if (guide?.kind === "minimap") point();
     if (frame.showHint) drawHint(ctx, frame);
   };
 }

@@ -118,6 +118,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       blackout: prefs.blackout,
       text: STRINGS[prefs.lang],
       sound,
+      onQuit: openMenu,
     });
     sound.setScene("match");
     paused = false;
@@ -140,11 +141,16 @@ export function startApp(canvas: HTMLCanvasElement): void {
       },
       onPlay: () => play("play"),
       onWatch: () => play("watch"),
+      onLearn: () => {
+        prefs = { ...prefs, taught: true };
+        savePrefs(storage, prefs);
+        play("learn");
+      },
       records: () => records,
     });
   };
 
-  const play = (mode: "play" | "watch"): void => {
+  const play = (mode: MatchMode): void => {
     begin(mode);
     screens.hide();
   };
@@ -181,6 +187,19 @@ export function startApp(canvas: HTMLCanvasElement): void {
     // A cena final passa antes do resultado.
     if (!match || match.inScene()) return;
     const { world, mode } = match;
+    if (mode === "learn") {
+      if (!match.learned() || endShown) return;
+      endShown = true;
+      sound.setScene("end");
+      sound.finish(true);
+      screens.showLearned(
+        match.player,
+        STRINGS[prefs.lang],
+        () => play("play"),
+        openMenu,
+      );
+      return;
+    }
     if (world.finished && !endShown) {
       endShown = true;
       const kind =
@@ -210,7 +229,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   const setPaused = (value: boolean): void => {
-    if (!match || match.world.finished) return;
+    if (!match || match.world.finished || match.learned()) return;
     if (value === paused) return;
     // Não pausa por cima da tela de fim.
     if (value && screens.visible()) return;

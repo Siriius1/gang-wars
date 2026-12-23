@@ -11,8 +11,7 @@ import type { Prefs } from "./settings";
 import { LOGO_URL } from "./emblems";
 import logoUrl from "./assets/logo.svg";
 import titleUrl from "./assets/title.webp";
-import { drawPose, movePose } from "./fighter";
-import { NO_GEAR } from "./gear";
+import { portrait } from "./portrait";
 import { GOALS, TROPHY_IDS, type Records, type TrophyId } from "./records";
 import { medal, trophyBoard } from "./trophies";
 
@@ -20,6 +19,7 @@ export type MenuHandlers = {
   onChange(prefs: Prefs): void;
   onPlay(): void;
   onWatch(): void;
+  onLearn(): void;
   records(): Records;
 };
 
@@ -50,6 +50,13 @@ export type Screens = {
   showMenu(prefs: Prefs, handlers: MenuHandlers): void;
   showPause(text: Strings, onResume: () => void, onQuit: () => void): void;
   showEnd(info: EndInfo, text: Strings, handlers: EndHandlers): void;
+  /** O fim do tutorial. */
+  showLearned(
+    gang: GangId,
+    text: Strings,
+    onPlay: () => void,
+    onMenu: () => void,
+  ): void;
   hide(): void;
   /** Se alguma tela está aberta. */
   visible(): boolean;
@@ -163,7 +170,19 @@ export function createScreens(root: HTMLElement): Screens {
       shelf.classList.add("trophy-button");
       shelf.prepend(medal("firstWin"));
 
-      const page = el("div", "screen title-screen", "", [panel, shelf]);
+      // Quem nunca jogou vê o convite aceso; depois, vira um botão comum.
+      const learn = button(
+        prefs.taught ? text.learn : text.learnFirst,
+        "secondary",
+        handlers.onLearn,
+      );
+      learn.classList.add("learn-button");
+      if (!prefs.taught) learn.classList.add("inviting");
+
+      const page = el("div", "screen title-screen", "", [
+        panel,
+        el("div", "corner", "", [shelf, learn]),
+      ]);
       page.style.setProperty("--art", `url("${titleUrl}")`);
       page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
       show(page, play);
@@ -261,6 +280,27 @@ export function createScreens(root: HTMLElement): Screens {
       show(screen(panel), again);
     },
 
+    showLearned(gang, text, onPlay, onMenu) {
+      const play = button(text.learnedPlay, "primary", onPlay);
+      const panel = el("div", "panel small end victory");
+      panel.style.setProperty("--gang", GANG_STYLE[gang].main);
+      panel.append(
+        el(
+          "div",
+          "podium",
+          "",
+          [96, 132, 96].map((h) => portrait(gang, "cheer", h * 0.95, h)),
+        ),
+        el("h2", "", text.learnedTitle),
+        ...text.learnedTips.map((tip) => el("p", "tip", tip)),
+        el("div", "actions", "", [
+          play,
+          button(text.menu, "secondary", onMenu),
+        ]),
+      );
+      show(screen(panel), play);
+    },
+
     hide() {
       root.replaceChildren();
     },
@@ -313,54 +353,6 @@ function segmented(
     group.append(b);
   }
   return el("div", "field", "", [el("span", "field-label", label), group]);
-}
-
-/**
- * Retrato da gangue: o mesmo boneco do jogo, bem maior e se mexendo. O da
- * gangue escolhida solta golpes; na tela de vitória, ele comemora.
- */
-function portrait(
-  gang: GangId,
-  mood: "idle" | "fight" | "cheer",
-  width = 128,
-  height = 132,
-): HTMLCanvasElement {
-  const dpr = Math.max(1, window.devicePixelRatio || 1);
-  const canvas = el("canvas", "portrait");
-  canvas.width = width * dpr;
-  canvas.height = height * dpr;
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return canvas;
-  const paint = (now: number): void => {
-    const time = now / 1000 + GANG_IDS.indexOf(gang) * 0.6;
-    const beat = (time % 1.1) / 0.5;
-    const pose =
-      mood === "cheer"
-        ? movePose("cheer", time / 0.7)
-        : mood === "idle"
-          ? movePose("idle", time / 2.9)
-          : beat < 1
-            ? movePose(
-                `strike${(Math.floor(time / 1.1) % 4) as 0 | 1 | 2 | 3}`,
-                beat,
-              )
-            : movePose("guard", time / 0.8);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    const tall = mood === "cheer" ? height * 0.72 : height - 22;
-    drawPose(ctx, width / 2, height - 8, gang, NO_GEAR, pose, 1, tall, dpr);
-  };
-  paint(0);
-  const tick = (now: number): void => {
-    // Saiu da tela: para de desenhar.
-    if (!canvas.isConnected) return;
-    paint(now);
-    requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-  return canvas;
 }
 
 /** Barras de nascer, vida e soco, em relação à melhor gangue em cada uma. */

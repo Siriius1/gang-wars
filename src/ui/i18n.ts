@@ -5,6 +5,7 @@
 import type { Difficulty, UpgradeId } from "../sim/config";
 import type { GangId } from "../sim/types";
 
+import type { LessonId } from "./lessons";
 import type { GOALS, TrophyId } from "./records";
 
 export type Lang = "pt" | "en";
@@ -14,6 +15,15 @@ export type ArcadeText = {
   free: string;
   contested: string;
   taking: (gang: string) => string;
+};
+
+/** O que o treinador fala em cada lição do tutorial. */
+export type CoachText = {
+  step: (now: number, total: number) => string;
+  skip: string;
+  quit: string;
+  praise: string[];
+  lessons: Record<LessonId, { title: string; body: string }>;
 };
 
 /** Os letreiros das cenas (o combo final e a queda de uma base). */
@@ -47,6 +57,7 @@ export type Strings = {
   /** A plaquinha do fliperama. */
   arcade: ArcadeText;
   scenes: SceneText;
+  coach: CoachText;
   /** Linhas da dica de controles. */
   hint: string[];
 
@@ -79,6 +90,12 @@ export type Strings = {
   blackoutInfo: string;
   play: string;
   watch: string;
+  learn: string;
+  /** O convite para quem ainda não abriu o tutorial. */
+  learnFirst: string;
+  learnedTitle: string;
+  learnedTips: string[];
+  learnedPlay: string;
   statSpawn: string;
   statHp: string;
   statPunch: string;
@@ -139,6 +156,66 @@ export const STRINGS: Record<Lang, Strings> = {
       hits: "GOLPES",
       skip: "Clique ou espaço para pular",
     },
+    coach: {
+      step: (now, total) => `Lição ${now} de ${total}`,
+      skip: "Pular lição",
+      quit: "Sair",
+      praise: ["Boa!", "Isso aí!", "Mandou bem!", "É assim que se faz!"],
+      lessons: {
+        look: {
+          title: "Dá uma volta pela rua",
+          body: "Use WASD, as setas, ou encoste o mouse na borda da tela. Perdeu a base de vista? Aperte H.",
+        },
+        zoom: {
+          title: "Chega mais perto",
+          body: "Gire a roda do mouse para aproximar e afastar.",
+        },
+        select: {
+          title: "Junta a turma",
+          body: "Segure o botão esquerdo e arraste uma caixa em volta dos seus bonecos.",
+        },
+        move: {
+          title: "Bora andar",
+          body: "Com a turma selecionada, clique com o botão direito no círculo dourado.",
+        },
+        fight: {
+          title: "Primeira briga",
+          body: "Tem rival na avenida! Clique com o botão direito em cima de um deles.",
+        },
+        charge: {
+          title: "Avança batendo",
+          body: "Aperte F e clique lá na frente: a turma vai até lá e briga com quem aparecer no caminho.",
+        },
+        shop: {
+          title: "Hora das compras",
+          body: "Cada nocaute dá moedas. Abra a loja com B e compre um item: a gangue inteira passa a usar.",
+        },
+        groups: {
+          title: "Grupo na tecla",
+          body: "Selecione alguns bonecos e aperte Ctrl + 1. Depois, é só apertar 1 para chamar o grupo.",
+        },
+        minimap: {
+          title: "A cidade inteira",
+          body: "Clique no quadrado rosa do minimapa, no canto, para ir direto até lá.",
+        },
+        arcade: {
+          title: "Toma o fliperama",
+          body: "Leve esta turma para perto do prédio e fique em volta. Quem toma conta ganha moedas sem parar.",
+        },
+        siege: {
+          title: "Derruba a base",
+          body: "Selecione a turma e clique com o botão direito na base rival. Sem base, eles não nascem mais!",
+        },
+      },
+    },
+    learn: "Tutorial",
+    learnFirst: "Novo por aqui? Aprenda em 3 minutos",
+    learnedTitle: "Tá pronto!",
+    learnedTips: [
+      "Vence a última gangue de pé: derrube as bases e nocauteie quem sobrar.",
+      "Não deixe a sua base sozinha, e compre na loja sempre que der.",
+    ],
+    learnedPlay: "Jogar pra valer",
     gangInfo: {
       green: "Muitos e frágeis. Ganha no número.",
       gray: "Equilibrada: nem tantos, nem tão fortes.",
@@ -294,6 +371,66 @@ export const STRINGS: Record<Lang, Strings> = {
       hits: "HITS",
       skip: "Click or press space to skip",
     },
+    coach: {
+      step: (now, total) => `Lesson ${now} of ${total}`,
+      skip: "Skip lesson",
+      quit: "Leave",
+      praise: ["Nice!", "That's it!", "Well done!", "Just like that!"],
+      lessons: {
+        look: {
+          title: "Take a look around",
+          body: "Use WASD, the arrow keys, or push the mouse against the screen edge. Lost your base? Press H.",
+        },
+        zoom: {
+          title: "Get closer",
+          body: "Turn the mouse wheel to zoom in and out.",
+        },
+        select: {
+          title: "Gather the crew",
+          body: "Hold the left button and drag a box around your fighters.",
+        },
+        move: {
+          title: "Let's walk",
+          body: "With the crew selected, right-click the golden circle.",
+        },
+        fight: {
+          title: "First fight",
+          body: "Rivals on the avenue! Right-click one of them.",
+        },
+        charge: {
+          title: "Charge ahead",
+          body: "Press F and click further ahead: the crew goes there and fights whoever gets in the way.",
+        },
+        shop: {
+          title: "Shopping time",
+          body: "Every knockout pays coins. Open the shop with B and buy an item: the whole gang wears it.",
+        },
+        groups: {
+          title: "A crew on a key",
+          body: "Select some fighters and press Ctrl + 1. From then on, just press 1 to call them.",
+        },
+        minimap: {
+          title: "The whole city",
+          body: "Click the pink square on the minimap, in the corner, to jump straight there.",
+        },
+        arcade: {
+          title: "Take the arcade",
+          body: "Bring this crew next to the building and stay around it. Whoever owns it keeps earning coins.",
+        },
+        siege: {
+          title: "Bring the base down",
+          body: "Select the crew and right-click the rival base. No base, no more fighters for them!",
+        },
+      },
+    },
+    learn: "Tutorial",
+    learnFirst: "New here? Learn in 3 minutes",
+    learnedTitle: "You're ready!",
+    learnedTips: [
+      "The last gang standing wins: bring the bases down and knock out whoever is left.",
+      "Don't leave your base alone, and shop whenever you can.",
+    ],
+    learnedPlay: "Play for real",
     gangInfo: {
       green: "Many and fragile. Wins by numbers.",
       gray: "Balanced: not too many, not too strong.",
