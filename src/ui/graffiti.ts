@@ -1,6 +1,7 @@
 import { GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import sheetUrl from "./assets/city/graffiti.webp";
+import { bitmapNow, loadBitmap } from "./bitmap";
 
 // Os murais que cada gangue pintou no asfalto dos cruzamentos perto de casa:
 // de longe, dá para saber de quem é o pedaço só olhando para o chão. Entram no
@@ -58,22 +59,16 @@ export function placeMurals(
   return murals;
 }
 
-let sheet: HTMLImageElement | null = null;
-
-export function loadMurals(onReady: () => void): void {
-  sheet ??= new Image();
-  if (sheet.src && sheet.complete) {
-    onReady();
-    return;
-  }
-  sheet.addEventListener("load", onReady, { once: true });
-  sheet.src = sheetUrl;
+/** Abre a folha dos murais, para o mapa já sair com eles. */
+export function loadMurals(): Promise<unknown> {
+  return loadBitmap(sheetUrl);
 }
 
 /** Desenha um mural já gasto pelos carros: a tinta não cobre tudo. */
 export function drawMural(ctx: CanvasRenderingContext2D, m: Mural): void {
-  if (!sheet?.complete || sheet.naturalWidth === 0) return;
-  const cell = sheet.naturalWidth / 2;
+  const sheet = bitmapNow(sheetUrl);
+  if (!sheet) return;
+  const cell = sheet.width / 2;
   const i = GANG_IDS.indexOf(m.gang);
   ctx.save();
   ctx.translate(m.x, m.y);

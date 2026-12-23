@@ -1,5 +1,6 @@
 // A mesa de som: guarda os efeitos prontos, toca o que acontece na partida e
-// mistura as camadas da música. Os sons em si saem do synth.ts e do music.ts;
+// mistura as camadas da música. Os sons em si saem do synth.ts e do music.ts
+// (quem calcula é o composer.ts, fora da linha da tela);
 // quem decide volume e quantidade é o mix.ts.
 //
 // O navegador só libera som depois de um clique ou tecla, então tudo começa
@@ -9,8 +10,8 @@ import type { GangId, World } from "../../sim/types";
 import type { Cue } from "../cinema";
 import type { Camera, View } from "../camera";
 import { Gate, hear, Tension } from "./mix";
-import { LAYERS, layerLevels, makeLayer, type Layer } from "./music";
-import * as synth from "./synth";
+import { compose } from "./composer";
+import { LAYERS, layerLevels, type Layer } from "./music";
 import { RATE, type Samples } from "./synth";
 
 /** Volumes escolhidos pelo jogador, de 0 a 1. */
@@ -47,33 +48,6 @@ const MASTER = 1.25;
 /** Sons ao mesmo tempo, no máximo. */
 const MAX_VOICES = 18;
 
-const MAKERS: Record<string, () => Samples> = {
-  ...Object.fromEntries(
-    [0, 1, 2, 3].flatMap((v) => [
-      [`punch${v}`, () => synth.punch(v, 0)],
-      [`metal${v}`, () => synth.punch(v, 2)],
-      [`ko${v}`, () => synth.knockout(v)],
-    ]),
-  ),
-  arrow: synth.arrow,
-  coin: synth.coin,
-  jackpot: synth.jackpot,
-  collapse: synth.collapse,
-  alarm: synth.alarm,
-  trophy: synth.trophy,
-  arcadeWon: () => synth.arcade(true),
-  arcadeLost: () => synth.arcade(false),
-  rain: synth.rain,
-  thunder: synth.thunder,
-  tick: () => synth.tick(660),
-  group: () => synth.tick(880),
-  move: () => synth.order(false),
-  attack: () => synth.order(true),
-  buy: synth.buy,
-  win: () => synth.fanfare(true),
-  lose: () => synth.fanfare(false),
-};
-
 export function createSound(initial: Volumes): Sound {
   let context: AudioContext | null = null;
   let effects: GainNode | null = null;
@@ -95,21 +69,20 @@ export function createSound(initial: Volumes): Sound {
     return buffer;
   };
 
-  /** Prepara um som por vez, com folga entre eles, para a tela não travar. */
+  /** Guarda cada som que chega e, com as quatro camadas, começa a música. */
   const prepare = async (ctx: AudioContext): Promise<void> => {
-    const rest = (): Promise<void> => new Promise((r) => setTimeout(r, 12));
-    for (const [name, make] of Object.entries(MAKERS)) {
-      buffers.set(name, store(ctx, make()));
-      await rest();
-    }
-    const tracks: [Layer, AudioBuffer][] = [];
-    for (const layer of LAYERS) {
-      tracks.push([layer, store(ctx, makeLayer(layer))]);
-      await rest();
-    }
+    await compose(({ name, samples }) => {
+      buffers.set(name, store(ctx, samples));
+      if (!layers.size && LAYERS.every((l) => buffers.has(l))) startMusic(ctx);
+    });
+  };
+
+  const startMusic = (ctx: AudioContext): void => {
     // Todas começam no mesmo instante: é o que mantém o compasso.
     const start = ctx.currentTime + 0.15;
-    for (const [layer, buffer] of tracks) {
+    for (const layer of LAYERS) {
+      const buffer = buffers.get(layer);
+      if (!buffer) continue;
       const gain = ctx.createGain();
       gain.gain.value = 0;
       if (music) gain.connect(music);

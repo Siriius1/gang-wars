@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { RECIPES } from "./bank";
+import { compose } from "./composer";
 import { Gate, hear, Tension } from "./mix";
 import { LAYERS, LOOP_SECONDS, layerLevels, makeLayer } from "./music";
 import * as synth from "./synth";
@@ -97,4 +99,18 @@ describe("mesa de som", () => {
     for (let i = 0; i < 1500; i++) tension.step(0);
     expect(tension.value).toBeLessThan(hot * 0.05);
   });
+});
+
+describe("o compositor", () => {
+  it("sem ajudante, entrega cada som da lista uma vez", async () => {
+    // Nos testes não existe Worker: é o mesmo caminho do navegador que o barra.
+    const names: string[] = [];
+    await compose(({ name, samples }) => {
+      expect(samples.length).toBeGreaterThan(0);
+      names.push(name);
+    });
+    expect(names).toEqual(RECIPES.map((r) => r.name));
+    expect(new Set(names).size).toBe(names.length);
+    for (const layer of LAYERS) expect(names).toContain(layer);
+  }, 20_000);
 });
