@@ -15,7 +15,10 @@ import {
   type TrophyId,
 } from "./records";
 import { newLooks, noLooks, wornLook, type NewLook } from "./looks";
+import { createLobby, safeLook } from "./lobby";
 import { createToasts } from "./trophies";
+import { createLockstep, type Lockstep } from "../net/lockstep";
+import type { Start } from "../net/room";
 import { createScreens, type EndInfo } from "./menu";
 import { createRehearsal } from "./rehearsal";
 import { createRenderer } from "./renderer";
@@ -110,26 +113,53 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   /** null com o menu aberto: não há partida nenhuma rodando atrás dele. */
   let match: Match | null = null;
+  /** As ordens trocadas com o amigo; null jogando sozinho. */
+  let lock: Lockstep | null = null;
   let paused = false;
   /** Já mostrou a derrota (o jogador pode seguir assistindo). */
   let defeatShown = false;
   /** Já mostrou o resultado final. */
   let endShown = false;
 
-  const begin = (mode: MatchMode): void => {
+  /**
+   * Começar uma partida. Com `start`, contra um amigo: as escolhas vêm da
+   * sala, iguais para os dois.
+   */
+  const begin = (mode: MatchMode, start?: Start): void => {
     match?.dispose();
+    const room = lobby.room();
+    const seats = start && room && [start.host, start.guest];
+    const mine = seats?.[room?.host ? 0 : 1];
+    const rival = seats?.[room?.host ? 1 : 0];
+    const player = mine?.gang ?? prefs.gang;
+    lock =
+      rival && room
+        ? createLockstep(player, [rival.gang], (packet) =>
+            room.sendTurn(packet),
+          )
+        : null;
     match = createMatch(canvas, draw, {
-      seed: newSeed(),
+      seed: start?.seed ?? newSeed(),
       mode,
-      player: prefs.gang,
-      difficulty: prefs.difficulty,
-      blackout: prefs.blackout,
+      player,
+      difficulty: start?.difficulty ?? prefs.difficulty,
+      blackout: start?.blackout ?? prefs.blackout,
+      ...(lock &&
+        rival && {
+          online: {
+            rival: rival.gang,
+            lock,
+            // Silêncio longo demais: a rede caiu e o navegador ainda não notou.
+            onSilence: () => lobby.leave(),
+          },
+        }),
       // Só o jogador usa: o rival de cabeça comum ajuda a achar os seus.
       looks: {
         ...noLooks(),
         ...(mode !== "watch" && {
-          [prefs.gang]: wornLook(records.totals, prefs.looks, prefs.gang),
+          [player]: wornLook(records.totals, prefs.looks, player),
         }),
+        ...(rival && { [rival.gang]: safeLook(rival.look) }),
       },
       text: STRINGS[prefs.lang],
       sound,
@@ -144,9 +174,24 @@ export function startApp(canvas: HTMLCanvasElement): void {
     counted = false;
   };
 
-  const openMenu = (): void => {
+  /** Solta a partida; o amigo, se houver, fica sabendo que saímos. */
+  const quitMatch = (): void => {
+    if (match?.online) lobby.room()?.leaveMatch();
     match?.dispose();
     match = null;
+    lock = null;
+  };
+  /** Da partida de volta para a sala, sem desligar a conexão. */
+  const openRoom = (invite?: string): void => {
+    quitMatch();
+    paused = false;
+    sound.setScene("menu");
+    lobby.open(invite);
+  };
+
+  const openMenu = (): void => {
+    quitMatch();
+    lobby.leave();
     paused = false;
     sound.setScene("menu");
     screens.showMenu(prefs, {
@@ -157,6 +202,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       },
       onPlay: () => play("play"),
       onWatch: () => play("watch"),
+      onOnline: () => openRoom(),
       onLearn: () => {
         prefs = { ...prefs, taught: true };
         savePrefs(storage, prefs);
@@ -172,7 +218,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   const showEnd = (
-    { world, mode, player, looks, stats, history }: Match,
+    { world, mode, player, looks, online, stats, history }: Match,
     kind: EndInfo["kind"],
     canKeepWatching: boolean,
   ): void => {
@@ -187,6 +233,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
         born: stats.born,
         lost: stats.lost,
         history,
+        online,
         canKeepWatching,
         trophies: earned,
         winnerLook: world.winner ? looks[world.winner] : "none",
@@ -195,7 +242,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       STRINGS[prefs.lang],
       {
         onKeepWatching: () => screens.hide(),
-        onPlayAgain: () => play(mode),
+        onPlayAgain: () => (online ? openRoom() : play(mode)),
         onMenu: openMenu,
       },
     );
@@ -253,9 +300,15 @@ export function startApp(canvas: HTMLCanvasElement): void {
     // Não pausa por cima da tela de fim.
     if (value && screens.visible()) return;
     paused = value;
-    sound.setScene(value ? "paused" : "match");
+    // Com um amigo jogando, só abre o menu: a partida segue atrás.
+    if (!match.online) sound.setScene(value ? "paused" : "match");
     if (paused)
-      screens.showPause(STRINGS[prefs.lang], () => setPaused(false), openMenu);
+      screens.showPause(
+        STRINGS[prefs.lang],
+        match.online,
+        () => setPaused(false),
+        match.online ? () => openRoom() : openMenu,
+      );
     else screens.hide();
   };
 
@@ -268,7 +321,37 @@ export function startApp(canvas: HTMLCanvasElement): void {
   });
   // Trocar de aba ou de programa não pausa: a partida segue (loop.ts).
 
+  const lobby = createLobby(screens, {
+    prefs: () => prefs,
+    onChange(next) {
+      prefs = { ...next, sound: prefs.sound, music: prefs.music };
+      savePrefs(storage, prefs);
+    },
+    lookOf: (gang) => wornLook(records.totals, prefs.looks, gang),
+    // No site publicado, o nome deste arquivo muda a cada versão do jogo.
+    version: import.meta.url.replace(/^.*\//, "").replace(/\?.*$/, ""),
+    events: {
+      onStart(start) {
+        begin("play", start);
+        screens.hide();
+      },
+      onTurn(packet) {
+        const rival = lobby.room()?.theirs();
+        if (rival) lock?.receive(rival.gang, packet);
+      },
+      onLeft: () => match?.rivalLeft("left"),
+    },
+    onClosed: () => match?.rivalLeft("left"),
+    onMenu: openMenu,
+  });
+
+  // O link do convite abre direto na resposta, e sai do endereço para um F5
+  // não tentar usar o mesmo convite outra vez.
+  const invited = /^#convite=(.+)$/.exec(window.location.hash)?.[1];
+  if (invited) window.history.replaceState(null, "", window.location.pathname);
+
   if (params.has("watch")) play("watch");
+  else if (invited) openRoom(invited);
   else openMenu();
 
   // O ensaio roda atrás do primeiro menu, depois que ele aparece por inteiro.
@@ -285,11 +368,13 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   startLoop({
+    awaited: () => match?.online ?? false,
     step() {
-      if (!paused) match?.step();
+      if (!paused || match?.online) match?.step();
     },
     frame(alpha, seconds) {
-      if (match) match.frame(paused ? 1 : alpha, seconds, view, dpr);
+      if (match)
+        match.frame(paused && !match.online ? 1 : alpha, seconds, view, dpr);
       else if (!rehearsed) rehearsal(seconds);
       checkEnd();
       // As do meio da partida saem na hora, conferidas uma vez por segundo.

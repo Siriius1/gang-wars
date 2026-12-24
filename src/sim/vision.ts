@@ -5,6 +5,7 @@
 
 import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
 import type { GangId, Vec, World } from "./types";
+import { hypot } from "./math";
 
 /** Parte do alcance em que se vê tudo; dali até a borda, vai sumindo. */
 export const CLEAR = 0.72;
@@ -68,17 +69,14 @@ export function sightOf(world: World, gangs: readonly GangId[]): Sight {
     for (const base of bases)
       closest = Math.min(
         closest,
-        Math.hypot(base.x - at.x, base.y - at.y) / baseRange,
+        hypot(base.x - at.x, base.y - at.y) / baseRange,
       );
     const cx = Math.floor(at.x / range);
     const cy = Math.floor(at.y / range);
     for (let y = cy - 1; y <= cy + 1 && closest > CLEAR; y++)
       for (let x = cx - 1; x <= cx + 1; x++)
         for (const w of watchers.get(key(x, y)) ?? [])
-          closest = Math.min(
-            closest,
-            Math.hypot(w.x - at.x, w.y - at.y) / range,
-          );
+          closest = Math.min(closest, hypot(w.x - at.x, w.y - at.y) / range);
     return Math.min(1, (1 - closest) / (1 - CLEAR));
   };
 }

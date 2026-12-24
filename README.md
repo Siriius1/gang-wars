@@ -14,6 +14,8 @@ Cada boneco derrubado rende moedas (1 por verde, 2 por cinza, 3 por roxo, 4 por 
 
 No modo **às escuras**, ninguém vê o mapa, só o que está perto dos próprios bonecos, e isso vale também para o computador.
 
+Dá para **jogar com um amigo** pela internet: vocês dois e duas gangues do computador, todos contra todos. A conexão é direta entre os dois navegadores, sem servidor: um manda o convite, o outro devolve a resposta.
+
 Nunca jogou? O menu tem um **tutorial** de uns 3 minutos, jogando. As **conquistas** e os recordes ficam guardados no próprio navegador, sem conta. Quem joga bastante libera **visuais** para cada gangue: uma faixa, uma máscara e um elmo lendário, só de aparência.
 
 Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriius1)). Roda inteiro no navegador, sem servidor e sem serviços pagos.
@@ -68,6 +70,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 | Pasta         | O que vai lá                                 |
 | ------------- | -------------------------------------------- |
 | `src/sim/`    | Motor: regras, cidade, caminho, combate e IA |
+| `src/net/`    | Multiplayer: conexão, sala e troca de ordens |
 | `src/ui/`     | Tela: desenho no canvas, mouse e menus       |
 | `src/main.ts` | Junta os dois                                |
 

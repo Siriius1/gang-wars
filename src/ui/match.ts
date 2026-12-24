@@ -12,6 +12,10 @@ import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
 import { trainingConfig } from "../sim/training";
 import { blackoutConfig } from "../sim/vision";
 import type { GangId, World } from "../sim/types";
+import { checksum } from "../sim/checksum";
+import { canBuy } from "../sim/economy";
+import { applyOrder, type GangOrder } from "../sim/orders";
+import type { Lockstep } from "../net/lockstep";
 import { STEPS_PER_SECOND, createWorld, step } from "../sim/world";
 import { weatherAt } from "./atmosphere";
 import { Animations } from "./animation";
@@ -53,6 +57,17 @@ import {
 
 export type MatchMode = "play" | "watch" | "learn";
 
+/** Uma partida contra outra pessoa, cada uma no seu computador. */
+export type Online = {
+  rival: GangId;
+  lock: Lockstep;
+  /** O outro lado não responde há SILENCE segundos. */
+  onSilence(): void;
+};
+
+/** Quanto esperar o outro jogador antes de seguir sem ele, em segundos. */
+const SILENCE = 12;
+
 export type MatchOptions = {
   seed: number;
   mode: MatchMode;
@@ -66,6 +81,8 @@ export type MatchOptions = {
   sound: Sound;
   /** O botão de sair do tutorial. */
   onQuit?: () => void;
+  /** Só no multiplayer. As duas gangues restantes são do computador. */
+  online?: Online;
 };
 
 /** Contagem por gangue, para a tela de fim. */
@@ -79,6 +96,7 @@ export type Match = {
   readonly mode: MatchMode;
   readonly player: GangId;
   readonly looks: Looks;
+  readonly online: boolean;
   readonly stats: MatchStats;
   /** A força das gangues ao longo da partida, para o gráfico do fim. */
   readonly history: MatchHistory;
@@ -87,6 +105,8 @@ export type Match = {
   /** Há uma cena passando (combo final, queda de base). */
   inScene(): boolean;
   skipScene(): void;
+  /** O outro jogador saiu (ou a rede caiu): o computador assume a gangue. */
+  rivalLeft(lost: "left" | "desync"): void;
   /** O tutorial chegou ao fim. */
   learned(): boolean;
   step(): void;
@@ -100,6 +120,7 @@ export function createMatch(
   options: MatchOptions,
 ): Match {
   const { mode, player, text, sound, looks } = options;
+  const online = options.online ?? null;
   const world = createWorld(
     options.seed,
     mode === "learn"
@@ -110,8 +131,23 @@ export function createMatch(
   );
   const humanGang = mode === "watch" ? null : player;
   const ais = GANG_IDS.filter(
-    (gang) => mode !== "learn" && gang !== humanGang,
-  ).map((gang) => createAi(world, gang, options.difficulty, humanGang));
+    (gang) => mode !== "learn" && gang !== humanGang && gang !== online?.rival,
+  ).map((gang) =>
+    // Com dois jogadores, as IAs não têm um favorito: a escolha precisa ser a
+    // mesma nos dois computadores.
+    createAi(world, gang, options.difficulty, online ? null : humanGang),
+  );
+  /** Toda ordem do jogador passa por aqui. */
+  const give = (order: GangOrder): boolean => {
+    if (!online) return applyOrder(world, player, order);
+    if (order.kind === "buy" && !canBuy(world, player, order.id)) return false;
+    online.lock.issue(order);
+    return true;
+  };
+  /** Segundos esperando as ordens do outro jogador. */
+  let waiting = 0;
+  let stalled = false;
+  const notice = online && createNotice();
   const animations = new Animations();
   const effects = new Effects(looks);
   const stats: MatchStats = { born: zeros(), lost: zeros() };
@@ -170,7 +206,14 @@ export function createMatch(
   // A loja é só de quem joga.
   const shop: Shop | null =
     mode !== "watch"
-      ? createShop(world, player, looks[player], text, () => sound.ui("buy"))
+      ? createShop(
+          world,
+          player,
+          looks[player],
+          text,
+          (id) => give({ kind: "buy", id }),
+          () => sound.ui("buy"),
+        )
       : null;
 
   // Aviso de base atacada: só para quem tem base para defender.
@@ -227,14 +270,15 @@ export function createMatch(
       case "command":
       case "attackMove": {
         if (world.finished) return;
-        const give = action.kind === "command" ? command : attackMoveCommand;
-        const done = give(
+        const order = action.kind === "command" ? command : attackMoveCommand;
+        const done = order(
           world,
           player,
           selected,
           action.at.x,
           action.at.y,
           slack(),
+          give,
         );
         if (done) {
           markers.add(done, clock);
@@ -279,6 +323,8 @@ export function createMatch(
   const openScene = (): void => {
     // Uma cena por vez, e nenhuma com a aba escondida: ninguém veria.
     if (cinema.active || document.hidden || calm.matches) return;
+    // Uma cena segura a partida: com outra pessoa jogando, só a do fim.
+    if (online && !world.finished) return;
     const scene = sceneFor(world, humanGang, looks);
     if (!scene) return;
     cinema.start(scene, camera);
@@ -312,16 +358,20 @@ export function createMatch(
     if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
   };
 
-  return {
+  /** O outro jogador já não está: quem joga a gangue dele é o computador. */
+  let abandoned = false;
+  const result: Match = {
     world,
     mode,
     player,
     looks,
+    online: online !== null,
     stats,
     history: historian.history,
 
     feats: () =>
-      mode !== "play" || !humanGang
+      // Contra um amigo não conta: seria fácil demais combinar as vitórias.
+      mode !== "play" || !humanGang || online
         ? null
         : {
             gang: humanGang,
@@ -343,6 +393,22 @@ export function createMatch(
     skipScene: () => cinema.skip(),
     learned: () => course?.finished ?? false,
 
+    rivalLeft(lost) {
+      if (!online || abandoned) return;
+      abandoned = true;
+      online.lock.drop(online.rival);
+      if (world.finished) return;
+      // Daqui em diante a partida é só deste computador, então não importa que
+      // o sorteio desta IA não aconteça do outro lado.
+      if (!world.eliminated.includes(online.rival))
+        ais.push(createAi(world, online.rival, options.difficulty, humanGang));
+      const name = text.gangs[online.rival];
+      notice?.show(
+        lost === "left" ? text.onlineLeft(name) : text.onlineDesync(name),
+        7,
+      );
+    },
+
     step() {
       if (cinema.active) {
         if (document.hidden) {
@@ -354,6 +420,13 @@ export function createMatch(
           if (owed < 1) return;
           owed -= 1;
         }
+      }
+      if (online) {
+        const orders = online.lock.advance(world.tick, () => checksum(world));
+        stalled = !orders;
+        if (!orders) return;
+        for (const { gang, order } of orders) applyOrder(world, gang, order);
+        if (online.lock.desynced() && !abandoned) result.rivalLeft("desync");
       }
       for (const ai of ais) updateAi(world, ai);
       animations.beforeStep(world);
@@ -373,6 +446,20 @@ export function createMatch(
     frame(alpha, seconds, nextView, dpr) {
       view = nextView;
       clock += seconds;
+      if (online) {
+        // Esperando a rede, a cena fica parada no último passo: interpolar
+        // sem passo novo faria os bonecos irem e voltarem.
+        if (stalled) alpha = 1;
+        waiting = stalled ? waiting + seconds : 0;
+        if (waiting > 0.6)
+          notice?.show(text.onlineWaiting(text.gangs[online.rival]), 0.3);
+        if (waiting > SILENCE) {
+          waiting = 0;
+          result.rivalLeft("left");
+          online.onSilence();
+        }
+        notice?.update(seconds);
+      }
 
       const playing = cinema.active;
       const moved = input.update(camera, view, seconds);
@@ -485,8 +572,34 @@ export function createMatch(
       shop?.dispose();
       banner?.dispose();
       coach?.dispose();
+      notice?.dispose();
       setCursor("default");
     },
+  };
+  return result;
+}
+
+/** Um aviso curto no alto da tela, sobre a conexão. */
+function createNotice() {
+  const root = document.createElement("div");
+  root.className = "net-notice";
+  root.setAttribute("role", "status");
+  root.hidden = true;
+  document.body.append(root);
+  let left = 0;
+  return {
+    show(message: string, seconds: number): void {
+      // O aviso de espera não apaga o de que o outro saiu.
+      if (seconds < left) return;
+      left = seconds;
+      root.textContent = message;
+      root.hidden = false;
+    },
+    update(seconds: number): void {
+      left = Math.max(0, left - seconds);
+      if (left === 0) root.hidden = true;
+    },
+    dispose: () => root.remove(),
   };
 }
 

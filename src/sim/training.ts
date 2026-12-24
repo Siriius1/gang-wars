@@ -6,6 +6,7 @@
 import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
 import type { GangId, Vec, World } from "./types";
 import { addUnit } from "./world";
+import { hypot } from "./math";
 
 /** Quem apanha no treino. */
 export function sparringGang(player: GangId): GangId {
@@ -49,7 +50,10 @@ export function placeSquad(
     // Espalhados em espiral, para ninguém nascer em cima de ninguém.
     const angle = i * 2.4;
     const far = 26 * Math.sqrt(i);
+    // O tutorial nunca vai para a rede, então aqui o Math serve.
+    // eslint-disable-next-line no-restricted-properties
     const x = at.x + Math.cos(angle) * far;
+    // eslint-disable-next-line no-restricted-properties
     const y = at.y + Math.sin(angle) * far;
     ids.push(addUnit(world, gang, x, y).id);
   }
@@ -66,7 +70,7 @@ export function ensureSquad(
 ): void {
   let near = 0;
   for (const unit of world.units.values())
-    if (unit.gang === gang && Math.hypot(unit.x - at.x, unit.y - at.y) <= range)
+    if (unit.gang === gang && hypot(unit.x - at.x, unit.y - at.y) <= range)
       near++;
   if (near < count) placeSquad(world, gang, at, count - near);
 }

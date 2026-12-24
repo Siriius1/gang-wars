@@ -29,6 +29,7 @@ import {
 import { createRandom } from "./random";
 import type { Base, GangId, TargetRef, Unit, Vec, World } from "./types";
 import { loseHiddenTargets } from "./vision";
+import { hypot } from "./math";
 
 export const STEPS_PER_SECOND = 60;
 
@@ -179,7 +180,7 @@ function spawnUnit(world: World, gang: GangId): Unit {
   const baseHalf = world.config.base.size / 2;
   const toCenterX = world.map.center - base.x;
   const toCenterY = world.map.center - base.y;
-  const length = Math.hypot(toCenterX, toCenterY) || 1;
+  const length = hypot(toCenterX, toCenterY) || 1;
   const ux = toCenterX / length;
   const uy = toCenterY / length;
   // Longe o bastante para não nascer dentro da base, mesmo na diagonal.
@@ -315,7 +316,7 @@ function findNearbyEnemy(
   const { aggroRange, leashRange, radius } = world.config.unit;
   if (
     leashed &&
-    Math.hypot(unit.x - unit.anchor.x, unit.y - unit.anchor.y) > leashRange
+    hypot(unit.x - unit.anchor.x, unit.y - unit.anchor.y) > leashRange
   )
     return undefined;
 
@@ -366,12 +367,12 @@ function resolveTarget(world: World, ref: TargetRef): Target | undefined {
 function gapTo(world: World, unit: Unit, target: Target): number {
   const { radius } = world.config.unit;
   if (isUnit(target)) {
-    return Math.hypot(target.x - unit.x, target.y - unit.y) - 2 * radius;
+    return hypot(target.x - unit.x, target.y - unit.y) - 2 * radius;
   }
   const half = world.config.base.size / 2;
   const dx = Math.max(Math.abs(unit.x - target.x) - half, 0);
   const dy = Math.max(Math.abs(unit.y - target.y) - half, 0);
-  return Math.hypot(dx, dy) - radius;
+  return hypot(dx, dy) - radius;
 }
 
 function becomeIdle(unit: Unit): void {
@@ -424,7 +425,7 @@ function routeStep(world: World, unit: Unit, x: number, y: number): Vec {
   const route = world.routes.get(unit.id);
   if (route && route.goal === goal && world.tick < route.until) {
     if (route.direct) return { x, y };
-    const left = Math.hypot(route.point.x - unit.x, route.point.y - unit.y);
+    const left = hypot(route.point.x - unit.x, route.point.y - unit.y);
     if (left > ROUTE_REACHED) return route.point;
   }
   const { radius } = world.config.unit;
@@ -471,7 +472,7 @@ function detourAroundBases(
     ] as const) {
       const corner = { x: base.x + sx * h, y: base.y + sy * h };
       // A quina onde ele já está não serve: precisa ir para a próxima.
-      if (Math.hypot(corner.x - unit.x, corner.y - unit.y) < 1) continue;
+      if (hypot(corner.x - unit.x, corner.y - unit.y) < 1) continue;
       if (
         segmentCrossesSquare(
           unit.x,
@@ -498,8 +499,8 @@ function detourAroundBases(
         blockHalf,
       );
       const length =
-        Math.hypot(corner.x - unit.x, corner.y - unit.y) +
-        Math.hypot(x - corner.x, y - corner.y) +
+        hypot(corner.x - unit.x, corner.y - unit.y) +
+        hypot(x - corner.x, y - corner.y) +
         (hidden ? 2 * h : 0);
       if (length < bestLength) {
         best = corner;
@@ -562,7 +563,7 @@ function stepToward(
 ): boolean {
   const dx = x - unit.x;
   const dy = y - unit.y;
-  const remaining = Math.hypot(dx, dy);
+  const remaining = hypot(dx, dy);
   if (remaining <= distance) {
     unit.x = x;
     unit.y = y;
@@ -627,7 +628,7 @@ function healNearBases(world: World): void {
     if (rate <= 0 || unit.hp >= unit.maxHp) continue;
     const base = world.bases[unit.gang];
     if (base.destroyed) continue;
-    if (Math.hypot(unit.x - base.x, unit.y - base.y) > radius) continue;
+    if (hypot(unit.x - base.x, unit.y - base.y) > radius) continue;
     unit.hp = Math.min(unit.maxHp, unit.hp + rate / STEPS_PER_SECOND);
   }
 }
@@ -662,7 +663,7 @@ function separateUnits(world: World, grid: SpatialGrid<Unit>): void {
       if (b.id <= a.id) continue; // cada par uma vez só
       const dx = b.x - a.x;
       const dy = b.y - a.y;
-      const distance = Math.hypot(dx, dy);
+      const distance = hypot(dx, dy);
       if (distance >= minDistance) continue;
       // Dois bonecos no mesmo ponto exato: empurra numa direção fixa.
       const nx = distance > 0 ? dx / distance : 1;
@@ -748,7 +749,7 @@ function nearest(
   let bestDistance = Infinity;
   for (const unit of candidates) {
     if (unit.hp <= 0 || !accept(unit)) continue;
-    const distance = Math.hypot(unit.x - from.x, unit.y - from.y);
+    const distance = hypot(unit.x - from.x, unit.y - from.y);
     if (distance < bestDistance) {
       best = unit;
       bestDistance = distance;

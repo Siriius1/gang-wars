@@ -2305,3 +2305,147 @@ body:has(.title-screen) .sound-panel {
     animation: none;
   }
 }
+
+/* ----------------------------------------------- jogar com um amigo */
+
+.panel.lobby {
+  width: min(680px, 94vw);
+  max-height: 94vh;
+  overflow: auto;
+}
+
+.lobby label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.code-box {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #dfe5f3;
+  font:
+    12px/1.45 ui-monospace,
+    Consolas,
+    monospace;
+  resize: none;
+  word-break: break-all;
+}
+
+.copy-button {
+  margin-top: 8px;
+}
+
+.lobby-problem {
+  margin: 10px 0 0;
+  color: #ff9d8a;
+  font-weight: 600;
+}
+
+.lobby-problem:empty {
+  display: none;
+}
+
+.lobby .actions {
+  margin-top: 18px;
+  justify-content: center;
+}
+
+.lobby button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.seats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.seat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 180px;
+  min-height: 200px;
+  padding: 12px;
+  border: 2px solid var(--gang, rgba(255, 255, 255, 0.15));
+  border-radius: 16px;
+  background: radial-gradient(
+    70% 60% at 50% 50%,
+    color-mix(in srgb, var(--gang, #444) 45%, transparent),
+    transparent
+  );
+}
+
+.seat strong {
+  font-size: 19px;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.versus {
+  font-size: 30px;
+  font-style: italic;
+  font-weight: 900;
+  color: #ffd23f;
+}
+
+.lobby-gangs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.lobby-gangs button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  font-size: 15px;
+}
+
+.lobby-gangs button[aria-pressed="true"] {
+  border-color: var(--gang);
+  background: color-mix(in srgb, var(--gang) 40%, #10121c);
+}
+
+.lobby-rules {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+/* O aviso da conexão, abaixo do relógio. */
+.net-notice {
+  position: fixed;
+  top: 92px;
+  left: 50%;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 9px 20px;
+  border-radius: 99px;
+  background: rgba(14, 16, 28, 0.92);
+  color: #ffe08a;
+  font:
+    700 15px system-ui,
+    sans-serif;
+  pointer-events: none;
+}
+
+.net-notice[hidden] {
+  display: none;
+}

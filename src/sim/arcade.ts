@@ -9,6 +9,7 @@ import type { Building } from "./city";
 import { GANG_IDS } from "./config";
 import { reward } from "./economy";
 import type { GangId, Unit, Vec, World } from "./types";
+import { hypot } from "./math";
 
 export type Arcade = {
   building: Building;
@@ -38,7 +39,7 @@ export function createArcade(building: Building | undefined): Arcade | null {
 /** Distância de um ponto até a parede do prédio (0 encostado ou dentro). */
 export function distanceToArcade(arcade: Arcade, p: Vec): number {
   const { x, y, w, h } = arcade.building;
-  return Math.hypot(
+  return hypot(
     Math.max(x - p.x, 0, p.x - x - w),
     Math.max(y - p.y, 0, p.y - y - h),
   );

@@ -96,6 +96,16 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez), mais as correções do Sirius (#26) e o aviso de ataque com o gráfico do fim (#27).
 
+Jogar com um amigo, branch `feat/multiplayer` (dois jogadores e duas IAs, todos contra todos):
+
+- **Lockstep** (`src/net/lockstep.ts`): os dois computadores rodam a mesma simulação e trocam só as ordens. A ordem vale 0,2 s depois do clique, que é o tempo para ela chegar ao outro lado; se a rede atrasa mais, a partida espera. Descartado mandar a posição dos bonecos: são até 600, várias vezes por segundo.
+- **Motor igual em qualquer navegador** (`src/sim/math.ts`): `Math.hypot` e `Math.pow` podem diferir na última casa de um navegador para outro, e isso separaria as partidas. O ESLint barra essas funções no motor. A cada segundo os dois lados comparam um resumo do mundo (`checksum.ts`); se der diferente, o jogo avisa e cada um segue sozinho.
+- **Ordens são dados** (`src/sim/orders.ts`): clique e compra viram um objeto, e `applyOrder` executa. Serve também de base para um replay.
+- **Sem servidor nosso** (`src/net/link.ts`): conexão direta entre os navegadores (WebRTC). O convite e a resposta são textos que os próprios jogadores trocam. Só é usado um servidor STUN público do Google, que diz a cada um o próprio endereço na internet. **Limite conhecido:** algumas redes (empresa, 4G) não deixam fechar a conexão; resolver isso pede um servidor de repasse (TURN), que é pago.
+- **Tudo o que chega é conferido** (`src/net/protocol.ts`), e uma ordem só mexe nos bonecos de quem a mandou. Não há proteção contra trapaça de quem altera o próprio jogo (por exemplo, ver tudo às escuras): é um modo para jogar com amigos.
+- **Regras do modo:** não pausa, câmera lenta só no fim, não conta para conquistas nem visuais (seria fácil combinar vitórias). Se o amigo sai ou some por 12 s, o computador assume a gangue dele.
+- **Falta testar:** dois computadores em redes diferentes, e Chrome contra Firefox. Até aqui foram dois Chromes na mesma máquina e uma simulação de 8 minutos com rede ruim.
+
 Visuais por conquista, branch `feat/trophy-looks` (ideia do Leo: prêmio para quem joga muito, no tema de cada gangue; só tela, nada muda no motor):
 
 - **Três por gangue** (`looks.ts`): a faixa sai com 15 partidas jogadas até o fim, com qualquer gangue; a máscara, com 5 vitórias da gangue; o lendário, com 3 vitórias dela no Difícil. São só aparência, então o equilíbrio não muda. As vitórias no Difícil passaram a ser contadas aqui; as de antes não têm como ser recuperadas.
@@ -184,7 +194,7 @@ Ficou a última. Aprendizado: a Verde responde mais à força da Cinza do que à
 
 O teste também achou um defeito: 7% das partidas às escuras não acabavam (18 em 256). A IA procurava os escondidos trocando de destino a cada 25 s, menos do que leva para atravessar a cidade, e um dos pontos caía dentro do fliperama. Agora ela só muda de ponto depois de ver o atual; sobraram 2 em 256 que passam de uma hora.
 
-O que vem depois, já combinado: o modo online fica para mais tarde (precisa de servidor, e a regra do projeto é não ter; conversar antes). As ideias de estratégia (chefe da gangue, golpe especial, eventos da cidade, recuar e patrulhar) estão **paradas a pedido do Leo**.
+O que vem depois, já combinado: o modo online começou em 24/12/2026, a pedido do Leo, sem servidor (ver `feat/multiplayer`). Mexer nos prédios vem depois, ele avisa quando. As ideias de estratégia (chefe da gangue, golpe especial, eventos da cidade, recuar e patrulhar) estão **paradas a pedido do Leo**.
 
 Visual novo (entrega 15), branch `feat/visual-overhaul`:
 

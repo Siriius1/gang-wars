@@ -7,7 +7,7 @@
 // níveis já comprados e uma barra de quanto falta para poder comprar.
 
 import { UPGRADE_IDS, type UpgradeId } from "../sim/config";
-import { buyUpgrade, nextOffer } from "../sim/economy";
+import { nextOffer } from "../sim/economy";
 import type { GangId, World } from "../sim/types";
 import { ITEMS_URL, LOGO_URL, itemPosition } from "./emblems";
 import { drawPose, movePose } from "./fighter";
@@ -63,6 +63,8 @@ export function createShop(
   gang: GangId,
   look: LookId,
   text: Strings,
+  /** Tenta comprar; false se não dá. */
+  purchase: (id: UpgradeId) => boolean,
   onBuy: () => void,
 ): Shop {
   const root = el("div", "shop");
@@ -138,7 +140,7 @@ export function createShop(
       const price = el("span", "");
       buy.append(coin(), price);
       buy.addEventListener("click", () => {
-        if (!buyUpgrade(world, gang, id)) return;
+        if (!purchase(id)) return;
         onBuy();
         // Brilho rápido no cartão comprado. Tirar e pôr a classe de novo
         // (com uma leitura de layout no meio) reinicia a animação.
