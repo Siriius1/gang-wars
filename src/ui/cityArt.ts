@@ -39,7 +39,13 @@ import {
   type Rect,
 } from "./cityDecor";
 import { softBall } from "./effectsArt";
-import { drawSigns, panelOf, type Sign } from "./signs";
+import {
+  CITY_GLOW,
+  drawSigns,
+  LANDMARK_GLOW,
+  panelOf,
+  type Sign,
+} from "./signs";
 
 /** Lado de um pedaço do cache, em pixels do mundo. */
 const CHUNK = 600;
@@ -322,7 +328,8 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
       if (!url) continue;
       if (url === HELIPAD_URL) helipads.add(b.id);
       const panel = panels.get(url);
-      if (panel) signs.push({ building: b, panel });
+      const glow = b === city.landmark ? LANDMARK_GLOW : CITY_GLOW;
+      if (panel) signs.push({ building: b, panel, glow });
       loads.push(
         loadBitmap(url).then((image) => {
           if (image) art.set(b.id, image);

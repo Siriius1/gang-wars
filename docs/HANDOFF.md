@@ -99,7 +99,7 @@ Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, 
 Mapa mais limpo, branch `feat/calmer-map` (um amigo do Leo testou e achou o mapa poluído e o som da ordem repetitivo):
 
 - **Hierarquia** (`src/ui/calm.ts`): o cenário tem menos cor e contraste que os bonecos, as bases e o fliperama. A arte é acalmada uma vez, ao entrar no cache; não custa nada por quadro. Arte nova de cenário passa por ali sozinha; para mais ou menos cor, mexa nas constantes `CALM_*`.
-- **Enfeites**: de 1.795 para 797, sem árvore nem poste colados nos cruzamentos das avenidas. Luzes, letreiros, grafites e pétalas mais fracos; contorno do boneco mais grosso.
+- **Enfeites**: de 1.795 para 797, sem árvore nem poste colados nos cruzamentos das avenidas. Luzes, letreiros, grafites e pétalas mais fracos (menos o letreiro do fliperama, que é objetivo da partida e fica aceso); contorno do boneco mais grosso.
 - **Som da ordem**: um toque curto e baixo. `Gate.first` deixa soar só o primeiro de uma sequência de cliques (volta depois de 1,5 s sem ordens).
 
 Aviso de ataque e gráfico do fim, branch `feat/base-alarm-and-chart` (só tela, nada muda no motor):

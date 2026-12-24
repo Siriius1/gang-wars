@@ -23,7 +23,13 @@ export function panelOf(url: string): Panel | null {
   return null;
 }
 
-export type Sign = { building: Building; panel: Panel };
+/** `glow` é a força do letreiro que corre: 1 é aceso por inteiro. */
+export type Sign = { building: Building; panel: Panel; glow: number };
+
+/** Letreiro que corre puxa o olho: nos prédios comuns, fica apagado. */
+export const CITY_GLOW = 0.45;
+/** O fliperama é objetivo da partida, então o dele é para puxar o olho mesmo. */
+export const LANDMARK_GLOW = 1;
 
 /** Altura da faixa pintada, em pixels: o dobro da altura do painel no mapa. */
 const STRIP_H = 96;
@@ -79,7 +85,7 @@ export function drawSigns(
   bounds: { left: number; top: number; right: number; bottom: number },
   seconds: number,
 ): void {
-  for (const { building: b, panel } of signs) {
+  for (const { building: b, panel, glow } of signs) {
     const x = b.x + b.w * panel.x;
     const y = b.y + b.h * panel.y;
     const w = b.w * panel.w;
@@ -92,7 +98,7 @@ export function drawSigns(
     )
       continue;
     if (panel.vertical) drawBarSign(ctx, x, y, w, h, seconds + b.id);
-    else drawTicker(ctx, x, y, w, h, seconds + b.id * 3.7);
+    else drawTicker(ctx, x, y, w, h, seconds + b.id * 3.7, glow);
   }
 }
 
@@ -104,13 +110,13 @@ function drawTicker(
   w: number,
   h: number,
   seconds: number,
+  glow: number,
 ): void {
   const image = getStrip();
   if (!image) return;
   const k = h / STRIP_H;
   const total = image.width * k;
-  // Letreiro que corre puxa o olho: fica presente, mas apagado.
-  ctx.globalAlpha = 0.45;
+  ctx.globalAlpha = glow;
   let offset = (seconds * SPEED) % total;
   for (let done = 0; done < w;) {
     const part = Math.min(w - done, total - offset);
