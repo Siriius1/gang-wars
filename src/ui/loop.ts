@@ -44,6 +44,11 @@ export type LoopHandlers = {
    * desenhar os bonecos entre a posição anterior e a atual (interpolação).
    */
   frame(alpha: number, elapsedSeconds: number): void;
+  /**
+   * Se tem outra pessoa esperando os passos desta aba. Aí ela não pode andar
+   * aos trancos quando fica escondida: travaria a partida dos dois.
+   */
+  awaited?(): boolean;
 };
 
 /** Começa o loop. Devolve a função que para. */
@@ -76,8 +81,28 @@ export function startLoop(handlers: LoopHandlers): () => void {
 
   id = requestAnimationFrame(tick);
   const timer = setInterval(hiddenTick, HIDDEN_TICK_MS);
+  // Com alguém esperando, quem bate o passo da aba escondida é o worker. Se
+  // ele não puder ser criado, sobra o timer: mais lento, mas funciona.
+  let metronome: Worker | null = null;
+  const onHide = (): void => {
+    metronome?.terminate();
+    metronome = null;
+    if (!document.hidden || !handlers.awaited?.()) return;
+    try {
+      metronome = new Worker(
+        new URL("./metronome.worker.ts", import.meta.url),
+        { type: "module" },
+      );
+      metronome.onmessage = hiddenTick;
+    } catch {
+      metronome = null;
+    }
+  };
+  document.addEventListener("visibilitychange", onHide);
   return () => {
     cancelAnimationFrame(id);
     clearInterval(timer);
+    metronome?.terminate();
+    document.removeEventListener("visibilitychange", onHide);
   };
 }

@@ -2,8 +2,8 @@
 // mundo. A conversão de pixels da tela para o mundo fica com quem chama, então
 // estas funções podem ser testadas sem navegador.
 
-import { attack, attackMove, moveUnits } from "../sim/commands";
 import { walkablePoint } from "../sim/nav";
+import { applyOrder, type GangOrder } from "../sim/orders";
 import { sightOf } from "../sim/vision";
 import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
 
@@ -93,6 +93,12 @@ export function targetAt(
   return undefined;
 }
 
+/**
+ * Para onde vai a ordem de um clique. Sozinho, ela é executada na hora; no
+ * multiplayer, entra na fila da rede.
+ */
+export type Give = (order: GangOrder) => void;
+
 export type Command =
   | { kind: "move"; at: Vec }
   | { kind: "attackMove"; at: Vec }
@@ -109,16 +115,17 @@ export function command(
   x: number,
   y: number,
   slack: number,
+  give: Give = (order) => void applyOrder(world, player, order),
 ): Command | undefined {
   const ids = ownIds(world, player, selected);
   if (ids.length === 0) return undefined;
 
   const target = targetAt(world, player, x, y, slack);
   if (target) {
-    attack(world, ids, target);
+    give({ kind: "attack", ids, target });
     return { kind: "attack", target };
   }
-  moveUnits(world, ids, x, y);
+  give({ kind: "move", ids, x, y });
   return {
     kind: "move",
     at: walkablePoint(world.map, world.city, x, y, world.config.unit.radius),
@@ -136,15 +143,16 @@ export function attackMoveCommand(
   x: number,
   y: number,
   slack: number,
+  give: Give = (order) => void applyOrder(world, player, order),
 ): Command | undefined {
   const ids = ownIds(world, player, selected);
   if (ids.length === 0) return undefined;
   const target = targetAt(world, player, x, y, slack);
   if (target) {
-    attack(world, ids, target);
+    give({ kind: "attack", ids, target });
     return { kind: "attack", target };
   }
-  attackMove(world, ids, x, y);
+  give({ kind: "attackMove", ids, x, y });
   return {
     kind: "attackMove",
     at: walkablePoint(world.map, world.city, x, y, world.config.unit.radius),

@@ -31,6 +31,8 @@ export type MenuHandlers = {
   onPlay(): void;
   onWatch(): void;
   onLearn(): void;
+  /** Abrir a sala para jogar com um amigo. */
+  onOnline(): void;
   records(): Records;
 };
 
@@ -46,6 +48,8 @@ export type EndInfo = {
   born: Record<GangId, number>;
   lost: Record<GangId, number>;
   history: MatchHistory;
+  /** Contra um amigo: o botão principal volta para a sala. */
+  online: boolean;
   /** A partida continua e dá para seguir assistindo. */
   canKeepWatching: boolean;
   /** Conquistas que saíram nesta partida. */
@@ -64,7 +68,15 @@ export type EndHandlers = {
 
 export type Screens = {
   showMenu(prefs: Prefs, handlers: MenuHandlers): void;
-  showPause(text: Strings, onResume: () => void, onQuit: () => void): void;
+  /** `online`: com outra pessoa jogando, a partida segue atrás da tela. */
+  showPause(
+    text: Strings,
+    online: boolean,
+    onResume: () => void,
+    onQuit: () => void,
+  ): void;
+  /** Uma tela pronta, com a arte de fundo do menu. */
+  showPanel(panel: HTMLElement, gang: GangId, focus?: HTMLElement): void;
   showEnd(info: EndInfo, text: Strings, handlers: EndHandlers): void;
   /** O fim do tutorial. */
   showLearned(
@@ -249,23 +261,35 @@ export function createScreens(root: HTMLElement): Screens {
       learn.classList.add("learn-button");
       if (!prefs.taught) learn.classList.add("inviting");
 
+      const friend = button(text.onlineTitle, "secondary", handlers.onOnline);
+      friend.classList.add("learn-button");
+
       const page = el("div", "screen title-screen", "", [
         panel,
-        el("div", "corner", "", [shelf, closet, learn]),
+        el("div", "corner", "", [shelf, closet, learn, friend]),
       ]);
       page.style.setProperty("--art", `url("${titleUrl}")`);
       page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
       show(page, play);
     },
 
-    showPause(text, onResume, onQuit) {
+    showPanel(panel, gang, focus) {
+      const page = screen(panel);
+      page.classList.add("title-screen", "board-screen");
+      page.style.setProperty("--art", `url("${titleUrl}")`);
+      page.style.setProperty("--gang", GANG_STYLE[gang].main);
+      show(page, focus);
+    },
+
+    showPause(text, online, onResume, onQuit) {
       const resume = button(text.resume, "primary", onResume);
       const panel = el("div", "panel small");
       panel.append(
-        el("h2", "", text.paused),
+        el("h2", "", online ? text.menu : text.paused),
+        ...(online ? [el("p", "detail", text.onlineNoPause)] : []),
         el("div", "actions", "", [
           resume,
-          button(text.quit, "secondary", onQuit),
+          button(online ? text.onlineRoom : text.quit, "secondary", onQuit),
         ]),
       );
       show(screen(panel), resume);
@@ -368,7 +392,11 @@ export function createScreens(root: HTMLElement): Screens {
         panel.append(row);
       }
 
-      const again = button(text.playAgain, "primary", handlers.onPlayAgain);
+      const again = button(
+        info.online ? text.onlineRoom : text.playAgain,
+        "primary",
+        handlers.onPlayAgain,
+      );
       const actions = el("div", "actions");
       if (info.canKeepWatching)
         actions.append(
@@ -411,7 +439,7 @@ export function createScreens(root: HTMLElement): Screens {
 
 // ----------------------------------------------------------- pedaços
 
-function el<K extends keyof HTMLElementTagNameMap>(
+export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = "",
   text = "",
@@ -428,7 +456,7 @@ function screen(panel: HTMLElement): HTMLElement {
   return el("div", "screen", "", [panel]);
 }
 
-function button(
+export function button(
   label: string,
   kind: "primary" | "secondary",
   onClick: () => void,
@@ -439,7 +467,7 @@ function button(
   return b;
 }
 
-function segmented(
+export function segmented(
   label: string,
   options: { label: string; active: boolean; pick: () => void }[],
 ): HTMLElement {
