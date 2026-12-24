@@ -73,7 +73,8 @@ export function drawMural(ctx: CanvasRenderingContext2D, m: Mural): void {
   ctx.save();
   ctx.translate(m.x, m.y);
   ctx.rotate(m.angle);
-  ctx.globalAlpha = 0.84;
+  // Marca o bairro sem parecer gente: a cidade ainda é acalmada por cima.
+  ctx.globalAlpha = 0.5;
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(
     sheet,

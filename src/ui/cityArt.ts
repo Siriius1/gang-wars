@@ -11,6 +11,7 @@
 
 import type { Light } from "./atmosphere";
 import { loadBitmap } from "./bitmap";
+import { calmArea, CALM_BUILDING, CALM_GROUND } from "./calm";
 import { drawMural, loadMurals, placeMurals, type Mural } from "./graffiti";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
@@ -217,7 +218,7 @@ function drawCityLife(
 ): void {
   if (zoom < LIFE_ZOOM) return;
   const margin = 120;
-  const lamp = glowSprite("rgba(255,196,120,0.22)");
+  const lamp = glowSprite("rgba(255,196,120,0.1)");
   crossings.forEach((c, i) => {
     if (
       c.right < bounds.left - margin ||
@@ -294,7 +295,7 @@ function drawShopLights(
       continue;
     const warm = b.id % 3 === 0 ? "255,120,190" : "255,186,96";
     const beat = Math.sin(seconds * (2 + (b.id % 5) * 0.4) + b.id);
-    ctx.globalAlpha = 0.3 + 0.05 * beat;
+    ctx.globalAlpha = 0.14 + 0.03 * beat;
     ctx.drawImage(softBall(warm), b.x - 10, y - 34, b.w + 20, 74);
   }
   ctx.restore();
@@ -406,14 +407,14 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
       const x = b.x + b.w / 2;
       const rgb = b.id % 3 === 0 ? "255,140,200" : "255,196,120";
       return [
-        { x, y: b.y + b.h, rx: b.w * 0.62, ry: 84, rgb, force: 0.8 },
+        { x, y: b.y + b.h, rx: b.w * 0.62, ry: 84, rgb, force: 0.55 },
         {
           x,
           y: b.y + b.h / 2,
           rx: b.w * 0.72,
           ry: b.h * 0.72,
           rgb: "255,214,170",
-          force: 0.34,
+          force: 0.22,
         },
       ];
     }),
@@ -716,6 +717,7 @@ function paint(
     if (img) ctx.drawImage(img, b.x, b.y, b.w, b.h);
     else drawBuilding(ctx, b, scale);
   }
+  calmCity(ctx, scene, area, visible);
   // Sombras dos enfeites por último: algumas caem no terraço dos prédios.
   for (const p of scene.props) {
     if (
@@ -740,6 +742,32 @@ function paint(
   ctx.strokeStyle = "rgba(255,255,255,0.25)";
   ctx.lineWidth = 2;
   ctx.stroke(octagonPath(map, 4));
+}
+
+/**
+ * Abaixa a cor e o contraste da cidade pintada. O fliperama fica de fora: é o
+ * alvo do meio do mapa e precisa chamar atenção.
+ */
+function calmCity(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  area: Bounds,
+  buildings: readonly Building[],
+): void {
+  const mark = scene.city.landmark;
+  const ground = new Path2D();
+  ground.rect(
+    area.left,
+    area.top,
+    area.right - area.left,
+    area.bottom - area.top,
+  );
+  // No "evenodd", o segundo retângulo vira um buraco no primeiro.
+  if (mark) ground.rect(mark.x, mark.y, mark.w, mark.h);
+  calmArea(ctx, ground, CALM_GROUND);
+  const roofs = new Path2D();
+  for (const b of buildings) if (b !== mark) roofs.rect(b.x, b.y, b.w, b.h);
+  calmArea(ctx, roofs, CALM_BUILDING);
 }
 
 // ------------------------------------------------------------------- água

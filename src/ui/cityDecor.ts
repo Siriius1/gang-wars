@@ -8,6 +8,7 @@
 
 import type { Light } from "./atmosphere";
 import { loadBitmap } from "./bitmap";
+import { calmPiece, CALM_PROP } from "./calm";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import type { Octagon } from "../sim/map";
 import { createRandom, type Random } from "../sim/random";
@@ -142,6 +143,8 @@ function cutPieces(image: ImageBitmap): void {
         canvas.width,
         canvas.height,
       );
+      // As menores saem da maior, já calma.
+      if (k === 0) calmPiece(canvas, CALM_PROP);
       levels.push(canvas);
       source = canvas;
       sx = sy = 0;
@@ -358,7 +361,7 @@ export function placeProps(city: City, plazas: readonly Rect[]): Prop[] {
   for (let y = 0; y < city.cols; y++) {
     for (let x = 0; x < city.cols; x++) {
       if (city.tiles[y * city.cols + x] !== TILE.park) continue;
-      if (inFullPark(x * t, y * t) || random.next() < 0.45) continue;
+      if (inFullPark(x * t, y * t) || random.next() < 0.7) continue;
       const kinds = ["green", "green", "sakura", "maple"] as const;
       add(
         kinds[Math.floor(random.next() * kinds.length)]!,
@@ -382,13 +385,15 @@ type Add = (
   flip?: boolean,
 ) => void;
 
-/** Nas avenidas largas, árvore e poste se revezam na beira da calçada. */
+/**
+ * Nas avenidas largas, árvore e poste se revezam na beira da calçada, com
+ * uma vaga vazia entre eles. Perto dos cruzamentos não vai nada: é onde as
+ * gangues se encontram, e a briga precisa aparecer.
+ */
 function streetProps(city: City, random: Random, add: Add): void {
   const t = city.tile;
   const runs = roadRuns();
   const inRun = new Set<number>();
-  const others: PieceName[] = ["sakura", "green", "maple"];
-  const mixed = (): PieceName => others[Math.floor(random.next() * 3)]!;
   for (const [a, b] of runs) for (let i = a; i <= b; i++) inRun.add(i);
   for (const [r, [a, b]] of runs.entries()) {
     if (b - a < 1) continue;
@@ -396,7 +401,7 @@ function streetProps(city: City, random: Random, add: Add): void {
     const kind: PieceName = b - a >= 3 ? "sakura" : r % 2 ? "maple" : "green";
     for (const vertical of [true, false]) {
       for (let i = 0; i < city.cols; i++) {
-        if (inRun.has(i)) continue;
+        if (inRun.has(i) || inRun.has(i - 1) || inRun.has(i + 1)) continue;
         for (const side of [a * t + 8, (b + 1) * t - 8]) {
           const along = i * t + t / 2;
           const x = vertical ? side : along;
@@ -404,10 +409,10 @@ function streetProps(city: City, random: Random, add: Add): void {
           const tile =
             city.tiles[Math.floor(y / t) * city.cols + Math.floor(x / t)];
           if (tile !== TILE.road) continue;
-          // A maioria é da árvore da avenida; o resto varia.
-          const tree = random.next() < 0.62 ? kind : mixed();
-          if (i % 2) add(tree, x, y + 6, 0.8 + random.next() * 0.12);
-          else add("lamp", x, y + 5, 1, false);
+          // Os dois lados da rua se alternam, para nada ficar em par.
+          const turn = (i + (side > a * t + 8 ? 1 : 0)) % 3;
+          if (turn === 0) add(kind, x, y + 6, 0.8 + random.next() * 0.12);
+          else if (turn === 1) add("lamp", x, y + 5, 1, false);
         }
       }
     }
@@ -435,12 +440,12 @@ function parkProps(p: Rect, i: number, random: Random, add: Add): void {
   // Fileiras nos quatro cantos do gramado, longe do caminho em cruz.
   for (const sx of [-1, 1]) {
     for (const sy of [-1, 1]) {
-      for (let k = 0; k < 5; k++) {
-        const far = 0.24 + (k % 3) * 0.095;
+      for (let k = 0; k < 3; k++) {
+        const far = 0.26 + (k % 2) * 0.15;
         const x = cx + sx * p.w * far + (random.next() - 0.5) * 22;
         const y =
           cy +
-          sy * p.h * (0.2 + Math.floor(k / 3) * 0.17 + random.next() * 0.05) +
+          sy * p.h * (0.2 + Math.floor(k / 2) * 0.17 + random.next() * 0.05) +
           26;
         add(palette[Math.floor(random.next() * palette.length)]!, x, y);
       }
@@ -464,10 +469,7 @@ function squareProps(p: Rect, add: Add): void {
         cy + sy * (p.h / 2 - d) + (sy < 0 ? 34 : 14);
       add("bentSakura", x(150), y(150), 1.35, flip);
       add("sakura", x(74), y(196), 1.1, flip);
-      add("sakura", x(200), y(74), 1.1, flip);
       add("flowers", x(150), y(210), 1.05, flip);
-      add("flowers", x(222), y(150), 0.95, !flip);
-      add("bench", x(300), y(120), 1, flip);
       add("bench", x(120), y(300), 1, flip);
       add("stoneLantern", cx + sx * 128, y(40), 1.1, flip);
       add("stoneLantern", x(40), cy + sy * 128 + 20, 1.1, flip);
@@ -481,7 +483,7 @@ function shopProps(b: Building, random: Random, add: Add): void {
   const slots = Math.max(1, Math.floor(b.w / 100));
   for (let k = 0; k < slots; k++) {
     // Uma vaga por pedaço de fachada, longe da porta do meio.
-    if (random.next() < 0.3) continue;
+    if (random.next() < 0.65) continue;
     const x = b.x + (k + (random.next() < 0.5 ? 0.16 : 0.84)) * (b.w / slots);
     const roll = random.next();
     if (roll < 0.36) add("vending", x, y, 0.95, false);
@@ -532,10 +534,10 @@ export function propBox(p: Prop): { half: number; height: number } {
 /** Luz dos postes, lanternas e máquinas, somada à cena. */
 const LIGHTS: Partial<Record<PieceName, [string, number, number, number]>> = {
   // cor, altura (fração), raio e força
-  lamp: ["255,214,140", 0.86, 30, 0.55],
-  lanterns: ["255,110,70", 0.5, 26, 0.5],
-  stoneLantern: ["255,200,100", 0.58, 20, 0.55],
-  vending: ["150,225,255", 0.55, 20, 0.4],
+  lamp: ["255,214,140", 0.86, 22, 0.34],
+  lanterns: ["255,110,70", 0.5, 20, 0.3],
+  stoneLantern: ["255,200,100", 0.58, 16, 0.32],
+  vending: ["150,225,255", 0.55, 16, 0.22],
 };
 
 /** As luzes dos enfeites para o mapa de luz da noite (atmosphere.ts). */
@@ -554,7 +556,7 @@ export function propGlows(props: readonly Prop[]): Light[] {
       rx: lamp ? 128 : radius * 2.8,
       ry: lamp ? 96 : radius * 2.4,
       rgb,
-      force: lamp ? 0.85 : 0.75,
+      force: lamp ? 0.62 : 0.5,
     });
   }
   return glows;
@@ -586,7 +588,7 @@ export function drawPropLights(
     );
     if (p.piece !== "lamp") continue;
     // A poça de luz do poste no chão.
-    ctx.globalAlpha = 0.2 * fail;
+    ctx.globalAlpha = 0.1 * fail;
     ctx.drawImage(softBall(rgb), p.x - 60, p.y - 30, 120, 62);
   }
   ctx.restore();
@@ -603,11 +605,11 @@ export function drawPetals(
     if (!color) continue;
     const h = HEIGHT[p.piece] * p.size;
     ctx.fillStyle = color;
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 2; k++) {
       const cycle = 5 + k * 0.8;
       const u = (seconds / cycle + p.phase + k * 0.29) % 1;
       const drift = Math.sin(seconds * 1.4 + k * 2 + p.phase) * 7;
-      const x = p.x - h * 0.4 + k * h * 0.24 + u * 46 + drift;
+      const x = p.x - h * 0.4 + k * h * 0.48 + u * 46 + drift;
       const y = p.y - h * (0.75 - 0.1 * k) * (1 - u) + 6 * u;
       const spin = seconds * 2.4 + k * 2 + p.phase;
       ctx.globalAlpha = Math.min(1, 6 * u, 4 * (1 - u)) * p.alpha;
