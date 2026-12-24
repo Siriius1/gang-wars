@@ -17,6 +17,7 @@ import type { Camera, View } from "./camera";
 import type { Scene } from "./cinema";
 import { Effects } from "./effects";
 import type { Strings } from "./i18n";
+import { noLooks } from "./looks";
 import type { Frame } from "./renderer";
 
 const STORM: Weather = { sky: [96, 104, 168], lamps: 1, rain: 1, flash: 0.6 };
@@ -64,6 +65,7 @@ export function createRehearsal(
       alpha: 0.5,
       animations,
       effects,
+      looks: noLooks(),
       player: "green",
       text,
       selected: new Set([...world.units.keys()].slice(0, 4)),
@@ -118,7 +120,7 @@ function script(
     world.events = events;
     effects.addFromEvents(world, animations.tick);
   };
-  const gear = { attack: 3, defense: 3, speed: 2 };
+  const gear = { attack: 3, defense: 3, speed: 2, look: "none" as const };
   const fighter = (gang: GangId): { gang: GangId; gear: typeof gear } => ({
     gang,
     gear,

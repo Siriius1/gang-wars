@@ -14,7 +14,7 @@ Cada boneco derrubado rende moedas (1 por verde, 2 por cinza, 3 por roxo, 4 por 
 
 No modo **às escuras**, ninguém vê o mapa, só o que está perto dos próprios bonecos, e isso vale também para o computador.
 
-Nunca jogou? O menu tem um **tutorial** de uns 3 minutos, jogando. As **conquistas** e os recordes ficam guardados no próprio navegador, sem conta.
+Nunca jogou? O menu tem um **tutorial** de uns 3 minutos, jogando. As **conquistas** e os recordes ficam guardados no próprio navegador, sem conta. Quem joga bastante libera **visuais** para cada gangue: uma faixa, uma máscara e um elmo lendário, só de aparência.
 
 Projeto de estudo e portfólio de **Leo** ([@Siriius1](https://github.com/Siriius1)). Roda inteiro no navegador, sem servidor e sem serviços pagos.
 

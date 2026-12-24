@@ -11,16 +11,21 @@
 import type { GangId } from "../sim/types";
 import grayArt from "./assets/fighters/gray.webp";
 import grayTurnArt from "./assets/fighters/gray-turn.webp";
+import grayLooksArt from "./assets/fighters/gray-looks.webp";
 import greenArt from "./assets/fighters/green.webp";
 import greenTurnArt from "./assets/fighters/green-turn.webp";
+import greenLooksArt from "./assets/fighters/green-looks.webp";
 import handsArt from "./assets/fighters/hands.webp";
 import jacketsArt from "./assets/fighters/jackets.webp";
 import jacketsTurnArt from "./assets/fighters/jackets-turn.webp";
 import purpleArt from "./assets/fighters/purple.webp";
 import purpleTurnArt from "./assets/fighters/purple-turn.webp";
+import purpleLooksArt from "./assets/fighters/purple-looks.webp";
 import redArt from "./assets/fighters/red.webp";
+import redLooksArt from "./assets/fighters/red-looks.webp";
 import redTurnArt from "./assets/fighters/red-turn.webp";
 import type { Gear } from "./gear";
+import type { EarnedLook, LookId } from "./looks";
 import { GANG_STYLE } from "./palette";
 import { drawGround } from "./sprites";
 import { viewAt, viewOf, VIEWS, type View } from "./heading";
@@ -61,11 +66,19 @@ const SHEETS: Record<SheetName, { url: string; width: number }> = {
   jacketsTurn: { url: jacketsTurnArt, width: 1536 },
 };
 
+/** As cabeças com visual: 5 vistas por linha, uma linha por visual. */
+const LOOK_URLS: Record<GangId, string> = {
+  green: greenLooksArt,
+  gray: grayLooksArt,
+  purple: purpleLooksArt,
+  red: redLooksArt,
+};
+
 type XY = readonly [x: number, y: number];
 
 /** Uma peça: onde está na folha, onde ela prende e para onde aponta. */
 type Piece = {
-  sheet: SheetName | "gang" | "turn";
+  sheet: SheetName | "gang" | "turn" | "looks";
   /** x, y, largura e altura na folha. */
   rect: readonly [number, number, number, number];
   /** O ponto que prende na articulação de cima. */
@@ -219,6 +232,24 @@ const HEADS: readonly Piece[] = [
   HEAD_FRONT,
 ];
 
+/** A coluna de cada vista de HEADS na folha de visuais. */
+const LOOK_COLUMNS = [4, 3, 3, 2, 2, 1, 1, 1, 0];
+const LOOK_W = 1536;
+const LOOK_CELL = { w: 307, h: 341 };
+
+/** A mesma cabeça, com o visual. Todas prendem no mesmo ponto da célula. */
+function lookHead(look: EarnedLook, view: number): Piece {
+  const column = LOOK_COLUMNS[view + VIEWS] ?? 2;
+  const x = column * LOOK_CELL.w;
+  const y = { band: 0, mask: 1, legend: 2 }[look] * LOOK_CELL.h;
+  return {
+    sheet: "looks",
+    rect: [x, y, LOOK_CELL.w, LOOK_CELL.h],
+    pivot: [x + 154, y + 290],
+    scale: 1.3,
+  };
+}
+
 /** Jaquetas, por nível de defesa: tronco, manga de cima e antebraço. */
 const JACKETS: readonly { torso: Piece; upperArm: Piece; forearm: Piece }[] = [
   {
@@ -367,23 +398,43 @@ let loading: Promise<void> | null = null;
 export function loadFighters(): Promise<void> {
   loading ??= Promise.all(
     (Object.keys(SHEETS) as SheetName[]).map(async (name) => {
-      const image = new Image();
-      // Evento de carga, e não decode(): numa aba escondida, o decode() espera.
-      const loaded = await new Promise<boolean>((done) => {
-        image.onload = () => done(true);
-        image.onerror = () => done(false);
-        image.src = SHEETS[name].url;
-      });
-      if (!loaded) return;
-      const levels = halves(image);
+      const levels = await loadLevels(SHEETS[name].url);
       if (levels.length) sheets.set(name, { levels, dark: levels.map(dimmed) });
     }),
   ).then(() => undefined);
   return loading;
 }
 
+async function loadLevels(url: string): Promise<HTMLCanvasElement[]> {
+  const image = new Image();
+  // Evento de carga, e não decode(): numa aba escondida, o decode() espera.
+  const loaded = await new Promise<boolean>((done) => {
+    image.onload = () => done(true);
+    image.onerror = () => done(false);
+    image.src = url;
+  });
+  return loaded ? halves(image) : [];
+}
+
 export function fightersReady(): boolean {
   return sheets.size === Object.keys(SHEETS).length;
+}
+
+/** As cabeças com os visuais ganhos, por gangue; null enquanto carrega. */
+const lookSheets = new Map<GangId, HTMLCanvasElement[] | null>();
+
+/**
+ * O visual que já dá para desenhar. A folha de cada gangue só é baixada
+ * quando alguém usa um visual dela: quem não tem nenhum não paga por eles.
+ */
+function readyLook(gang: GangId, look: LookId): LookId {
+  if (look === "none") return look;
+  const levels = lookSheets.get(gang);
+  if (levels === undefined) {
+    lookSheets.set(gang, null);
+    void loadLevels(LOOK_URLS[gang]).then((made) => lookSheets.set(gang, made));
+  }
+  return levels?.length ? look : "none";
 }
 
 function canvasOf(
@@ -438,7 +489,10 @@ function turnArt(
   view: View,
 ): TurnPieces & { torsoSize: XY; pelvisSize: XY } {
   const { index } = view;
-  const head = HEADS[index + VIEWS] ?? BODY.head;
+  const head =
+    gear.look === "none"
+      ? (HEADS[index + VIEWS] ?? BODY.head)
+      : lookHead(gear.look, index);
   const jacket = JACKETS[gear.defense - 1];
   if (index > -2 && index < 2)
     return {
@@ -555,6 +609,30 @@ function groundOf(pose: Pose): number {
   return lowest;
 }
 
+/** Os tamanhos da folha de uma peça, e a largura em que ela foi medida. */
+function sheetOf(
+  piece: Piece,
+  gang: GangId,
+  far: boolean,
+): { levels: HTMLCanvasElement[]; width: number } | null {
+  if (piece.sheet === "looks") {
+    const levels = lookSheets.get(gang);
+    return levels?.length ? { levels, width: LOOK_W } : null;
+  }
+  const name: SheetName =
+    piece.sheet === "gang"
+      ? gang
+      : piece.sheet === "turn"
+        ? `${gang}Turn`
+        : piece.sheet;
+  const sheet = sheets.get(name);
+  if (!sheet) return null;
+  return {
+    levels: far ? sheet.dark : sheet.levels,
+    width: SHEETS[name].width,
+  };
+}
+
 /** A vista de lado, a da arte original. */
 const SIDE = viewAt(0);
 
@@ -657,18 +735,12 @@ function assemble(
     // Giro da peça dentro dela mesma, antes de esticar (ossos).
     own = 0,
   ): void => {
-    const name: SheetName =
-      piece.sheet === "gang"
-        ? gang
-        : piece.sheet === "turn"
-          ? `${gang}Turn`
-          : piece.sheet;
-    const sheet = sheets.get(name);
-    if (!sheet) return;
+    const found = sheetOf(piece, gang, far);
+    if (!found) return;
+    const { levels, width } = found;
     const [x, y, w, h] = piece.rect;
     const { scale } = piece;
-    const levels = far ? sheet.dark : sheet.levels;
-    const full = levels[0]!.width / SHEETS[name].width;
+    const full = levels[0]!.width / width;
     // Quanto a folha cheia seria reduzida: pega a menor que ainda sobra.
     let level = 0;
     let ratio = (scale * pixels) / full;
@@ -677,7 +749,7 @@ function assemble(
       level++;
     }
     const source = levels[level]!;
-    const k = source.width / SHEETS[name].width;
+    const k = source.width / width;
     ctx.save();
     ctx.translate(at.x, at.y);
     ctx.rotate(rotation);
@@ -833,7 +905,14 @@ export function drawPose(
   ctx.translate((pose.dx * height) / k, -((pose.dy * height) / k));
   const smoothing = ctx.imageSmoothingQuality;
   ctx.imageSmoothingQuality = "high";
-  const skeleton = assemble(ctx, gang, gear, pose, k * pixelsPerUnit);
+  const look = readyLook(gang, gear.look);
+  const skeleton = assemble(
+    ctx,
+    gang,
+    { ...gear, look },
+    pose,
+    k * pixelsPerUnit,
+  );
   after?.(skeleton);
   ctx.imageSmoothingQuality = smoothing;
   ctx.restore();
@@ -952,7 +1031,7 @@ let draws = 0;
 let scratch: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
 
 function wardrobeOf(gang: GangId, gear: Gear, tier: number): Wardrobe {
-  const key = `${gang}${gear.attack}${gear.defense}${gear.speed}:${tier}`;
+  const key = `${gang}${gear.attack}${gear.defense}${gear.speed}${gear.look}:${tier}`;
   let wardrobe = wardrobes.get(key);
   if (!wardrobe) {
     wardrobe = {
@@ -1091,7 +1170,7 @@ export function drawFighter(
   x: number,
   y: number,
   gang: GangId,
-  gear: Gear,
+  dressed: Gear,
   move: Move,
   t: number,
   heading: number,
@@ -1100,6 +1179,8 @@ export function drawFighter(
 ): void {
   const tier =
     TIERS.find((v) => v >= pixels * 0.95) ?? TIERS[TIERS.length - 1]!;
+  const look = readyLook(gang, dressed.look);
+  const gear = look === dressed.look ? dressed : { ...dressed, look };
   const wardrobe = wardrobeOf(gang, gear, tier);
   // Caído, é sempre de lado: o corpo estirado não tem frente nem costas.
   const { view, mirrored } =

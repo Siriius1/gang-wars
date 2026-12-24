@@ -6,6 +6,7 @@ import type { Difficulty, UpgradeId } from "../sim/config";
 import type { GangId } from "../sim/types";
 
 import type { LessonId } from "./lessons";
+import type { EarnedLook, LookId } from "./looks";
 import type { GOALS, TrophyId } from "./records";
 
 export type Lang = "pt" | "en";
@@ -140,6 +141,14 @@ export type Strings = {
     TrophyId,
     { name: string; how: (goals: typeof GOALS) => string }
   >;
+  // Visuais ganhos
+  looksTitle: string;
+  lookUnlocked: string;
+  lookWear: string;
+  lookWearing: string;
+  lookPlain: string;
+  lookNames: Record<GangId, Record<LookId, string>>;
+  lookHow: Record<EarnedLook, (goal: number, gang: string) => string>;
   close: string;
   factWins: string;
   factStreak: string;
@@ -363,6 +372,42 @@ export const STRINGS: Record<Lang, Strings> = {
         how: () => "Compre o ataque e a defesa completos",
       },
     },
+    looksTitle: "Visuais",
+    lookUnlocked: "Visual liberado",
+    lookWear: "Usar",
+    lookWearing: "Usando",
+    lookPlain: "O de sempre",
+    lookNames: {
+      green: {
+        none: "Cria da rua",
+        band: "Faixa da Serpente",
+        mask: "Presas de Veneno",
+        legend: "Dragão de Jade",
+      },
+      gray: {
+        none: "Cria da rua",
+        band: "Faixa da Alcateia",
+        mask: "Mandíbula de Aço",
+        legend: "Lobo do Inverno",
+      },
+      purple: {
+        none: "Cria da rua",
+        band: "Faixa do Ringue",
+        mask: "Fúria do Touro",
+        legend: "Touro de Neon",
+      },
+      red: {
+        none: "Cria da rua",
+        band: "Faixa da Brasa",
+        mask: "Máscara da Forja",
+        legend: "Rei do Incêndio",
+      },
+    },
+    lookHow: {
+      band: (n) => `Jogue ${n} partidas até o fim`,
+      mask: (n, gang) => `Vença ${n} partidas com a ${gang}`,
+      legend: (n, gang) => `Vença ${n} partidas no Difícil com a ${gang}`,
+    },
     close: "Fechar",
     factWins: "Vitórias",
     factStreak: "Maior sequência",
@@ -579,6 +624,42 @@ export const STRINGS: Record<Lang, Strings> = {
         name: "Dressed to win",
         how: () => "Buy full attack and defense",
       },
+    },
+    looksTitle: "Looks",
+    lookUnlocked: "Look unlocked",
+    lookWear: "Wear",
+    lookWearing: "Wearing",
+    lookPlain: "The usual",
+    lookNames: {
+      green: {
+        none: "Street kid",
+        band: "Serpent Band",
+        mask: "Venom Fangs",
+        legend: "Jade Dragon",
+      },
+      gray: {
+        none: "Street kid",
+        band: "Pack Band",
+        mask: "Steel Jaw",
+        legend: "Winter Wolf",
+      },
+      purple: {
+        none: "Street kid",
+        band: "Ring Band",
+        mask: "Bull Fury",
+        legend: "Neon Bull",
+      },
+      red: {
+        none: "Street kid",
+        band: "Ember Band",
+        mask: "Forge Mask",
+        legend: "Blaze King",
+      },
+    },
+    lookHow: {
+      band: (n) => `Play ${n} matches to the end`,
+      mask: (n, gang) => `Win ${n} matches as ${gang}`,
+      legend: (n, gang) => `Win ${n} matches on Hard as ${gang}`,
     },
     close: "Close",
     factWins: "Wins",

@@ -5,6 +5,7 @@ import { GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import { drawPose, movePose } from "./fighter";
 import { NO_GEAR } from "./gear";
+import type { LookId } from "./looks";
 
 export type Mood = "idle" | "fight" | "cheer";
 
@@ -17,6 +18,9 @@ export function portrait(
   mood: Mood,
   width = 128,
   height = 132,
+  look: LookId = "none",
+  /** Só da cintura para cima, maior: para mostrar o que está na cabeça. */
+  bust = false,
 ): HTMLCanvasElement {
   const dpr = Math.max(1, window.devicePixelRatio || 1);
   const canvas = document.createElement("canvas");
@@ -27,6 +31,7 @@ export function portrait(
   canvas.style.height = `${height}px`;
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
+  const gear = { ...NO_GEAR, look };
   const paint = (now: number): void => {
     const time = now / 1000 + GANG_IDS.indexOf(gang) * 0.6;
     const beat = (time % 1.1) / 0.5;
@@ -43,8 +48,10 @@ export function portrait(
             : movePose("guard", time / 0.8);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
-    const tall = mood === "cheer" ? height * 0.72 : height - 22;
-    drawPose(ctx, width / 2, height - 8, gang, NO_GEAR, pose, 1, tall, dpr);
+    const tall =
+      (mood === "cheer" ? height * 0.72 : height - 22) * (bust ? 2.3 : 1);
+    const feet = bust ? height * 0.2 + tall : height - 8;
+    drawPose(ctx, width / 2, feet, gang, gear, pose, 1, tall, dpr);
   };
   paint(0);
   const tick = (now: number): void => {

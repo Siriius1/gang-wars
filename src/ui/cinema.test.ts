@@ -1,3 +1,4 @@
+import { noLooks } from "./looks";
 import { describe, expect, it } from "vitest";
 import { attack } from "../sim/commands";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
@@ -48,7 +49,7 @@ function lastPunch(): World {
 }
 
 function finisher(): Finisher {
-  const scene = sceneFor(lastPunch(), "red");
+  const scene = sceneFor(lastPunch(), "red", noLooks());
   if (scene?.kind !== "finisher") throw new Error("sem cena");
   return scene;
 }
@@ -67,28 +68,28 @@ describe("quando há cena", () => {
     const death = world.events.find((e) => e.kind === "unitDied");
     if (death?.kind !== "unitDied") throw new Error("ninguém caiu");
     world.events = world.events.filter((e) => e.kind !== "punch");
-    expect(sceneFor(world, "red")).toBeNull();
+    expect(sceneFor(world, "red", noLooks())).toBeNull();
     world.events.push({ kind: "arrow", from: "red", targetId: death.id });
-    expect(sceneFor(world, "red")?.kind).toBe("finisher");
+    expect(sceneFor(world, "red", noLooks())?.kind).toBe("finisher");
     for (const unit of world.units.values()) unit.x += 900;
-    expect(sceneFor(world, "red")).toBeNull();
+    expect(sceneFor(world, "red", noLooks())).toBeNull();
   });
 
   it("briga alheia não interrompe o jogador, mas quem assiste vê", () => {
     const world = lastPunch();
-    expect(sceneFor(world, "purple")).toBeNull();
-    expect(sceneFor(world, "green")).not.toBeNull();
-    expect(sceneFor(world, null)).not.toBeNull();
+    expect(sceneFor(world, "purple", noLooks())).toBeNull();
+    expect(sceneFor(world, "green", noLooks())).not.toBeNull();
+    expect(sceneFor(world, null, noLooks())).not.toBeNull();
   });
 
   it("a base do jogador caindo vira cena; um passo comum, não", () => {
     const world = emptyStreet();
     addUnit(world, "purple", world.map.center, world.map.center);
     step(world);
-    expect(sceneFor(world, "purple")).toBeNull();
+    expect(sceneFor(world, "purple", noLooks())).toBeNull();
     world.bases.purple.hp = 0;
     step(world);
-    const scene = sceneFor(world, "purple");
+    const scene = sceneFor(world, "purple", noLooks());
     expect(scene).toMatchObject({ kind: "downfall", eliminated: false });
   });
 
@@ -102,7 +103,7 @@ describe("quando há cena", () => {
       world.tick = world.config.pressure.startSeconds * STEPS_PER_SECOND;
       step(world);
       expect(purple.destroyed).toBe(true);
-      expect(sceneFor(world, "red") !== null).toBe(punched);
+      expect(sceneFor(world, "red", noLooks()) !== null).toBe(punched);
     }
   });
 });

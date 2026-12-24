@@ -14,6 +14,7 @@ import {
   saveRecords,
   type TrophyId,
 } from "./records";
+import { newLooks, noLooks, wornLook, type NewLook } from "./looks";
 import { createToasts } from "./trophies";
 import { createScreens, type EndInfo } from "./menu";
 import { createRehearsal } from "./rehearsal";
@@ -76,6 +77,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
   const toasts = createToasts(() => sound.ui("trophy"));
   /** As que saíram nesta partida, para a tela de fim. */
   let earned: TrophyId[] = [];
+  /** Os visuais que esta partida liberou para a gangue do jogador. */
+  let dressed: NewLook[] = [];
   /** Se o resultado desta partida já entrou nos recordes. */
   let counted = false;
 
@@ -95,7 +98,11 @@ export function startApp(canvas: HTMLCanvasElement): void {
     const feats = match?.feats();
     if (!feats || counted) return;
     counted = true;
-    records = { ...records, totals: addMatch(records.totals, feats) };
+    const totals = addMatch(records.totals, feats);
+    dressed = newLooks(records.totals, totals).filter(
+      ({ gang }) => gang === feats.gang,
+    );
+    records = { ...records, totals };
     saveRecords(storage, records);
     award();
   };
@@ -117,6 +124,13 @@ export function startApp(canvas: HTMLCanvasElement): void {
       player: prefs.gang,
       difficulty: prefs.difficulty,
       blackout: prefs.blackout,
+      // Só o jogador usa: o rival de cabeça comum ajuda a achar os seus.
+      looks: {
+        ...noLooks(),
+        ...(mode !== "watch" && {
+          [prefs.gang]: wornLook(records.totals, prefs.looks, prefs.gang),
+        }),
+      },
       text: STRINGS[prefs.lang],
       sound,
       onQuit: openMenu,
@@ -126,6 +140,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     defeatShown = false;
     endShown = false;
     earned = [];
+    dressed = [];
     counted = false;
   };
 
@@ -157,7 +172,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   };
 
   const showEnd = (
-    { world, mode, player, stats, history }: Match,
+    { world, mode, player, looks, stats, history }: Match,
     kind: EndInfo["kind"],
     canKeepWatching: boolean,
   ): void => {
@@ -174,6 +189,8 @@ export function startApp(canvas: HTMLCanvasElement): void {
         history,
         canKeepWatching,
         trophies: earned,
+        winnerLook: world.winner ? looks[world.winner] : "none",
+        looks: dressed,
       },
       STRINGS[prefs.lang],
       {

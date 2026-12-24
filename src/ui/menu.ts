@@ -14,9 +14,17 @@ import type { Prefs } from "./settings";
 import { LOGO_URL } from "./emblems";
 import logoUrl from "./assets/logo.svg";
 import titleUrl from "./assets/title.webp";
+import {
+  LOOK_IDS,
+  lookUnlocked,
+  wornLook,
+  type LookId,
+  type NewLook,
+} from "./looks";
 import { portrait } from "./portrait";
 import { GOALS, TROPHY_IDS, type Records, type TrophyId } from "./records";
 import { medal, trophyBoard } from "./trophies";
+import { lookBoard } from "./wardrobe";
 
 export type MenuHandlers = {
   onChange(prefs: Prefs): void;
@@ -42,6 +50,10 @@ export type EndInfo = {
   canKeepWatching: boolean;
   /** Conquistas que saíram nesta partida. */
   trophies: readonly TrophyId[];
+  /** O visual que o vencedor usou, para o pódio. */
+  winnerLook: LookId;
+  /** Visuais que ela liberou. */
+  looks: readonly NewLook[];
 };
 
 export type EndHandlers = {
@@ -83,6 +95,49 @@ export function createScreens(root: HTMLElement): Screens {
         screens.showMenu(updated, handlers);
       };
 
+      /** Um quadro por cima do menu, com o botão de voltar. */
+      const openBoard = (now: Prefs, title: string, body: Node[]): void => {
+        const close = button(text.close, "primary", () => {
+          screens.showMenu(now, handlers);
+        });
+        const over = screen(
+          el("div", "panel trophies", "", [
+            el("h2", "", title),
+            ...body,
+            el("div", "actions", "", [close]),
+          ]),
+        );
+        over.classList.add("title-screen", "board-screen");
+        over.style.setProperty("--art", `url("${titleUrl}")`);
+        over.style.setProperty("--gang", GANG_STYLE[now.gang].main);
+        show(over, close);
+      };
+      /** O armário. Trocar de gangue aqui troca também a do menu. */
+      const openCloset = (now: Prefs): void => {
+        const pick = (next: Partial<Prefs>): void => {
+          const updated = { ...now, ...next };
+          handlers.onChange(updated);
+          openCloset(updated);
+        };
+        openBoard(now, text.looksTitle, [
+          segmented(
+            text.colGang,
+            GANG_IDS.map((gang) => ({
+              label: text.gangs[gang],
+              active: gang === now.gang,
+              pick: () => pick({ gang }),
+            })),
+          ),
+          lookBoard(
+            now.gang,
+            handlers.records().totals,
+            now.looks,
+            text,
+            (look) => pick({ looks: { ...now.looks, [now.gang]: look } }),
+          ),
+        ]);
+      };
+
       const gangs = el("div", "gangs");
       for (const gang of GANG_IDS) {
         const card = el("button", "gang-card");
@@ -93,7 +148,13 @@ export function createScreens(root: HTMLElement): Screens {
         logo.src = LOGO_URL[gang];
         logo.alt = "";
         card.append(
-          portrait(gang, gang === prefs.gang ? "fight" : "idle", 104, 118),
+          portrait(
+            gang,
+            gang === prefs.gang ? "fight" : "idle",
+            104,
+            118,
+            wornLook(handlers.records().totals, prefs.looks, gang),
+          ),
           el("div", "gang-side", "", [
             el("strong", "", "", [logo, new Text(text.gangs[gang])]),
             stats(gang, text, prefs),
@@ -156,23 +217,28 @@ export function createScreens(root: HTMLElement): Screens {
         `${text.trophiesTitle} ${trophies.length}/${TROPHY_IDS.length}`,
         "secondary",
         () => {
-          const close = button(text.close, "primary", () => {
-            screens.showMenu(prefs, handlers);
-          });
-          const board = el("div", "panel trophies", "", [
-            el("h2", "", text.trophiesTitle),
+          openBoard(prefs, text.trophiesTitle, [
             trophyBoard(handlers.records(), text),
-            el("div", "actions", "", [close]),
           ]);
-          const over = screen(board);
-          over.classList.add("title-screen", "board-screen");
-          over.style.setProperty("--art", `url("${titleUrl}")`);
-          over.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
-          show(over, close);
         },
       );
       shelf.classList.add("trophy-button");
       shelf.prepend(medal("firstWin"));
+
+      const { totals } = handlers.records();
+      const owned = GANG_IDS.flatMap((gang) =>
+        LOOK_IDS.filter((l) => l !== "none" && lookUnlocked(totals, gang, l)),
+      ).length;
+      const closet = button(
+        `${text.looksTitle} ${owned}/${GANG_IDS.length * (LOOK_IDS.length - 1)}`,
+        "secondary",
+        () => openCloset(prefs),
+      );
+      closet.classList.add("trophy-button");
+      const crest = el("img", "gang-card-logo");
+      crest.src = LOGO_URL[prefs.gang];
+      crest.alt = "";
+      closet.prepend(crest);
 
       // Quem nunca jogou vê o convite aceso; depois, vira um botão comum.
       const learn = button(
@@ -185,7 +251,7 @@ export function createScreens(root: HTMLElement): Screens {
 
       const page = el("div", "screen title-screen", "", [
         panel,
-        el("div", "corner", "", [shelf, learn]),
+        el("div", "corner", "", [shelf, closet, learn]),
       ]);
       page.style.setProperty("--art", `url("${titleUrl}")`);
       page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
@@ -224,7 +290,9 @@ export function createScreens(root: HTMLElement): Screens {
             "div",
             "podium",
             "",
-            [96, 132, 96].map((h) => portrait(winner, "cheer", h * 0.95, h)),
+            [96, 132, 96].map((h) =>
+              portrait(winner, "cheer", h * 0.95, h, info.winnerLook),
+            ),
           ),
         );
       }
@@ -267,7 +335,8 @@ export function createScreens(root: HTMLElement): Screens {
           strengthChart(info.history, info.player, text),
         ]),
       );
-      if (info.trophies.length) {
+      // Medalhas e visuais na mesma fileira, para o painel caber na tela.
+      if (info.trophies.length || info.looks.length) {
         const row = el("div", "earned");
         for (const [i, id] of info.trophies.entries()) {
           const badge = medal(id);
@@ -286,6 +355,16 @@ export function createScreens(root: HTMLElement): Screens {
           figure.setAttribute("aria-describedby", tip.id);
           row.append(figure);
         }
+        for (const { gang, look } of info.looks)
+          row.append(
+            el("figure", "new-look", "", [
+              portrait(gang, "idle", 104, 84, look, true),
+              el("figcaption", "", "", [
+                el("span", "toast-kicker", text.lookUnlocked),
+                new Text(text.lookNames[gang][look]),
+              ]),
+            ]),
+          );
         panel.append(row);
       }
 

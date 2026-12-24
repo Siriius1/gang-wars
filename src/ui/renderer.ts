@@ -35,6 +35,7 @@ import { drawFighter, fightersReady } from "./fighter";
 import { settle } from "./heading";
 import { drawFlyingArrow } from "./archer";
 import { gearOf, type Gear } from "./gear";
+import type { Looks } from "./looks";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
 import { logoImage } from "./emblems";
@@ -79,6 +80,8 @@ export type Frame = {
   alpha: number;
   animations: Animations;
   effects: Effects;
+  /** O visual ganho que cada gangue usa. */
+  looks: Looks;
   /** Gangue do jogador, ou null quando ele só assiste (?watch). */
   player: GangId | null;
   text: Strings;
@@ -437,7 +440,8 @@ function drawActors(
 
   const pixels = camera.zoom * frame.dpr;
   const gears = {} as Record<GangId, Gear>;
-  for (const gang of GANG_IDS) gears[gang] = gearOf(world.upgrades[gang]);
+  for (const gang of GANG_IDS)
+    gears[gang] = gearOf(world.upgrades[gang], frame.looks[gang]);
   const size = world.config.base.size;
   if (detailed) drawUnderfoot(ctx, items, animations, gears, pixels > 0.6);
   for (const item of items) {

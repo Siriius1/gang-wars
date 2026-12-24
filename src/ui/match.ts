@@ -31,6 +31,7 @@ import { Groups, middleOf } from "./groups";
 import { Historian, type MatchHistory } from "./history";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
+import type { Looks } from "./looks";
 import { createShop, type Shop } from "./shop";
 import { minimapToWorld } from "./minimap";
 import {
@@ -59,6 +60,8 @@ export type MatchOptions = {
   player: GangId;
   difficulty: Difficulty;
   blackout: boolean;
+  /** O visual ganho que cada gangue usa (só aparência). */
+  looks: Looks;
   text: Strings;
   sound: Sound;
   /** O botão de sair do tutorial. */
@@ -75,6 +78,7 @@ export type Match = {
   readonly world: World;
   readonly mode: MatchMode;
   readonly player: GangId;
+  readonly looks: Looks;
   readonly stats: MatchStats;
   /** A força das gangues ao longo da partida, para o gráfico do fim. */
   readonly history: MatchHistory;
@@ -95,7 +99,7 @@ export function createMatch(
   draw: (frame: Frame) => void,
   options: MatchOptions,
 ): Match {
-  const { mode, player, text, sound } = options;
+  const { mode, player, text, sound, looks } = options;
   const world = createWorld(
     options.seed,
     mode === "learn"
@@ -109,7 +113,7 @@ export function createMatch(
     (gang) => mode !== "learn" && gang !== humanGang,
   ).map((gang) => createAi(world, gang, options.difficulty, humanGang));
   const animations = new Animations();
-  const effects = new Effects();
+  const effects = new Effects(looks);
   const stats: MatchStats = { born: zeros(), lost: zeros() };
   const historian = new Historian();
   historian.note(world);
@@ -166,7 +170,7 @@ export function createMatch(
   // A loja é só de quem joga.
   const shop: Shop | null =
     mode !== "watch"
-      ? createShop(world, player, text, () => sound.ui("buy"))
+      ? createShop(world, player, looks[player], text, () => sound.ui("buy"))
       : null;
 
   // Aviso de base atacada: só para quem tem base para defender.
@@ -275,7 +279,7 @@ export function createMatch(
   const openScene = (): void => {
     // Uma cena por vez, e nenhuma com a aba escondida: ninguém veria.
     if (cinema.active || document.hidden || calm.matches) return;
-    const scene = sceneFor(world, humanGang);
+    const scene = sceneFor(world, humanGang, looks);
     if (!scene) return;
     cinema.start(scene, camera);
     staged = scene;
@@ -312,6 +316,7 @@ export function createMatch(
     world,
     mode,
     player,
+    looks,
     stats,
     history: historian.history,
 
@@ -455,6 +460,7 @@ export function createMatch(
         alpha,
         animations,
         effects,
+        looks,
         player: humanGang,
         text,
         selected,

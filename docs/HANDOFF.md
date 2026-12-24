@@ -96,6 +96,13 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez), mais as correções do Sirius (#26) e o aviso de ataque com o gráfico do fim (#27).
 
+Visuais por conquista, branch `feat/trophy-looks` (ideia do Leo: prêmio para quem joga muito, no tema de cada gangue; só tela, nada muda no motor):
+
+- **Três por gangue** (`looks.ts`): a faixa sai com 15 partidas jogadas até o fim, com qualquer gangue; a máscara, com 5 vitórias da gangue; o lendário, com 3 vitórias dela no Difícil. São só aparência, então o equilíbrio não muda. As vitórias no Difícil passaram a ser contadas aqui; as de antes não têm como ser recuperadas.
+- **Na cabeça**, porque é a parte do corpo que a loja não veste. Descartadas capa e bandeira: com 150 bonecos, voltariam a poluir o mapa.
+- **Arte** (`assets/fighters/*-looks.webp`): 3 linhas (visuais) por 5 colunas (vistas), feitas em cima das cabeças que já existiam, no mesmo lugar, então todas prendem no pescoço pelo mesmo ponto. Cada folha só é baixada quando alguém usa um visual daquela gangue.
+- **Armário** (`wardrobe.ts`): botão Visuais no menu. O que falta aparece apagado, com a conta de quanto falta. Só o jogador usa; os rivais ficam de cabeça comum.
+
 Mapa mais limpo, branch `feat/calmer-map` (um amigo do Leo testou e achou o mapa poluído e o som da ordem repetitivo):
 
 - **Hierarquia** (`src/ui/calm.ts`): o cenário tem menos cor e contraste que os bonecos, as bases e o fliperama. A arte é acalmada uma vez, ao entrar no cache; não custa nada por quadro. Arte nova de cenário passa por ali sozinha; para mais ou menos cor, mexa nas constantes `CALM_*`.

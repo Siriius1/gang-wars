@@ -6,6 +6,7 @@
 import { STEPS_PER_SECOND } from "../sim/world";
 import { archerFeet } from "./baseArt";
 import { gearOf, type Gear } from "./gear";
+import { noLooks, type Looks } from "./looks";
 import { KO_SECONDS } from "./pose";
 import type { GangId, Vec, World } from "../sim/types";
 
@@ -61,6 +62,9 @@ const SHAKE_SECONDS = 1.1;
 
 export class Effects {
   list: Effect[] = [];
+
+  /** Quem cai continua com o visual da gangue. */
+  constructor(private readonly looks: Looks = noLooks()) {}
 
   /**
    * Chamar depois de cada step(). now: o passo atual (o da animação, que
@@ -177,7 +181,7 @@ export class Effects {
         life: seconds(2.6),
         at: { x: event.x, y: event.y },
         gang: event.gang,
-        gear: gearOf(world.upgrades[event.gang]),
+        gear: gearOf(world.upgrades[event.gang], this.looks[event.gang]),
         dir: { x: dx / length, y: dy / length },
       });
     }
