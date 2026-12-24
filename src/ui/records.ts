@@ -28,6 +28,8 @@ export type Feats = {
 export type Totals = {
   wins: Record<GangId, number>;
   losses: Record<GangId, number>;
+  /** Das vitórias, as que foram no Difícil (não eram contadas até 24/12/2026). */
+  hardWins: Record<GangId, number>;
   /** A vitória mais rápida de cada dificuldade, em segundos. */
   fastest: Record<Difficulty, number | null>;
   /** Mais nocautes numa partida só, e a soma de todas. */
@@ -101,6 +103,7 @@ export function emptyRecords(): Records {
     totals: {
       wins: { green: 0, gray: 0, purple: 0, red: 0 },
       losses: { green: 0, gray: 0, purple: 0, red: 0 },
+      hardWins: { green: 0, gray: 0, purple: 0, red: 0 },
       fastest: { easy: null, normal: null, hard: null },
       bestKnockouts: 0,
       knockouts: 0,
@@ -120,6 +123,10 @@ export function addMatch(totals: Totals, feats: Feats): Totals {
   return {
     ...totals,
     [side]: { ...totals[side], [gang]: totals[side][gang] + 1 },
+    hardWins:
+      won && difficulty === "hard"
+        ? { ...totals.hardWins, [gang]: totals.hardWins[gang] + 1 }
+        : totals.hardWins,
     fastest: won
       ? {
           ...totals.fastest,
@@ -167,6 +174,7 @@ export function loadRecords(storage: Storage | null): Records {
   for (const gang of GANG_IDS) {
     totals.wins[gang] = count(object(t.wins)[gang]);
     totals.losses[gang] = count(object(t.losses)[gang]);
+    totals.hardWins[gang] = count(object(t.hardWins)[gang]);
   }
   for (const level of DIFFICULTIES)
     totals.fastest[level] = count(object(t.fastest)[level]) || null;

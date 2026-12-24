@@ -12,6 +12,7 @@ import type { GangId, World } from "../sim/types";
 import { ITEMS_URL, LOGO_URL, itemPosition } from "./emblems";
 import { drawPose, movePose } from "./fighter";
 import { gearOf } from "./gear";
+import type { LookId } from "./looks";
 import type { Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 
@@ -60,6 +61,7 @@ const coin = (): HTMLElement => el("span", "coin");
 export function createShop(
   world: World,
   gang: GangId,
+  look: LookId,
   text: Strings,
   onBuy: () => void,
 ): Shop {
@@ -230,7 +232,7 @@ export function createShop(
       width / 2,
       height - 12,
       gang,
-      gearOf(levels),
+      gearOf(levels, look),
       pose,
       1,
       92,

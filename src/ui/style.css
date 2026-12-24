@@ -1704,6 +1704,112 @@ body:has(.title-screen) .sound-panel {
   color: #97a0b3;
 }
 
+/* O armário dos visuais ganhos. */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  width: 100%;
+  margin-top: 16px;
+}
+
+.look-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 12px 14px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  background:
+    radial-gradient(
+      70% 50% at 50% 34%,
+      color-mix(in srgb, var(--gang) 46%, transparent),
+      transparent
+    ),
+    linear-gradient(180deg, rgba(30, 34, 54, 0.82), rgba(10, 11, 20, 0.9));
+  color: #fff;
+  text-align: center;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 1.6, 0.4, 1),
+    border-color 0.15s;
+}
+
+.look-card:not(:disabled):hover {
+  transform: translateY(-4px);
+}
+
+.look-card[aria-pressed="true"] {
+  border-color: var(--gang);
+  box-shadow: 0 0 30px color-mix(in srgb, var(--gang) 45%, transparent);
+}
+
+.look-card.legend:not(.locked) {
+  border-color: #ffd23f;
+}
+
+.look-card strong {
+  font-size: 17px;
+}
+
+.look-card span {
+  font-size: 12.5px;
+  color: #c6ccdb;
+}
+
+/* O que falta aparece apagado, mas dá para ver o prêmio. */
+.look-card.locked {
+  cursor: default;
+  opacity: 1;
+}
+
+.look-card.locked .portrait {
+  filter: grayscale(0.65) brightness(0.55);
+}
+
+.look-card.locked strong {
+  color: #a9b1c3;
+}
+
+.look-bar {
+  display: block;
+  width: 80%;
+  height: 7px;
+  margin-top: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.look-bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--gang);
+}
+
+.look-card .look-state {
+  margin-top: auto;
+  padding: 3px 14px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  font-weight: 700;
+  color: #fff;
+}
+
+.look-card[aria-pressed="true"] .look-state {
+  background: color-mix(in srgb, var(--gang) 70%, #000);
+}
+
+.earned .new-look {
+  width: 150px;
+}
+
+.new-look figcaption {
+  display: flex;
+  flex-direction: column;
+}
+
 /* As que saíram na partida, na tela de fim. */
 .earned {
   display: flex;

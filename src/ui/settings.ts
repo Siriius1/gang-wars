@@ -6,6 +6,7 @@
 import { DIFFICULTIES, GANG_IDS, type Difficulty } from "../sim/config";
 import type { GangId } from "../sim/types";
 import type { Lang } from "./i18n";
+import { LOOK_IDS, noLooks, type LookId, type Looks } from "./looks";
 
 export type Prefs = {
   lang: Lang;
@@ -13,6 +14,8 @@ export type Prefs = {
   difficulty: Difficulty;
   /** Modo às escuras: cada um só vê em volta dos próprios bonecos. */
   blackout: boolean;
+  /** O visual escolhido para cada gangue (vale se já foi ganho). */
+  looks: Looks;
   /** Já abriu o tutorial: o convite do menu para de piscar. */
   taught: boolean;
   /** Volumes de 0 a 1. Os padrões são baixos de propósito. */
@@ -30,6 +33,7 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
     gang: "green",
     difficulty: "normal",
     blackout: false,
+    looks: noLooks(),
     taught: false,
     sound: 0.5,
     music: 0.4,
@@ -47,6 +51,12 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   if (DIFFICULTIES.includes(s.difficulty as Difficulty))
     prefs.difficulty = s.difficulty as Difficulty;
   if (typeof s.blackout === "boolean") prefs.blackout = s.blackout;
+  if (typeof s.looks === "object" && s.looks !== null) {
+    const looks = s.looks as Record<string, unknown>;
+    for (const gang of GANG_IDS)
+      if (LOOK_IDS.includes(looks[gang] as LookId))
+        prefs.looks[gang] = looks[gang] as LookId;
+  }
   if (typeof s.taught === "boolean") prefs.taught = s.taught;
   if (isVolume(s.sound)) prefs.sound = s.sound;
   if (isVolume(s.music)) prefs.music = s.music;

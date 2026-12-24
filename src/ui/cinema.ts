@@ -9,6 +9,7 @@
 import type { GangId, Unit, Vec, World } from "../sim/types";
 import type { Camera, View } from "./camera";
 import { gearOf, type Gear } from "./gear";
+import type { Looks } from "./looks";
 import type { Move } from "./fighter";
 
 export type Fighter = { gang: GangId; gear: Gear };
@@ -171,7 +172,15 @@ function finisherOf(world: World, death: Vec & { id: number }): Unit | null {
  * que é do jogador (ou o fim da partida): parar o jogo por uma briga alheia,
  * do outro lado do mapa, só atrapalharia. Assistindo, tudo vira cena.
  */
-export function sceneFor(world: World, player: GangId | null): Scene | null {
+export function sceneFor(
+  world: World,
+  player: GangId | null,
+  looks: Looks,
+): Scene | null {
+  const fighter = (gang: GangId): Fighter => ({
+    gang,
+    gear: gearOf(world.upgrades[gang], looks[gang]),
+  });
   const mine = (gang: GangId | null | undefined): boolean =>
     player === null || gang === player;
   for (const event of world.events) {
@@ -191,8 +200,8 @@ export function sceneFor(world: World, player: GangId | null): Scene | null {
         y: death.y,
       },
       side: death.x >= killer.x ? 1 : -1,
-      winner: { gang: killer.gang, gear: gearOf(world.upgrades[killer.gang]) },
-      loser: { gang: event.gang, gear: gearOf(world.upgrades[event.gang]) },
+      winner: fighter(killer.gang),
+      loser: fighter(event.gang),
       killerId: killer.id,
       last: world.finished,
     };
