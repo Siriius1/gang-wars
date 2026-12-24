@@ -15,6 +15,7 @@
 import { TILE, tileIndex, type City } from "./city";
 import { clampToMap, type Octagon } from "./map";
 import type { Vec } from "./types";
+import { hypot } from "./math";
 
 /** Casas em que dá para pisar. A água fica de fora; o mapa já é limitado pela borda. */
 function walkable(city: City, i: number): boolean {
@@ -112,7 +113,7 @@ export function clearPath(
   by: number,
   margin: number,
 ): boolean {
-  const length = Math.hypot(bx - ax, by - ay);
+  const length = hypot(bx - ax, by - ay);
   const samples = Math.max(1, Math.ceil(length / 20));
   for (let s = 0; s <= samples; s++) {
     const t = s / samples;

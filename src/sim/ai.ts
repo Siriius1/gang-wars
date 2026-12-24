@@ -30,6 +30,7 @@ import { buyUpgrade, nextOffer, unitDps, unitMaxHp } from "./economy";
 import type { GangId, Unit, Vec, World } from "./types";
 import { inBlackout, sightOf, type Sight } from "./vision";
 import { secondsToSteps } from "./world";
+import { hypot, pow } from "./math";
 
 export type AiMode = "gather" | "attack" | "retreat";
 
@@ -388,8 +389,8 @@ function gather(world: World, ai: Ai, mine: Unit[], rally: Vec): void {
     // Prefere quem está fraco e perto, quem já está sendo cercado e o líder.
     const where = whereIs(world, ai, gang);
     let score =
-      Math.pow(ours / (theirPower + 1), ai.greed) /
-      Math.pow(0.5 + distance(home, where) / world.map.size, ai.homeliness);
+      pow(ours / (theirPower + 1), ai.greed) /
+      pow(0.5 + distance(home, where) / world.map.size, ai.homeliness);
     if (allies > 0) score *= joinFocus;
     if (gang === leader) score *= leaderFocus;
     if (gang === ai.player) score *= ai.settings.playerFocus;
@@ -574,7 +575,7 @@ function centroid(units: readonly Vec[]): Vec {
 }
 
 function distance(a: Vec, b: Vec): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
+  return hypot(a.x - b.x, a.y - b.y);
 }
 
 function ids(units: readonly Unit[]): number[] {

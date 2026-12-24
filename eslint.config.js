@@ -58,7 +58,21 @@ export default tseslint.config(
           property: "random",
           message: "Use createRandom (src/sim/random.ts), que tem semente.",
         },
+        // Estas podem dar resultados diferentes em navegadores diferentes, e o
+        // multiplayer depende de os dois lados chegarem ao mesmo número.
+        ...["hypot", "pow", "sin", "cos", "tan", "atan2", "exp", "log"].map(
+          (property) => ({
+            object: "Math",
+            property,
+            message: "Use src/sim/math.ts: igual em qualquer navegador.",
+          }),
+        ),
       ],
     },
+  },
+  {
+    // Nos testes, comparar com as contas do Math é justamente o que se quer.
+    files: ["src/sim/**/*.test.ts"],
+    rules: { "no-restricted-properties": "off" },
   },
 );
