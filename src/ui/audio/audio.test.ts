@@ -90,6 +90,15 @@ describe("mesa de som", () => {
     expect(gate.pass("punch", 1.06, 0.05)).toBe(true);
   });
 
+  it("clicando em sequência, só a primeira ordem soa", () => {
+    const gate = new Gate();
+    expect(gate.first("order", 1, 1.5)).toBe(true);
+    // Cada clique recomeça a espera, mesmo passando do intervalo no total.
+    for (const now of [2, 3, 4, 5])
+      expect(gate.first("order", now, 1.5)).toBe(false);
+    expect(gate.first("order", 6.5, 1.5)).toBe(true);
+  });
+
   it("a tensão sobe na briga, fica até 1 e esfria", () => {
     const tension = new Tension();
     for (let i = 0; i < 600; i++) tension.step(i % 3 === 0 ? 1 : 0);

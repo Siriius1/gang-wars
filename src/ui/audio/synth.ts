@@ -282,12 +282,13 @@ export function pluck(hz: number, seconds: number, seed = 5): Samples {
 export const tick = (hz: number): Samples =>
   render(0.07, (t) => Math.sin(2 * Math.PI * hz * t) * Math.exp(-t * 70) * 0.5);
 
-/** Ordem dada: duas notas, subindo ao atacar e iguais ao andar. */
+/**
+ * Ordem dada: um toque seco e grave, sem melodia. Ouvido centenas de vezes
+ * por partida, qualquer desenho de notas cansa. Atacar é um pouco mais grave.
+ */
 export function order(attack: boolean): Samples {
-  const out = new Float32Array(Math.round(0.26 * RATE));
-  add(out, pluck(attack ? 293.7 : 392, 0.2), 0, 0.6);
-  add(out, pluck(attack ? 440 : 523.3, 0.2), 0.055, 0.6);
-  return out;
+  const body = attack ? drop(300, 150, 60) : drop(380, 210, 60);
+  return render(0.09, (t) => body(t) * Math.exp(-t * 55) * 0.5);
 }
 
 /** Compra na loja: moeda e um brilho que sobe. */

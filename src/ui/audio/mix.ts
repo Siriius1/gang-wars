@@ -36,6 +36,16 @@ export class Gate {
     this.last.set(kind, now);
     return true;
   }
+
+  /**
+   * Só o primeiro de uma sequência passa: cada tentativa recomeça a espera.
+   * É para o clique de ordem, que num jogo destes sai várias vezes por segundo.
+   */
+  first(kind: string, now: number, gap: number): boolean {
+    const passed = now - (this.last.get(kind) ?? -Infinity) >= gap;
+    this.last.set(kind, now);
+    return passed;
+  }
 }
 
 /** A tensão da música: sobe com os golpes perto da câmera e cai devagar. */
