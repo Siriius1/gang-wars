@@ -109,6 +109,8 @@ function drawTicker(
   if (!image) return;
   const k = h / STRIP_H;
   const total = image.width * k;
+  // Letreiro que corre puxa o olho: fica presente, mas apagado.
+  ctx.globalAlpha = 0.45;
   let offset = (seconds * SPEED) % total;
   for (let done = 0; done < w;) {
     const part = Math.min(w - done, total - offset);
@@ -126,6 +128,7 @@ function drawTicker(
     done += Math.max(part, 0.5);
     offset = 0;
   }
+  ctx.globalAlpha = 1;
 }
 
 /** O neon em pé do bar acende letra por letra e pisca antes de recomeçar. */

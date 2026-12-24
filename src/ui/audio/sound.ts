@@ -47,6 +47,8 @@ export type Sound = {
 const MASTER = 1.25;
 /** Sons ao mesmo tempo, no máximo. */
 const MAX_VOICES = 18;
+/** Segundos sem dar ordens para o toque da ordem voltar a tocar. */
+const ORDER_GAP = 1.5;
 
 export function createSound(initial: Volumes): Sound {
   let context: AudioContext | null = null;
@@ -251,13 +253,18 @@ export function createSound(initial: Volumes): Sound {
     },
 
     ui(name) {
+      const order = name === "move" || name === "attack";
+      if (order && !gate.first("order", performance.now() / 1000, ORDER_GAP))
+        return;
       play(
         name,
         name === "buy" || name === "trophy"
           ? 0.55
           : name === "tick"
             ? 0.3
-            : 0.35,
+            : order
+              ? 0.2
+              : 0.35,
       );
     },
 

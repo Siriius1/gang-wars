@@ -1057,11 +1057,11 @@ function cellOf(
     ctx.restore();
   }
   ctx.shadowBlur = 0;
-  // Dois contornos: por fora, fino, na cor da gangue (com a jaqueta da loja,
+  // Dois contornos: por fora, na cor da gangue (com a jaqueta da loja,
   // é o que diz de quem é o boneco no meio da briga); por dentro, o escuro.
   const r = Math.max(0.55, 0.55 * tier);
   for (const [color, reach] of [
-    [GANG_STYLE[gang].main, r * 2],
+    [GANG_STYLE[gang].main, r * 2.7],
     ["rgba(8,8,14,1)", r],
   ] as const) {
     ctx.shadowColor = color;
