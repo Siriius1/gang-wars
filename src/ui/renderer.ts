@@ -8,8 +8,6 @@ import { GANG_IDS } from "../sim/config";
 import { TILE } from "../sim/city";
 import type { Base, GangId, Unit, Vec, World } from "../sim/types";
 import {
-  EXIT_DELAY,
-  EXIT_SPEED,
   FLASH_STEPS,
   POWER_UP_STEPS,
   RUN_CYCLE,
@@ -44,12 +42,12 @@ import type { Guide } from "./lessons";
 import { minimapRect } from "./minimap";
 import { GANG_STYLE, OUTLINE, healthColor } from "./palette";
 import type { MarkerView } from "./selection";
+import { shownAt, type Exit } from "./whereabouts";
 import {
   CRACK_SECONDS,
   doorCount,
   drawBase,
   drawFallingBase,
-  exitPath,
   FALL_SECONDS,
 } from "./baseArt";
 import {
@@ -362,9 +360,6 @@ type Drawable =
   | { kind: "prop"; y: number; prop: Prop }
   | { kind: "ko"; y: number; effect: Extract<Effect, { kind: "ko" }> };
 
-/** Boneco no meio da saída pela porta da base. */
-type Exit = { alpha: number; facing: number; walked: number };
-
 function drawActors(
   ctx: CanvasRenderingContext2D,
   frame: Frame,
@@ -391,32 +386,9 @@ function drawActors(
   const actor = scene?.kind === "finisher" ? scene.killerId : null;
   for (const unit of world.units.values()) {
     if (unit.id === actor) continue;
-    let p = animations.positionOf(unit.id, unit, alpha);
-    let exit: Exit | null = null;
-    const spawn = animations.spawns.get(unit.id);
-    if (spawn) {
-      const age = now - spawn.tick;
-      // Ainda esperando a porta abrir: não aparece.
-      if (age < EXIT_DELAY) continue;
-      const walked = (age - EXIT_DELAY) * EXIT_SPEED;
-      const path = exitPath(
-        unit.gang,
-        world.bases[unit.gang],
-        world.config.base.size,
-        spawn.door,
-        p,
-      );
-      const along = walkAlong(path, walked);
-      if (along) {
-        p = along.at;
-        exit = {
-          // Surge da sombra da porta nos primeiros passos.
-          alpha: Math.min(1, walked / 14),
-          facing: along.facing,
-          walked,
-        };
-      }
-    }
+    const shown = shownAt(animations, world, unit, alpha);
+    if (!shown) continue;
+    const { at: p, exit } = shown;
     if (sight && sight(p) <= 0) continue;
     if (visible(p.x, p.y))
       items.push({ kind: "unit", x: p.x, y: p.y, unit, exit });
@@ -688,32 +660,6 @@ function drawGangBase(
   );
 }
 
-/**
- * O ponto a `distance` do começo de um caminho de vários trechos, e para
- * onde ele aponta ali. null se o caminho já acabou.
- */
-function walkAlong(
-  path: readonly Vec[],
-  distance: number,
-): { at: Vec; facing: number } | null {
-  let left = distance;
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1];
-    const b = path[i];
-    if (!a || !b) break;
-    const length = Math.hypot(b.x - a.x, b.y - a.y);
-    if (left <= length) {
-      const t = length > 0 ? left / length : 1;
-      return {
-        at: { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t },
-        facing: Math.atan2(b.y - a.y, b.x - a.x),
-      };
-    }
-    left -= length;
-  }
-  return null;
-}
-
 // ----------------------------------------------------- seleção e ordens
 
 /** Anel no chão, embaixo de cada boneco selecionado (desenhado antes deles). */
@@ -729,7 +675,9 @@ function drawSelectionRings(ctx: CanvasRenderingContext2D, frame: Frame): void {
   for (const id of selected) {
     const unit = world.units.get(id);
     if (!unit) continue;
-    const p = animations.positionOf(id, unit, alpha);
+    // Quem ainda sai pela porta leva o anel junto; atrás dela, não tem anel.
+    const p = shownAt(animations, world, unit, alpha)?.at;
+    if (!p) continue;
     const y = detailed ? p.y + FEET : p.y;
     const ry = detailed ? r * 0.5 : r;
     ctx.moveTo(p.x + r, y);
@@ -857,8 +805,9 @@ function drawHealthBars(
   for (const unit of world.units.values()) {
     // Vida cheia não mostra barra, a não ser em quem está selecionado.
     if (unit.hp >= unit.maxHp && !frame.selected.has(unit.id)) continue;
-    const p = animations.positionOf(unit.id, unit, alpha);
+    const p = shownAt(animations, world, unit, alpha)?.at;
     if (
+      !p ||
       (sight && sight(p) <= 0) ||
       p.x < bounds.left - 20 ||
       p.x > bounds.right + 20 ||

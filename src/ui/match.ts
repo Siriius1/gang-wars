@@ -11,7 +11,7 @@ import { createAi, updateAi } from "../sim/ai";
 import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
 import { trainingConfig } from "../sim/training";
 import { blackoutConfig } from "../sim/vision";
-import type { GangId, World } from "../sim/types";
+import type { GangId, Unit, Vec, World } from "../sim/types";
 import { checksum } from "../sim/checksum";
 import { canBuy } from "../sim/economy";
 import { applyOrder, type GangOrder } from "../sim/orders";
@@ -54,6 +54,7 @@ import {
   unitAt,
   unitsInBox,
 } from "./selection";
+import { shownAt } from "./whereabouts";
 
 export type MatchMode = "play" | "watch" | "learn";
 
@@ -245,12 +246,16 @@ export function createMatch(
   // zoom, acertar um boneco continua tão fácil quanto de perto.
   const slack = (): number => 6 / camera.zoom;
 
+  /** O clique vale onde o boneco aparece, mesmo saindo pela porta. */
+  const place = (unit: Unit): Vec | null =>
+    shownAt(animations, world, unit, 1)?.at ?? null;
+
   const apply = (action: OrderAction): void => {
     course?.note(action);
     switch (action.kind) {
       case "box":
         if (!action.additive) selected.clear();
-        for (const id of unitsInBox(world, player, action.a, action.b))
+        for (const id of unitsInBox(world, player, action.a, action.b, place))
           selected.add(id);
         return;
       case "click": {
@@ -260,6 +265,7 @@ export function createMatch(
           action.at.y,
           slack(),
           (u) => u.gang === player,
+          place,
         );
         if (!action.additive) selected.clear();
         if (!unit) return;
@@ -279,6 +285,7 @@ export function createMatch(
           action.at.y,
           slack(),
           give,
+          place,
         );
         if (done) {
           markers.add(done, clock);
@@ -500,7 +507,7 @@ export function createMatch(
           selected.size > 0 &&
           (orders.armed() ||
             (p !== null &&
-              targetAt(world, player, p.x, p.y, slack()) !== undefined));
+              targetAt(world, player, p.x, p.y, slack(), place) !== undefined));
         setCursor(aiming ? "crosshair" : "default");
       }
 
