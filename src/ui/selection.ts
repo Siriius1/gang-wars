@@ -14,12 +14,22 @@ import type { GangId, TargetRef, Unit, Vec, World } from "../sim/types";
  */
 export const BODY_LIFT = 11;
 
+/**
+ * Onde o boneco aparece na tela, ou null se ainda não aparece. Quem está
+ * saindo pela porta da base é visto num lugar e já existe em outro: o clique
+ * vale onde a pessoa o vê.
+ */
+export type Place = (unit: Unit) => Vec | null;
+
+const onSpot: Place = (unit) => unit;
+
 /** Bonecos do jogador dentro do retângulo entre a e b (encostar já conta). */
 export function unitsInBox(
   world: World,
   player: GangId,
   a: Vec,
   b: Vec,
+  place: Place = onSpot,
 ): number[] {
   const r = world.config.unit.radius;
   const left = Math.min(a.x, b.x) - r;
@@ -28,12 +38,14 @@ export function unitsInBox(
   const bottom = Math.max(a.y, b.y) + r;
   const ids: number[] = [];
   for (const unit of world.units.values()) {
+    if (unit.gang !== player) continue;
+    const at = place(unit);
     if (
-      unit.gang === player &&
-      unit.x >= left &&
-      unit.x <= right &&
-      unit.y - BODY_LIFT >= top &&
-      unit.y - BODY_LIFT <= bottom
+      at &&
+      at.x >= left &&
+      at.x <= right &&
+      at.y - BODY_LIFT >= top &&
+      at.y - BODY_LIFT <= bottom
     )
       ids.push(unit.id);
   }
@@ -50,13 +62,15 @@ export function unitAt(
   x: number,
   y: number,
   slack: number,
-  accept: (unit: Unit) => boolean,
+  accept: (unit: Unit, at: Vec) => boolean,
+  place: Place = onSpot,
 ): Unit | undefined {
   let best: Unit | undefined;
   let bestDistance = world.config.unit.radius + slack;
   for (const unit of world.units.values()) {
-    if (!accept(unit)) continue;
-    const d = Math.hypot(unit.x - x, unit.y - BODY_LIFT - y);
+    const at = place(unit);
+    if (!at || !accept(unit, at)) continue;
+    const d = Math.hypot(at.x - x, at.y - BODY_LIFT - y);
     if (d <= bestDistance) {
       best = unit;
       bestDistance = d;
@@ -72,6 +86,7 @@ export function targetAt(
   x: number,
   y: number,
   slack: number,
+  place: Place = onSpot,
 ): TargetRef | undefined {
   // Às escuras, só dá para mirar em boneco à vista. Base é outra conversa: o
   // lugar das quatro é fixo e todo mundo conhece, inclusive o computador.
@@ -81,7 +96,8 @@ export function targetAt(
     x,
     y,
     slack,
-    (u) => u.gang !== player && sight(u) > 0,
+    (u, at) => u.gang !== player && sight(at) > 0,
+    place,
   );
   if (unit) return { kind: "unit", id: unit.id };
   const half = world.config.base.size / 2 + slack;
@@ -116,11 +132,12 @@ export function command(
   y: number,
   slack: number,
   give: Give = (order) => void applyOrder(world, player, order),
+  place: Place = onSpot,
 ): Command | undefined {
   const ids = ownIds(world, player, selected);
   if (ids.length === 0) return undefined;
 
-  const target = targetAt(world, player, x, y, slack);
+  const target = targetAt(world, player, x, y, slack, place);
   if (target) {
     give({ kind: "attack", ids, target });
     return { kind: "attack", target };
@@ -144,10 +161,11 @@ export function attackMoveCommand(
   y: number,
   slack: number,
   give: Give = (order) => void applyOrder(world, player, order),
+  place: Place = onSpot,
 ): Command | undefined {
   const ids = ownIds(world, player, selected);
   if (ids.length === 0) return undefined;
-  const target = targetAt(world, player, x, y, slack);
+  const target = targetAt(world, player, x, y, slack, place);
   if (target) {
     give({ kind: "attack", ids, target });
     return { kind: "attack", target };
