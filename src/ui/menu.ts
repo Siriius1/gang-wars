@@ -203,6 +203,7 @@ export function createScreens(root: HTMLElement): Screens {
       );
 
       const play = button(text.play, "primary", handlers.onPlay);
+      const online = button(text.playOnline, "primary", handlers.onOnline);
       const watch = button(text.watch, "secondary", handlers.onWatch);
 
       const title = el("h1", "title");
@@ -218,9 +219,8 @@ export function createScreens(root: HTMLElement): Screens {
         gangs,
         ...(prefs.blackout ? [el("p", "mode-info", text.blackoutInfo)] : []),
         el("div", "menu-bar", "", [
-          el("div", "menu-side", "", [mode, difficulty]),
-          el("div", "actions", "", [watch, play]),
-          language,
+          el("div", "menu-side", "", [mode, difficulty, language]),
+          el("div", "actions", "", [watch, play, online]),
         ]),
       );
       // No canto, para não brigar com o Jogar: abre o quadro por cima.
@@ -261,12 +261,9 @@ export function createScreens(root: HTMLElement): Screens {
       learn.classList.add("learn-button");
       if (!prefs.taught) learn.classList.add("inviting");
 
-      const friend = button(text.onlineTitle, "secondary", handlers.onOnline);
-      friend.classList.add("learn-button");
-
       const page = el("div", "screen title-screen", "", [
         panel,
-        el("div", "corner", "", [shelf, closet, learn, friend]),
+        el("div", "corner", "", [shelf, closet, learn]),
       ]);
       page.style.setProperty("--art", `url("${titleUrl}")`);
       page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);

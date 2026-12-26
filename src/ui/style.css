@@ -111,7 +111,7 @@ body {
 .title img {
   display: block;
   /* Encolhe em telas baixas, para o menu inteiro caber sem rolar. */
-  height: clamp(110px, calc(100vh - 430px), 330px);
+  height: clamp(110px, calc(100vh - 510px), 330px);
   filter: drop-shadow(0 10px 26px rgba(0, 0, 0, 0.75));
 }
 
@@ -308,13 +308,12 @@ button:focus-visible {
   color: #c6ccdb;
 }
 
-/* Embaixo dos cartões: dificuldade, jogar e idioma. */
+/* Embaixo dos cartões: as opções numa linha e os botões de jogar na outra. */
 .menu-bar {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px 24px;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   width: 100%;
   margin-top: 6px;
 }
@@ -435,6 +434,16 @@ button:focus-visible {
   font-size: 21px;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+/* Jogar e Jogar online do mesmo tamanho: nenhum manda mais que o outro. */
+.menu-bar .actions {
+  justify-content: center;
+}
+
+.menu-bar .primary {
+  min-width: 280px;
+  padding-inline: 24px;
 }
 
 .ranking {

@@ -90,6 +90,7 @@ export type Strings = {
   modeBlackout: string;
   blackoutInfo: string;
   play: string;
+  playOnline: string;
   watch: string;
   learn: string;
   /** O convite para quem ainda não abriu o tutorial. */
@@ -331,6 +332,7 @@ export const STRINGS: Record<Lang, Strings> = {
     blackoutInfo:
       "Às escuras: ninguém vê o mapa, só o que está perto dos próprios bonecos.",
     play: "Jogar",
+    playOnline: "Jogar online",
     watch: "Assistir as IAs",
     statSpawn: "Nasce",
     statHp: "Vida",
@@ -625,6 +627,7 @@ export const STRINGS: Record<Lang, Strings> = {
     blackoutInfo:
       "Blackout: nobody sees the map, only what is near their own fighters.",
     play: "Play",
+    playOnline: "Play online",
     watch: "Watch the AIs",
     statSpawn: "Spawns",
     statHp: "Health",
