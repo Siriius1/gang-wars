@@ -160,8 +160,11 @@ export type Strings = {
   onlinePasteReply: string;
   onlinePasteInvite: string;
   onlineSendReply: string;
-  onlineCopy: string;
+  onlineCopyInvite: string;
+  onlineCopyReply: string;
   onlineCopied: string;
+  onlineCopyFailed: string;
+  onlinePasteHere: string;
   onlineConnect: string;
   onlineNext: string;
   onlineBack: string;
@@ -453,8 +456,12 @@ export const STRINGS: Record<Lang, Strings> = {
     onlinePasteReply: "2. Cole aqui a resposta que ele mandar",
     onlinePasteInvite: "1. Cole aqui o convite que você recebeu",
     onlineSendReply: "Mande esta resposta de volta para o seu amigo",
-    onlineCopy: "Copiar",
+    onlineCopyInvite: "Copiar convite",
+    onlineCopyReply: "Copiar resposta",
     onlineCopied: "Copiado!",
+    onlineCopyFailed:
+      "O navegador não deixou copiar. O texto está marcado: aperte Ctrl+C.",
+    onlinePasteHere: "Clique aqui e aperte Ctrl+V",
     onlineConnect: "Conectar",
     onlineNext: "Continuar",
     onlineBack: "Voltar",
@@ -744,8 +751,12 @@ export const STRINGS: Record<Lang, Strings> = {
     onlinePasteReply: "2. Paste the reply they send you",
     onlinePasteInvite: "1. Paste the invite you received",
     onlineSendReply: "Send this reply back to your friend",
-    onlineCopy: "Copy",
+    onlineCopyInvite: "Copy invite",
+    onlineCopyReply: "Copy reply",
     onlineCopied: "Copied!",
+    onlineCopyFailed:
+      "The browser blocked copying. The text is selected: press Ctrl+C.",
+    onlinePasteHere: "Click here and press Ctrl+V",
     onlineConnect: "Connect",
     onlineNext: "Continue",
     onlineBack: "Back",

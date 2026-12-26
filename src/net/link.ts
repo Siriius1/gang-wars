@@ -10,11 +10,11 @@
 // redes (empresa, 4G) isso não basta, e a conexão não fecha: resolver esses
 // casos exigiria um servidor de repasse (TURN), que é pago.
 
+import { pack, unpack } from "./code";
+
 const STUN = "stun:stun.l.google.com:19302";
 /** Tempo para juntar os endereços; com o que houver até lá, segue. */
 const GATHER_MS = 3000;
-const MAX_CODE = 20_000;
-const MAX_SDP = 100_000;
 
 export type Link = {
   send(text: string): void;
@@ -46,7 +46,7 @@ export async function createInvite(): Promise<Invite> {
     accept: async (answer) =>
       peer.setRemoteDescription({
         type: "answer",
-        sdp: await unpack(answer, "A"),
+        sdp: unpack(answer, "A"),
       }),
     link,
     cancel: () => peer.close(),
@@ -55,7 +55,7 @@ export async function createInvite(): Promise<Invite> {
 
 /** Entra numa sala: lê o convite e cria a resposta. */
 export async function acceptInvite(code: string): Promise<Reply> {
-  const sdp = await unpack(code, "O");
+  const sdp = unpack(code, "O");
   const peer = new RTCPeerConnection({ iceServers: [{ urls: STUN }] });
   const channel = new Promise<RTCDataChannel>((done) => {
     peer.ondatachannel = (e) => done(e.channel);
@@ -126,47 +126,4 @@ async function localCode(peer: RTCPeerConnection): Promise<string> {
     });
   const { type, sdp } = peer.localDescription!;
   return pack(sdp, type === "offer" ? "O" : "A");
-}
-
-// ------------------------------------------------------- o texto do convite
-
-// A descrição da conexão tem uns 800 caracteres com quebras de linha.
-// Comprimida e em base64 de endereço, cabe num link e sobrevive ao WhatsApp.
-
-/** `kind`: O de oferta (o convite), A de resposta (answer). */
-export async function pack(sdp: string, kind: "O" | "A"): Promise<string> {
-  const stream = new Blob([sdp])
-    .stream()
-    .pipeThrough(new CompressionStream("deflate-raw"));
-  const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  const text = btoa(binary).replaceAll("+", "-").replaceAll("/", "_");
-  return `GW${kind}${text.replace(/=+$/, "")}`;
-}
-
-/** Aceita o código puro ou o link inteiro com ele no fim. */
-export async function unpack(text: string, kind: "O" | "A"): Promise<string> {
-  const code = text.trim().replace(/^.*[#=]/s, "");
-  if (code.length > MAX_CODE || !code.startsWith(`GW${kind}`))
-    throw new Error("Não é um código do Gang Wars");
-  const binary = atob(code.slice(3).replaceAll("-", "+").replaceAll("_", "/"));
-  const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-  const reader = new Blob([bytes])
-    .stream()
-    .pipeThrough(new DecompressionStream("deflate-raw"))
-    .getReader();
-  // Lê aos pedaços e para no limite: um código maldoso de poucos kB poderia
-  // virar gigabytes ao descomprimir.
-  const decoder = new TextDecoder();
-  let sdp = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return sdp + decoder.decode();
-    sdp += decoder.decode(value, { stream: true });
-    if (sdp.length > MAX_SDP) {
-      void reader.cancel();
-      throw new Error("Código grande demais");
-    }
-  }
 }

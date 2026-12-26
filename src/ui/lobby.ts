@@ -123,7 +123,7 @@ export function createLobby(
       cancel = made.cancel;
       whenLinked(made.link, true, mine);
       const problem = el("p", "lobby-problem");
-      const reply = codeBox("", false);
+      const reply = pasteBox();
       const connect = button(text().onlineConnect, "primary", () => {
         problem.textContent = "";
         made
@@ -131,16 +131,16 @@ export function createLobby(
           .then(() => waitLink(connect, problem, mine))
           .catch(() => (problem.textContent = text().onlineBadCode));
       });
-      const url = codeBox(inviteUrl(made.code), true);
+      const copy = copyButton(inviteUrl(made.code), text().onlineCopyInvite);
       show(
         panel(
-          el("label", "", text().onlineSendInvite, [url]),
-          copyButton(url),
+          el("p", "lobby-step", text().onlineSendInvite),
+          copy,
           el("label", "", text().onlinePasteReply, [reply]),
           problem,
           el("div", "actions", "", [connect, back()]),
         ),
-        url,
+        copy.querySelector("button") ?? undefined,
       );
     } catch {
       if (mine === attempt) welcome(text().onlineFailed);
@@ -165,7 +165,7 @@ export function createLobby(
 
   function paste(): void {
     const problem = el("p", "lobby-problem");
-    const code = codeBox("", false);
+    const code = pasteBox();
     show(
       panel(
         el("label", "", text().onlinePasteInvite, [code]),
@@ -191,15 +191,15 @@ export function createLobby(
     if (mine !== attempt) return made.cancel();
     cancel = made.cancel;
     whenLinked(made.link, false, mine);
-    const reply = codeBox(made.code, true);
+    const copy = copyButton(made.code, text().onlineCopyReply);
     show(
       panel(
-        el("label", "", text().onlineSendReply, [reply]),
-        copyButton(reply),
+        el("p", "lobby-step", text().onlineSendReply),
+        copy,
         el("p", "detail", text().onlineReplyWait),
         el("div", "actions", "", [back()]),
       ),
-      reply,
+      copy.querySelector("button") ?? undefined,
     );
   }
 
@@ -323,27 +323,48 @@ export function createLobby(
     );
   }
 
-  function codeBox(value: string, fixed: boolean): HTMLTextAreaElement {
+  function pasteBox(): HTMLTextAreaElement {
     const box = el("textarea", "code-box");
-    box.value = value;
-    box.readOnly = fixed;
-    box.rows = 3;
+    box.placeholder = text().onlinePasteHere;
+    box.rows = 2;
     box.spellcheck = false;
-    if (fixed) box.addEventListener("focus", () => box.select());
     return box;
   }
 
-  function copyButton(box: HTMLTextAreaElement): HTMLElement {
-    const copy = button(text().onlineCopy, "secondary", () => {
-      const done = (): void => {
-        copy.textContent = text().onlineCopied;
-        setTimeout(() => (copy.textContent = text().onlineCopy), 1600);
-      };
-      // Sem permissão para a área de transferência, deixa o texto marcado.
-      navigator.clipboard.writeText(box.value).then(done, () => box.select());
+  /**
+   * O texto do convite não diz nada a ninguém, então fica escondido atrás do
+   * botão. Só aparece, já marcado, se o navegador não deixar copiar.
+   */
+  function copyButton(value: string, label: string): HTMLElement {
+    const box = el("textarea", "code-box");
+    box.value = value;
+    box.readOnly = true;
+    box.rows = 3;
+    const fallback = el("div", "copy-fallback", "", [
+      el("p", "detail", text().onlineCopyFailed),
+      box,
+    ]);
+    fallback.hidden = true;
+    let timer = 0;
+    const copy = button(label, "primary", () => {
+      navigator.clipboard.writeText(value).then(
+        () => {
+          copy.textContent = text().onlineCopied;
+          copy.classList.add("copied");
+          clearTimeout(timer);
+          timer = window.setTimeout(() => {
+            copy.textContent = label;
+            copy.classList.remove("copied");
+          }, 2200);
+        },
+        () => {
+          fallback.hidden = false;
+          box.select();
+        },
+      );
     });
     copy.classList.add("copy-button");
-    return copy;
+    return el("div", "copy", "", [copy, fallback]);
   }
 
   const lobby: Lobby = {
