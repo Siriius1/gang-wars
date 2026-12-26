@@ -96,6 +96,18 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez), mais as correções do Sirius (#26) e o aviso de ataque com o gráfico do fim (#27).
 
+Online para até 4 pessoas, branch `feat/online-four` (o computador joga com as gangues que sobrarem). O que mudou em cima da versão para dois, descrita logo abaixo:
+
+- **Sala em estrela** (`src/net/room.ts`): cada convidado só se liga a quem criou a sala, que repassa as ordens de um para os outros. Descartado ligar todos com todos: seriam até 6 conexões, cada uma com convite e resposta.
+- **Quem sai, sai no mesmo turno para todos.** O dono sabe qual foi a última ordem de quem saiu e anuncia o turno seguinte como o da troca. Todos criam a IA nesse turno, e o sorteio dela sai igual. Se cada um decidisse sozinho, as partidas se separariam.
+- **O dono pode voltar para a sala** (por exemplo, eliminado) e os outros continuam jogando: a aba dele segue repassando. Se ele fecha a página, a conexão de todos cai, e cada um termina contra o computador.
+- **Ordem em 0,3 s com 3 ou 4 pessoas** (`delayFor`), e em 0,2 s com duas: de um convidado para outro o caminho é o dobro.
+- **Mundo diferente:** a medida é o mundo do dono. Quem difere dele segue sozinho, e os outros continuam.
+- **Queda da conexão** (`src/net/heartbeat.ts`): cada lado manda um sinal por segundo; 12 sem ouvir nada, desliga. Conta sinais, e não o relógio, para um computador que travou não culpar os outros ao voltar.
+- **Convites:** cada um serve para uma pessoa e leva um número, que volta na resposta. Assim dá para mandar os três de uma vez e colar as respostas em qualquer ordem.
+- **Gangues:** clicar no cartão de uma livre troca. Com a sala cheia, clicar na de alguém troca as duas; sem isso, ninguém mais conseguiria mudar.
+- **Prova** (`src/net/party.test.ts`): quatro computadores completos, com rede ruim, um convidado caindo e o dono saindo no meio. Na tela, quatro Chromes no mesmo computador. **Falta testar** entre casas diferentes e no Firefox.
+
 Jogar com um amigo, branch `feat/multiplayer` (dois jogadores e duas IAs, todos contra todos):
 
 - **Lockstep** (`src/net/lockstep.ts`): os dois computadores rodam a mesma simulação e trocam só as ordens. A ordem vale 0,2 s depois do clique, que é o tempo para ela chegar ao outro lado; se a rede atrasa mais, a partida espera. Descartado mandar a posição dos bonecos: são até 600, várias vezes por segundo.

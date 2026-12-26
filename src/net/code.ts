@@ -6,7 +6,7 @@
 // resto. Fica umas cinco vezes menor do que o texto inteiro comprimido, e
 // nada escrito por outra pessoa entra no SDP sem passar por aqui.
 //
-// Os bytes, em ordem: tamanho e texto do usuário, tamanho e texto da senha,
+// Os bytes, em ordem: o número do convite, tamanho e texto do usuário, tamanho e texto da senha,
 // impressão digital (32), quantos endereços e, para cada um, o tipo, o
 // endereço (4 ou 16 bytes) e a porta (2).
 
@@ -25,9 +25,15 @@ const LOCAL = 2;
 /** Somado ao tipo: endereço visto de fora, pela internet. */
 const PUBLIC = 4;
 
+/**
+ * `tag` é o número do convite, de 0 a 255. A resposta traz o mesmo, e assim
+ * quem convidou três amigos sabe de qual convite é cada resposta.
+ */
+export type Unpacked = { sdp: string; tag: number };
+
 type Address = { kind: number; bytes: number[]; port: number };
 
-export function pack(sdp: string, kind: CodeKind): string {
+export function pack(sdp: string, kind: CodeKind, tag: number): string {
   const user = field(sdp, /^a=ice-ufrag:(\S+)/m);
   const password = field(sdp, /^a=ice-pwd:(\S+)/m);
   const print = field(sdp, /^a=fingerprint:sha-256 ([0-9A-F:]+)/im)
@@ -36,6 +42,7 @@ export function pack(sdp: string, kind: CodeKind): string {
   if (print.length !== FINGERPRINT) throw new Error("Conexão sem chave");
   const addresses = addressesOf(sdp);
   const bytes = [
+    tag & 255,
     ...packText(user),
     ...packText(password),
     ...print,
@@ -47,7 +54,7 @@ export function pack(sdp: string, kind: CodeKind): string {
 }
 
 /** Aceita o código puro ou o link inteiro com ele no fim. */
-export function unpack(text: string, kind: CodeKind): string {
+export function unpack(text: string, kind: CodeKind): Unpacked {
   const code = text.trim().replace(/^.*[#=]/s, "");
   if (code.length > MAX_CODE || !code.startsWith(`GW${kind}`))
     throw new Error("Não é um código do Gang Wars");
@@ -66,6 +73,7 @@ export function unpack(text: string, kind: CodeKind): string {
       length,
     );
   };
+  const tag = byte();
   const user = readText();
   const password = readText();
   // Os tamanhos mínimos que o padrão do WebRTC exige.
@@ -82,7 +90,7 @@ export function unpack(text: string, kind: CodeKind): string {
   }
   // Sobrou texto: não é este código, ou veio algo colado junto.
   if (at !== bytes.length) throw new Error("Código com sobra");
-  return [
+  const sdp = [
     "v=0",
     "o=- 1 2 IN IP4 127.0.0.1",
     "s=-",
@@ -101,6 +109,7 @@ export function unpack(text: string, kind: CodeKind): string {
     "a=max-message-size:262144",
     "",
   ].join("\r\n");
+  return { sdp, tag };
 }
 
 function field(sdp: string, pattern: RegExp): string {

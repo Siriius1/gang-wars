@@ -48,13 +48,14 @@ const routes = (text: string): string[] =>
 
 describe("texto do convite", () => {
   it("leva as chaves e os endereços, puro ou dentro do link", () => {
-    const code = pack(CHROME, "O");
+    const code = pack(CHROME, "O", 7);
     expect(code).toMatch(/^GWO[\w-]+$/);
     for (const text of [
       ` ${code}\n`,
       `https://jogo/gang-wars/#convite=${code}`,
     ]) {
-      const back = unpack(text, "O");
+      const { sdp: back, tag } = unpack(text, "O");
+      expect(tag).toBe(7);
       expect(back).toContain("a=ice-ufrag:33I1\r\n");
       expect(back).toContain("a=ice-pwd:vGj3jhni2sTEY8nMFtiHhE+/\r\n");
       expect(back).toContain(`a=fingerprint:sha-256 ${PRINT}\r\n`);
@@ -66,11 +67,13 @@ describe("texto do convite", () => {
         "203.0.113.9 57000 typ srflx",
       ]);
     }
-    expect(unpack(pack(CHROME, "A"), "A")).toContain("a=setup:active\r\n");
+    expect(unpack(pack(CHROME, "A", 7), "A").sdp).toContain(
+      "a=setup:active\r\n",
+    );
   });
 
   it("é curto", () => {
-    expect(pack(CHROME, "O").length).toBeLessThan(160);
+    expect(pack(CHROME, "O", 7).length).toBeLessThan(160);
   });
 
   it("guarda chaves de qualquer tamanho (o Firefox usa maiores)", () => {
@@ -79,7 +82,7 @@ describe("texto do convite", () => {
       ["abcde", "0123456789abcdefghijklm"],
       ["abcdef", "0123456789abcdefghijkl"],
     ]) {
-      const back = unpack(pack(sdp([], user, password), "O"), "O");
+      const back = unpack(pack(sdp([], user, password), "O", 0), "O").sdp;
       expect(back).toContain(`a=ice-ufrag:${user}\r\n`);
       expect(back).toContain(`a=ice-pwd:${password}\r\n`);
     }
@@ -93,20 +96,22 @@ describe("texto do convite", () => {
     );
     const outside =
       "a=candidate:99 1 udp 1677729535 203.0.113.9 57000 typ srflx raddr 0.0.0.0 rport 0";
-    const found = routes(unpack(pack(sdp([...many, outside]), "O"), "O"));
+    const found = routes(
+      unpack(pack(sdp([...many, outside]), "O", 255), "O").sdp,
+    );
     expect(found).toHaveLength(10);
     expect(found).toContain("203.0.113.9 57000 typ srflx");
   });
 
   it("recusa resposta no lugar de convite e texto qualquer", () => {
-    expect(() => unpack(pack(CHROME, "A"), "O")).toThrow();
+    expect(() => unpack(pack(CHROME, "A", 7), "O")).toThrow();
     for (const text of ["", "oi, bora jogar?", "GWO", "GWO!!!", "GWOAAAA"])
       expect(() => unpack(text, "O")).toThrow();
     expect(() => unpack(`GWO${"A".repeat(50_000)}`, "O")).toThrow();
   });
 
   it("recusa código cortado ou com algo colado no fim", () => {
-    const code = pack(CHROME, "O");
+    const code = pack(CHROME, "O", 7);
     for (let cut = 4; cut < code.length; cut += 7)
       expect(() => unpack(code.slice(0, cut), "O")).toThrow();
     expect(() => unpack(`${code}AAAA`, "O")).toThrow();

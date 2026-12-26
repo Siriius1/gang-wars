@@ -11,6 +11,7 @@
 // casos exigiria um servidor de repasse (TURN), que é pago.
 
 import { pack, unpack } from "./code";
+import { withHeartbeat } from "./heartbeat";
 
 const STUN = "stun:stun.l.google.com:19302";
 /** Tempo para juntar os endereços; com o que houver até lá, segue. */
@@ -35,18 +36,21 @@ export type Invite = {
 
 export type Reply = Pick<Invite, "code" | "link" | "cancel">;
 
-/** Abre uma sala: cria o convite e espera a resposta. */
-export async function createInvite(): Promise<Invite> {
+/**
+ * Cria um convite, que serve para uma pessoa só, e espera a resposta dela.
+ * `tag` é o número dele (code.ts).
+ */
+export async function createInvite(tag: number): Promise<Invite> {
   const peer = new RTCPeerConnection({ iceServers: [{ urls: STUN }] });
   // Em ordem e sem perda: uma ordem que sumisse separaria as partidas.
   const link = linkOf(peer, Promise.resolve(peer.createDataChannel("game")));
   await peer.setLocalDescription(await peer.createOffer());
   return {
-    code: await localCode(peer),
+    code: await localCode(peer, tag),
     accept: async (answer) =>
       peer.setRemoteDescription({
         type: "answer",
-        sdp: unpack(answer, "A"),
+        sdp: unpack(answer, "A").sdp,
       }),
     link,
     cancel: () => peer.close(),
@@ -55,7 +59,7 @@ export async function createInvite(): Promise<Invite> {
 
 /** Entra numa sala: lê o convite e cria a resposta. */
 export async function acceptInvite(code: string): Promise<Reply> {
-  const sdp = unpack(code, "O");
+  const { sdp, tag } = unpack(code, "O");
   const peer = new RTCPeerConnection({ iceServers: [{ urls: STUN }] });
   const channel = new Promise<RTCDataChannel>((done) => {
     peer.ondatachannel = (e) => done(e.channel);
@@ -68,7 +72,7 @@ export async function acceptInvite(code: string): Promise<Reply> {
     peer.close();
     throw error;
   }
-  return { code: await localCode(peer), link, cancel: () => peer.close() };
+  return { code: await localCode(peer, tag), link, cancel: () => peer.close() };
 }
 
 async function linkOf(
@@ -100,7 +104,7 @@ async function linkOf(
     await new Promise<void>((done) => {
       channel.onopen = () => done();
     });
-  return {
+  return withHeartbeat({
     send(text) {
       if (channel.readyState === "open") channel.send(text);
     },
@@ -111,10 +115,13 @@ async function linkOf(
       if (closed) close();
     },
     close: shut,
-  };
+  });
 }
 
-async function localCode(peer: RTCPeerConnection): Promise<string> {
+async function localCode(
+  peer: RTCPeerConnection,
+  tag: number,
+): Promise<string> {
   if (peer.iceGatheringState !== "complete")
     await new Promise<void>((done) => {
       const timer = setTimeout(done, GATHER_MS);
@@ -125,5 +132,5 @@ async function localCode(peer: RTCPeerConnection): Promise<string> {
       };
     });
   const { type, sdp } = peer.localDescription!;
-  return pack(sdp, type === "offer" ? "O" : "A");
+  return pack(sdp, type === "offer" ? "O" : "A", tag);
 }

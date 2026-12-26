@@ -1,9 +1,23 @@
-// As telas de jogar com um amigo: trocar o convite e, já ligados, a sala onde
-// cada um escolhe a gangue. A conexão está em src/net; aqui é só a conversa
-// com o jogador.
+// As telas de jogar com amigos: trocar os convites e a sala onde cada um
+// escolhe a gangue. A conexão está em src/net; aqui é só a conversa com o
+// jogador.
 
-import { acceptInvite, createInvite, type Link } from "../net/link";
-import { createRoom, type Room, type RoomEvents } from "../net/room";
+import { unpack } from "../net/code";
+import {
+  acceptInvite,
+  createInvite,
+  type Invite,
+  type Link,
+} from "../net/link";
+import {
+  createGuestRoom,
+  createHostRoom,
+  MAX_SEATS,
+  type HostRoom,
+  type Room,
+  type RoomEvents,
+  type Wish,
+} from "../net/room";
 import { DIFFICULTIES, GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import { LOGO_URL } from "./emblems";
@@ -14,6 +28,11 @@ import { GANG_STYLE } from "./palette";
 import { portrait } from "./portrait";
 import type { Prefs } from "./settings";
 
+/** Tempo para a rede deixar os dois se ligarem, depois da resposta. */
+const LINK_MS = 20_000;
+/** Convites copiados e ainda sem resposta; passou disso, o mais velho sai. */
+const MAX_PENDING = 6;
+
 export type LobbyHandlers = {
   prefs(): Prefs;
   onChange(prefs: Prefs): void;
@@ -21,9 +40,7 @@ export type LobbyHandlers = {
   lookOf(gang: GangId): LookId;
   /** Qual versão do jogo é esta: as duas precisam ser iguais. */
   version: string;
-  events: Pick<RoomEvents, "onStart" | "onTurn" | "onLeft">;
-  /** A conexão caiu (com ou sem partida rodando). */
-  onClosed(): void;
+  events: Pick<RoomEvents, "onStart" | "onTurn" | "onDrop" | "onAlone">;
   onMenu(): void;
 };
 
@@ -75,109 +92,167 @@ export function createLobby(
       drop();
       welcome();
     });
+  const wish = (): Wish => ({
+    gang: handlers.prefs().gang,
+    looks: Object.fromEntries(
+      GANG_IDS.map((gang) => [gang, handlers.lookOf(gang)]),
+    ),
+  });
 
   function welcome(problem = ""): void {
-    const host = button(text().onlineHost, "primary", () => void invite());
+    const create = button(text().onlineHost, "primary", host);
     show(
       panel(
         ...(problem ? [el("p", "lobby-problem", problem)] : []),
         el("p", "detail", text().onlineIntro),
         el("div", "actions", "", [
-          host,
+          create,
           button(text().onlineJoin, "secondary", () => paste()),
-        ]),
-        el("div", "actions", "", [
           button(text().menu, "secondary", () => {
             lobby.leave();
             handlers.onMenu();
           }),
         ]),
       ),
-      host,
+      create,
     );
   }
 
-  const busy = (message: string): void =>
-    show(panel(el("p", "detail", message), el("div", "actions", "", [back()])));
+  // --------------------------------------------------------- quem convida
 
-  /** Quando a conexão fechar, abre a sala; se não fechar, conta o porquê. */
-  const whenLinked = (
-    linking: Promise<Link>,
-    host: boolean,
-    mine: number,
-  ): void => {
-    void linking.then((link) => {
-      if (mine !== attempt) return link.close();
-      cancel = null;
-      enter(link, host);
-    });
-  };
-
-  async function invite(): Promise<void> {
+  function host(): void {
     drop();
-    const mine = attempt;
-    busy(text().onlineCreating);
-    try {
-      const made = await createInvite();
-      if (mine !== attempt) return made.cancel();
-      cancel = made.cancel;
-      whenLinked(made.link, true, mine);
-      const problem = el("p", "lobby-problem");
-      const reply = pasteBox();
-      const connect = button(text().onlineConnect, "primary", () => {
-        problem.textContent = "";
-        made
-          .accept(reply.value)
-          .then(() => waitLink(connect, problem, mine))
-          .catch(() => (problem.textContent = text().onlineBadCode));
-      });
-      const copy = copyButton(inviteUrl(made.code), text().onlineCopyInvite);
-      show(
-        panel(
-          el("p", "lobby-step", text().onlineSendInvite),
-          copy,
-          el("label", "", text().onlinePasteReply, [reply]),
-          problem,
-          el("div", "actions", "", [connect, back()]),
-        ),
-        copy.querySelector("button") ?? undefined,
-      );
-    } catch {
-      if (mine === attempt) welcome(text().onlineFailed);
-    }
+    const made = createHostRoom(handlers.version, wish(), {
+      ...events,
+      onStart(start) {
+        showing = false;
+        events.onStart(start);
+      },
+      onChange: () => {
+        if (showing) draw(made, invites.root);
+      },
+      onClosed: () => undefined,
+    });
+    const invites = inviteBox(made);
+    cancel = invites.dispose;
+    room = made;
+    draw(made, invites.root);
   }
 
-  /** O código foi aceito; falta a rede deixar. Depois de um tempo, desiste. */
-  function waitLink(
-    connect: HTMLButtonElement,
-    problem: HTMLElement,
-    mine: number,
-  ): void {
-    connect.disabled = true;
-    connect.textContent = text().onlineConnecting;
-    problem.textContent = "";
-    setTimeout(() => {
-      if (mine !== attempt || room) return;
-      drop();
-      welcome(text().onlineFailed);
-    }, 20_000);
+  /**
+   * Os dois passos para chamar alguém: copiar um convite e colar a resposta.
+   * Cada convite serve para uma pessoa só. O próximo fica pronto antes do
+   * clique, porque o navegador só deixa copiar logo depois dele, e preparar
+   * um leva até 3 segundos.
+   */
+  function inviteBox(to: HostRoom): { root: HTMLElement; dispose(): void } {
+    const pending = new Map<number, Invite>();
+    let next: { tag: number; invite: Invite } | null = null;
+    // Começa num número qualquer: a resposta de uma sala antiga não serve.
+    let tag = Math.floor(Math.random() * 256);
+    let closed = false;
+    let connecting = 0;
+    const problem = el("p", "lobby-problem");
+    const status = el("p", "detail");
+    const copy = copier(
+      () => next && inviteUrl(next.invite.code),
+      () => {
+        if (!next) return;
+        pending.set(next.tag, next.invite);
+        next = null;
+        const [oldest] = pending;
+        if (oldest && pending.size > MAX_PENDING) forget(oldest[0]);
+        void prepare(text().onlineCopyAnother);
+      },
+    );
+    const forget = (which: number): void => {
+      pending.get(which)?.cancel();
+      pending.delete(which);
+    };
+    async function prepare(label: string): Promise<void> {
+      copy.ready(text().onlineCreating, false);
+      tag = (tag + 1) % 256;
+      const mine = tag;
+      try {
+        const invite = await createInvite(mine);
+        if (closed) return invite.cancel();
+        next = { tag: mine, invite };
+        copy.ready(label, true);
+      } catch {
+        problem.textContent = text().onlineFailed;
+      }
+    }
+    async function connect(reply: string): Promise<void> {
+      const { tag: which } = unpack(reply, "A");
+      const invite = pending.get(which);
+      if (!invite) throw new Error("Resposta de outro convite");
+      await invite.accept(reply);
+      // Este convite já foi usado: só falta a rede deixar.
+      pending.delete(which);
+      status.textContent = text().onlineConnecting;
+      connecting++;
+      let done = false;
+      const finish = (failed: boolean): void => {
+        if (done || closed) return;
+        done = true;
+        if (--connecting === 0) status.textContent = "";
+        if (!failed) return;
+        invite.cancel();
+        problem.textContent = text().onlineFailed;
+      };
+      setTimeout(() => finish(true), LINK_MS);
+      const link = await invite.link;
+      if (closed || done) return link.close();
+      finish(false);
+      to.join(link);
+    }
+    const box = pasteBox(() => {
+      const reply = box.value;
+      problem.textContent = "";
+      if (!reply.trim()) return;
+      connect(reply).then(
+        () => undefined,
+        () => (problem.textContent = text().onlineBadCode),
+      );
+      box.value = "";
+    });
+    void prepare(text().onlineCopyInvite);
+    return {
+      root: el("div", "lobby-invite", "", [
+        el("div", "lobby-steps", "", [
+          el("div", "", "", [
+            el("p", "lobby-step", text().onlineSendInvite),
+            copy.root,
+          ]),
+          el("label", "", text().onlinePasteReply, [box]),
+        ]),
+        status,
+        problem,
+      ]),
+      dispose() {
+        closed = true;
+        next?.invite.cancel();
+        for (const which of [...pending.keys()]) forget(which);
+      },
+    };
   }
+
+  // ------------------------------------------------------ quem foi chamado
 
   function paste(): void {
     const problem = el("p", "lobby-problem");
-    const code = pasteBox();
+    const code = pasteBox(() => {
+      problem.textContent = "";
+      if (!code.value.trim()) return;
+      join(code.value).catch(
+        () => (problem.textContent = text().onlineBadCode),
+      );
+    });
     show(
       panel(
         el("label", "", text().onlinePasteInvite, [code]),
         problem,
-        el("div", "actions", "", [
-          button(text().onlineNext, "primary", () => {
-            join(code.value).catch(
-              () => (problem.textContent = text().onlineBadCode),
-            );
-          }),
-          back(),
-        ]),
+        el("div", "actions", "", [back()]),
       ),
       code,
     );
@@ -190,80 +265,93 @@ export function createLobby(
     const made = await acceptInvite(code);
     if (mine !== attempt) return made.cancel();
     cancel = made.cancel;
-    whenLinked(made.link, false, mine);
-    const copy = copyButton(made.code, text().onlineCopyReply);
+    void made.link.then((link) => {
+      if (mine !== attempt) return link.close();
+      cancel = null;
+      enter(link);
+    });
+    const copy = copier(() => made.code);
+    copy.ready(text().onlineCopyReply, true);
     show(
       panel(
         el("p", "lobby-step", text().onlineSendReply),
-        copy,
+        copy.root,
         el("p", "detail", text().onlineReplyWait),
         el("div", "actions", "", [back()]),
       ),
-      copy.querySelector("button") ?? undefined,
+      copy.button,
     );
   }
 
-  function enter(link: Link, host: boolean): void {
-    const { gang } = handlers.prefs();
-    room = createRoom(
-      link,
-      host,
-      handlers.version,
-      { gang, look: handlers.lookOf(gang) },
-      handlers.lookOf,
-      {
-        ...events,
-        onStart(start) {
-          showing = false;
-          events.onStart(start);
-        },
-        onChange: () => {
-          if (room && showing) draw(room);
-        },
-        onClosed() {
-          room = null;
-          handlers.onClosed();
-          if (showing) welcome(text().onlineLost);
-        },
+  function enter(link: Link): void {
+    const made = createGuestRoom(link, handlers.version, wish(), {
+      ...events,
+      onStart(start) {
+        showing = false;
+        events.onStart(start);
       },
-    );
-    draw(room);
+      onChange: () => {
+        if (showing) draw(made);
+      },
+      onClosed() {
+        room = null;
+        if (showing) welcome(text().onlineLost);
+      },
+    });
+    room = made;
+    draw(made);
   }
 
-  /** A sala. Redesenhada inteira a cada mudança, como o menu. */
-  function draw(now: Room): void {
+  // ---------------------------------------------------------------- a sala
+
+  let invitePanel: HTMLElement | null = null;
+
+  /** Redesenhada inteira a cada mudança, como o menu. */
+  function draw(now: Room, invites?: HTMLElement): void {
+    invitePanel = invites ?? invitePanel;
     const prefs = handlers.prefs();
     const t = text();
-    const mine = now.mine();
-    const theirs = now.theirs();
-    const seat = (
-      who: string,
-      pick: { gang: GangId; look: string } | null,
-    ): HTMLElement => {
-      const box = el("div", "seat", "", [el("span", "field-label", who)]);
-      if (!pick) return box;
-      box.style.setProperty("--gang", GANG_STYLE[pick.gang].main);
-      box.append(
-        portrait(pick.gang, "fight", 150, 140, safeLook(pick.look)),
-        el("strong", "", t.gangs[pick.gang]),
-      );
-      return box;
-    };
-    const gangs = el("div", "lobby-gangs");
-    for (const gang of GANG_IDS) {
+    const seats = now.seats();
+    const me = now.me();
+    const full = seats.length === MAX_SEATS;
+
+    // Um cartão por gangue, com quem joga com ela. Clicar num livre troca.
+    const cards = GANG_IDS.map((gang) => {
+      const seat = seats.find((s) => s.gang === gang);
+      const mine = seat !== undefined && seat.id === me?.id;
+      let who = t.onlineComputer;
+      if (mine) who = t.onlineYou;
+      else if (seat) who = seat.id === 0 ? t.onlineOwner : t.onlineFriend;
+      if (seat && !seat.same) who = t.onlineOtherVersion;
+      else if (seat?.away) who = t.onlineAway(who);
+      const card = el("button", "seat");
+      card.type = "button";
+      card.style.setProperty("--gang", GANG_STYLE[gang].main);
+      card.classList.toggle("taken", seat !== undefined);
+      card.setAttribute("aria-pressed", String(mine));
+      // Com a sala cheia, clicar na de alguém troca as duas.
+      card.disabled = mine || (seat !== undefined && (!full || seat.away));
       const logo = el("img", "gang-card-logo");
       logo.src = LOGO_URL[gang];
       logo.alt = "";
-      const b = button(t.gangs[gang], "secondary", () => {
+      card.append(
+        portrait(
+          gang,
+          seat ? "fight" : "idle",
+          118,
+          112,
+          seat ? safeLook(seat.look) : "none",
+        ),
+        el("strong", "", "", [logo, new Text(t.gangs[gang])]),
+        el("span", "seat-who", who),
+      );
+      card.addEventListener("click", () => {
         handlers.onChange({ ...handlers.prefs(), gang });
-        now.pick({ gang, look: handlers.lookOf(gang) });
+        now.pick(gang);
       });
-      b.prepend(logo);
-      b.disabled = gang === theirs?.gang;
-      b.setAttribute("aria-pressed", String(gang === mine.gang));
-      b.style.setProperty("--gang", GANG_STYLE[gang].main);
-      gangs.append(b);
-    }
+      return card;
+    });
+
     const change = (next: Partial<Prefs>): void => {
       handlers.onChange({ ...handlers.prefs(), ...next });
       draw(now);
@@ -290,11 +378,15 @@ export function createLobby(
           ]),
         ]
       : [el("p", "detail", t.onlineHostRules)];
-    const actions = el("div", "actions");
+
     let status = "";
     if (!now.sameVersion()) status = t.onlineVersion;
+    else if (seats.some((s) => s.away && s.id !== me?.id))
+      status = t.onlineFriendAway;
     else if (!now.host) status = t.onlineWaitHost;
-    else if (!now.canStart()) status = t.onlineFriendAway;
+    else if (full) status = t.onlineFull;
+    else if (seats.length === 1) status = t.onlineEmpty;
+    const actions = el("div", "actions");
     if (now.host) {
       const start = button(t.onlineStart, "primary", () =>
         now.start(handlers.prefs(), Math.floor(Math.random() * 1_000_000) + 1),
@@ -308,26 +400,26 @@ export function createLobby(
         handlers.onMenu();
       }),
     );
-    show(
-      panel(
-        el("div", "seats", "", [
-          seat(t.onlineYou, mine),
-          el("span", "versus", "VS"),
-          seat(t.onlineFriend, theirs),
-        ]),
-        gangs,
-        ...rules,
-        ...(status ? [el("p", "detail", status)] : []),
-        actions,
-      ),
+    const body = panel(
+      el("div", "seats", "", cards),
+      ...(now.host && !full && invitePanel ? [invitePanel] : []),
+      ...rules,
+      ...(status ? [el("p", "detail lobby-status", status)] : []),
+      actions,
     );
+    body.classList.add("lobby-room");
+    show(body);
   }
 
-  function pasteBox(): HTMLTextAreaElement {
+  // --------------------------------------------------------------- pedaços
+
+  /** Onde se cola um código: reage na hora, sem precisar de outro botão. */
+  function pasteBox(onPaste: () => void): HTMLTextAreaElement {
     const box = el("textarea", "code-box");
     box.placeholder = text().onlinePasteHere;
     box.rows = 2;
     box.spellcheck = false;
+    box.addEventListener("input", onPaste);
     return box;
   }
 
@@ -335,9 +427,8 @@ export function createLobby(
    * O texto do convite não diz nada a ninguém, então fica escondido atrás do
    * botão. Só aparece, já marcado, se o navegador não deixar copiar.
    */
-  function copyButton(value: string, label: string): HTMLElement {
+  function copier(value: () => string | null, onTaken?: () => void) {
     const box = el("textarea", "code-box");
-    box.value = value;
     box.readOnly = true;
     box.rows = 3;
     const fallback = el("div", "copy-fallback", "", [
@@ -345,26 +436,48 @@ export function createLobby(
       box,
     ]);
     fallback.hidden = true;
+    let label = "";
+    let enabled = false;
+    let praising = false;
+    const refresh = (): void => {
+      copy.textContent = praising ? text().onlineCopied : label;
+      copy.classList.toggle("copied", praising);
+      copy.disabled = !praising && !enabled;
+    };
     let timer = 0;
-    const copy = button(label, "primary", () => {
-      navigator.clipboard.writeText(value).then(
+    const copy = button("", "primary", () => {
+      const code = value();
+      if (!code) return;
+      navigator.clipboard.writeText(code).then(
         () => {
-          copy.textContent = text().onlineCopied;
-          copy.classList.add("copied");
+          praising = true;
+          fallback.hidden = true;
           clearTimeout(timer);
           timer = window.setTimeout(() => {
-            copy.textContent = label;
-            copy.classList.remove("copied");
+            praising = false;
+            refresh();
           }, 2200);
+          onTaken?.();
+          refresh();
         },
         () => {
+          box.value = code;
           fallback.hidden = false;
           box.select();
+          onTaken?.();
         },
       );
     });
     copy.classList.add("copy-button");
-    return el("div", "copy", "", [copy, fallback]);
+    return {
+      root: el("div", "copy", "", [copy, fallback]),
+      button: copy,
+      ready(next: string, on: boolean): void {
+        label = next;
+        enabled = on;
+        refresh();
+      },
+    };
   }
 
   const lobby: Lobby = {
@@ -377,6 +490,7 @@ export function createLobby(
     leave() {
       drop();
       showing = false;
+      invitePanel = null;
       const old = room;
       room = null;
       old?.close();
