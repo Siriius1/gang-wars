@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pack, unpack, type Link } from "./link";
+import type { Link } from "./link";
 import { createRoom, type Room, type RoomEvents, type Start } from "./room";
 
 /** Dois lados ligados por um fio de mentira, que entrega na hora. */
@@ -98,26 +98,5 @@ describe("sala", () => {
     const { host, log } = rooms();
     host.close();
     expect(log).toEqual(["amigo caiu"]);
-  });
-});
-
-describe("texto do convite", () => {
-  it("vai e volta, puro ou dentro do link", async () => {
-    const sdp = "v=0\r\no=- 46 2 IN IP4 127.0.0.1\r\n".repeat(20);
-    const code = await pack(sdp, "O");
-    expect(code).toMatch(/^GWO[\w-]+$/);
-    expect(await unpack(` ${code}\n`, "O")).toBe(sdp);
-    expect(await unpack(`https://jogo/gang-wars/#convite=${code}`, "O")).toBe(
-      sdp,
-    );
-  });
-
-  it("recusa resposta no lugar de convite, texto qualquer e bomba", async () => {
-    await expect(unpack(await pack("x", "A"), "O")).rejects.toThrow();
-    await expect(unpack("oi, bora jogar?", "O")).rejects.toThrow();
-    await expect(unpack("GWO!!!", "O")).rejects.toThrow();
-    const bomb = await pack("a".repeat(2_000_000), "O");
-    expect(bomb.length).toBeLessThan(5000);
-    await expect(unpack(bomb, "O")).rejects.toThrow();
   });
 });

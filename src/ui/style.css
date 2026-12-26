@@ -2349,8 +2349,40 @@ body:has(.title-screen) .sound-panel {
   word-break: break-all;
 }
 
+.lobby-step {
+  margin: 14px 0 0;
+  font-weight: 700;
+  text-align: left;
+}
+
+.copy {
+  margin: 14px 0 26px;
+}
+
+/* A mesma largura nos dois textos, para o botão não pular ao copiar. */
 .copy-button {
-  margin-top: 8px;
+  min-width: 340px;
+  max-width: 100%;
+}
+
+.title-screen .copy-button {
+  padding-inline: 20px;
+}
+
+.copy-button.copied {
+  background: linear-gradient(180deg, #a8f0b4, #4ccf6a 50%, #23a455);
+  box-shadow:
+    0 4px 0 #12602f,
+    0 10px 24px rgba(60, 210, 110, 0.35);
+  color: #04240f;
+}
+
+.copy-fallback {
+  margin-top: 16px;
+}
+
+.copy-fallback .detail {
+  margin-bottom: 8px;
 }
 
 .lobby-problem {
