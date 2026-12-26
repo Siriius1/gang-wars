@@ -2315,7 +2315,7 @@ body:has(.title-screen) .sound-panel {
   }
 }
 
-/* ----------------------------------------------- jogar com um amigo */
+/* ------------------------------------------------- jogar com amigos */
 
 .panel.lobby {
   width: min(680px, 94vw);
@@ -2405,62 +2405,136 @@ body:has(.title-screen) .sound-panel {
   opacity: 0.4;
 }
 
+/* A sala: mais larga, com um cartão por gangue. */
+.panel.lobby.lobby-room {
+  width: min(900px, 96vw);
+  padding: 20px 28px;
+}
+
 .seats {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
 }
 
 .seat {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-width: 180px;
-  min-height: 200px;
-  padding: 12px;
-  border: 2px solid var(--gang, rgba(255, 255, 255, 0.15));
+  gap: 2px;
+  padding: 8px 6px 10px;
+  border: 2px solid color-mix(in srgb, var(--gang) 35%, transparent);
   border-radius: 16px;
+  background: rgba(10, 12, 22, 0.55);
+  transition:
+    transform 0.15s,
+    border-color 0.15s;
+}
+
+.seat.taken {
+  border-color: var(--gang);
   background: radial-gradient(
-    70% 60% at 50% 50%,
-    color-mix(in srgb, var(--gang, #444) 45%, transparent),
-    transparent
+    75% 65% at 50% 40%,
+    color-mix(in srgb, var(--gang) 45%, transparent),
+    rgba(10, 12, 22, 0.55)
   );
 }
 
+.seat[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--gang),
+    0 0 26px color-mix(in srgb, var(--gang) 55%, transparent);
+}
+
+.seat:not(:disabled):hover {
+  transform: translateY(-3px);
+  border-color: var(--gang);
+}
+
+/* Gangue do computador: apagada, para as pessoas aparecerem mais. */
+.seat:not(.taken) .portrait {
+  opacity: 0.45;
+}
+
+.lobby .seat:disabled {
+  opacity: 1;
+}
+
 .seat strong {
-  font-size: 19px;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.versus {
-  font-size: 30px;
-  font-style: italic;
-  font-weight: 900;
-  color: #ffd23f;
-}
-
-.lobby-gangs {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 16px 0;
-}
-
-.lobby-gangs button {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
-  font-size: 15px;
+  gap: 6px;
+  font-size: 16px;
+  font-weight: 900;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--gang) 70%, #fff);
 }
 
-.lobby-gangs button[aria-pressed="true"] {
-  border-color: var(--gang);
-  background: color-mix(in srgb, var(--gang) 40%, #10121c);
+.seat strong img {
+  width: 22px;
+  height: 22px;
+}
+
+.seat-who {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #aeb6c8;
+}
+
+.seat.taken .seat-who {
+  color: #fff;
+}
+
+.lobby-invite {
+  margin-top: 14px;
+  padding: 2px 18px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.lobby-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 24px;
+}
+
+.lobby-invite .copy {
+  margin: 8px 0 0;
+}
+
+.lobby-invite .copy-button {
+  width: 100%;
+  min-width: 0;
+  padding-block: 13px;
+  font-size: 17px;
+}
+
+.lobby-room .lobby-rules {
+  margin-top: 14px;
+}
+
+.lobby-room .lobby-status {
+  margin-top: 12px;
+}
+
+.lobby-room .actions {
+  flex-direction: row;
+  margin-top: 14px;
+}
+
+.lobby-room .actions .primary {
+  min-width: 260px;
+}
+
+@media (max-width: 640px) {
+  .seats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .lobby-steps {
+    grid-template-columns: 1fr;
+  }
 }
 
 .lobby-rules {

@@ -16,6 +16,7 @@ import { checksum } from "../sim/checksum";
 import { canBuy } from "../sim/economy";
 import { applyOrder, type GangOrder } from "../sim/orders";
 import type { Lockstep } from "../net/lockstep";
+import type { Farewell } from "../net/protocol";
 import { STEPS_PER_SECOND, createWorld, step } from "../sim/world";
 import { weatherAt } from "./atmosphere";
 import { Animations } from "./animation";
@@ -58,16 +59,14 @@ import { shownAt } from "./whereabouts";
 
 export type MatchMode = "play" | "watch" | "learn";
 
-/** Uma partida contra outra pessoa, cada uma no seu computador. */
+/** Uma partida contra outras pessoas, cada uma no seu computador. */
 export type Online = {
-  rival: GangId;
+  /** As gangues das outras pessoas. */
+  rivals: readonly GangId[];
   lock: Lockstep;
-  /** O outro lado não responde há SILENCE segundos. */
-  onSilence(): void;
+  /** O mundo desse jogador ficou diferente do nosso. */
+  onOdd(gang: GangId): void;
 };
-
-/** Quanto esperar o outro jogador antes de seguir sem ele, em segundos. */
-const SILENCE = 12;
 
 export type MatchOptions = {
   seed: number;
@@ -82,7 +81,7 @@ export type MatchOptions = {
   sound: Sound;
   /** O botão de sair do tutorial. */
   onQuit?: () => void;
-  /** Só no multiplayer. As duas gangues restantes são do computador. */
+  /** Só no multiplayer. As gangues que sobram são do computador. */
   online?: Online;
 };
 
@@ -106,8 +105,10 @@ export type Match = {
   /** Há uma cena passando (combo final, queda de base). */
   inScene(): boolean;
   skipScene(): void;
-  /** O outro jogador saiu (ou a rede caiu): o computador assume a gangue. */
-  rivalLeft(lost: "left" | "desync"): void;
+  /** Alguém saiu: o computador assume a gangue dele a partir do turno. */
+  rivalLeft(gang: GangId, turn: number, why: Farewell): void;
+  /** Sem conexão com ninguém: daqui em diante, só contra o computador. */
+  alone(why: Farewell): void;
   /** O tutorial chegou ao fim. */
   learned(): boolean;
   step(): void;
@@ -132,10 +133,11 @@ export function createMatch(
   );
   const humanGang = mode === "watch" ? null : player;
   const ais = GANG_IDS.filter(
-    (gang) => mode !== "learn" && gang !== humanGang && gang !== online?.rival,
+    (gang) =>
+      mode !== "learn" && gang !== humanGang && !online?.rivals.includes(gang),
   ).map((gang) =>
-    // Com dois jogadores, as IAs não têm um favorito: a escolha precisa ser a
-    // mesma nos dois computadores.
+    // Com mais de uma pessoa, as IAs não têm um favorito: a escolha precisa
+    // ser a mesma em todos os computadores.
     createAi(world, gang, options.difficulty, online ? null : humanGang),
   );
   /** Toda ordem do jogador passa por aqui. */
@@ -145,10 +147,12 @@ export function createMatch(
     online.lock.issue(order);
     return true;
   };
-  /** Segundos esperando as ordens do outro jogador. */
+  /** Segundos esperando as ordens de alguém. */
   let waiting = 0;
   let stalled = false;
   const notice = online && createNotice();
+  /** De quem já avisamos que o mundo ficou diferente. */
+  const reported = new Set<GangId>();
   const animations = new Animations();
   const effects = new Effects(looks);
   const stats: MatchStats = { born: zeros(), lost: zeros() };
@@ -365,8 +369,33 @@ export function createMatch(
     if (wanted !== cursor) canvas.style.cursor = cursor = wanted;
   };
 
-  /** O outro jogador já não está: quem joga a gangue dele é o computador. */
-  let abandoned = false;
+  /** Por que cada um saiu, para o aviso. */
+  const farewells = new Map<GangId, Farewell>();
+  /** Perdemos todos de uma vez: um aviso só. */
+  let cutOff: Farewell | null = null;
+  /**
+   * O computador assume as gangues de quem saiu. Todos os que ficaram passam
+   * por aqui no mesmo turno, então o sorteio da IA também sai igual.
+   */
+  const takeOver = (left: readonly GangId[]): void => {
+    if (!online || left.length === 0 || world.finished) return;
+    // Sozinho, a dificuldade volta a valer como na partida normal.
+    const favorite = online.lock.players() === 1 ? humanGang : null;
+    for (const gang of left) {
+      if (!world.eliminated.includes(gang))
+        ais.push(createAi(world, gang, options.difficulty, favorite));
+      const name = text.gangs[gang];
+      const why = farewells.get(gang) ?? cutOff;
+      notice?.show(
+        cutOff && left.length > 1
+          ? text.onlineAlone
+          : why === "desync"
+            ? text.onlineDesync(name)
+            : text.onlineLeft(name),
+        7,
+      );
+    }
+  };
   const result: Match = {
     world,
     mode,
@@ -377,7 +406,7 @@ export function createMatch(
     history: historian.history,
 
     feats: () =>
-      // Contra um amigo não conta: seria fácil demais combinar as vitórias.
+      // Contra amigos não conta: seria fácil demais combinar as vitórias.
       mode !== "play" || !humanGang || online
         ? null
         : {
@@ -400,20 +429,13 @@ export function createMatch(
     skipScene: () => cinema.skip(),
     learned: () => course?.finished ?? false,
 
-    rivalLeft(lost) {
-      if (!online || abandoned) return;
-      abandoned = true;
-      online.lock.drop(online.rival);
-      if (world.finished) return;
-      // Daqui em diante a partida é só deste computador, então não importa que
-      // o sorteio desta IA não aconteça do outro lado.
-      if (!world.eliminated.includes(online.rival))
-        ais.push(createAi(world, online.rival, options.difficulty, humanGang));
-      const name = text.gangs[online.rival];
-      notice?.show(
-        lost === "left" ? text.onlineLeft(name) : text.onlineDesync(name),
-        7,
-      );
+    rivalLeft(gang, turn, why) {
+      farewells.set(gang, why);
+      online?.lock.drop(gang, turn);
+    },
+    alone(why) {
+      cutOff ??= why;
+      online?.lock.alone();
     },
 
     step() {
@@ -429,11 +451,17 @@ export function createMatch(
         }
       }
       if (online) {
-        const orders = online.lock.advance(world.tick, () => checksum(world));
-        stalled = !orders;
-        if (!orders) return;
-        for (const { gang, order } of orders) applyOrder(world, gang, order);
-        if (online.lock.desynced() && !abandoned) result.rivalLeft("desync");
+        const turn = online.lock.advance(world.tick, () => checksum(world));
+        stalled = !turn;
+        if (!turn) return;
+        takeOver(turn.left);
+        for (const { gang, order } of turn.orders)
+          applyOrder(world, gang, order);
+        for (const gang of online.lock.odd()) {
+          if (reported.has(gang)) continue;
+          reported.add(gang);
+          online.onOdd(gang);
+        }
       }
       for (const ai of ais) updateAi(world, ai);
       animations.beforeStep(world);
@@ -458,13 +486,9 @@ export function createMatch(
         // sem passo novo faria os bonecos irem e voltarem.
         if (stalled) alpha = 1;
         waiting = stalled ? waiting + seconds : 0;
-        if (waiting > 0.6)
-          notice?.show(text.onlineWaiting(text.gangs[online.rival]), 0.3);
-        if (waiting > SILENCE) {
-          waiting = 0;
-          result.rivalLeft("left");
-          online.onSilence();
-        }
+        const [late] = online.lock.waitingFor();
+        if (waiting > 0.6 && late)
+          notice?.show(text.onlineWaiting(text.gangs[late]), 0.3);
         notice?.update(seconds);
       }
 

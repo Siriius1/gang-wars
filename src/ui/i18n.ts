@@ -150,7 +150,7 @@ export type Strings = {
   lookPlain: string;
   lookNames: Record<GangId, Record<LookId, string>>;
   lookHow: Record<EarnedLook, (goal: number, gang: string) => string>;
-  // Jogar com um amigo
+  // Jogar com amigos
   onlineTitle: string;
   onlineIntro: string;
   onlineHost: string;
@@ -161,12 +161,11 @@ export type Strings = {
   onlinePasteInvite: string;
   onlineSendReply: string;
   onlineCopyInvite: string;
+  onlineCopyAnother: string;
   onlineCopyReply: string;
   onlineCopied: string;
   onlineCopyFailed: string;
   onlinePasteHere: string;
-  onlineConnect: string;
-  onlineNext: string;
   onlineBack: string;
   onlineConnecting: string;
   onlineReplyWait: string;
@@ -175,7 +174,13 @@ export type Strings = {
   onlineLost: string;
   onlineVersion: string;
   onlineYou: string;
+  onlineOwner: string;
   onlineFriend: string;
+  onlineComputer: string;
+  onlineOtherVersion: string;
+  onlineAway: (who: string) => string;
+  onlineEmpty: string;
+  onlineFull: string;
   onlineHostRules: string;
   onlineStart: string;
   onlineFriendAway: string;
@@ -185,6 +190,7 @@ export type Strings = {
   onlineNoPause: string;
   onlineLeft: (gang: string) => string;
   onlineDesync: (gang: string) => string;
+  onlineAlone: string;
   onlineWaiting: (gang: string) => string;
   close: string;
   factWins: string;
@@ -446,46 +452,54 @@ export const STRINGS: Record<Lang, Strings> = {
       mask: (n, gang) => `Vença ${n} partidas com a ${gang}`,
       legend: (n, gang) => `Vença ${n} partidas no Difícil com a ${gang}`,
     },
-    onlineTitle: "Jogar com um amigo",
+    onlineTitle: "Jogar com amigos",
     onlineIntro:
-      "Vocês dois contra duas gangues do computador, e um contra o outro. A conexão é direta entre os dois computadores: um manda o convite, o outro devolve uma resposta.",
+      "De 2 a 4 pessoas, todas contra todas. O computador joga com as gangues que sobrarem. A conexão é direta: você manda um convite para cada amigo e cola a resposta de cada um.",
     onlineHost: "Criar sala",
     onlineJoin: "Recebi um convite",
-    onlineCreating: "Preparando a conexão...",
-    onlineSendInvite: "1. Mande este convite para o seu amigo",
-    onlinePasteReply: "2. Cole aqui a resposta que ele mandar",
-    onlinePasteInvite: "1. Cole aqui o convite que você recebeu",
-    onlineSendReply: "Mande esta resposta de volta para o seu amigo",
+    onlineCreating: "Preparando...",
+    onlineSendInvite: "1. Mande um convite para cada amigo",
+    onlinePasteReply: "2. Cole aqui a resposta de cada um",
+    onlinePasteInvite: "Cole aqui o convite que você recebeu",
+    onlineSendReply: "Mande esta resposta de volta para quem convidou você",
     onlineCopyInvite: "Copiar convite",
+    onlineCopyAnother: "Copiar outro convite",
     onlineCopyReply: "Copiar resposta",
     onlineCopied: "Copiado!",
     onlineCopyFailed:
       "O navegador não deixou copiar. O texto está marcado: aperte Ctrl+C.",
     onlinePasteHere: "Clique aqui e aperte Ctrl+V",
-    onlineConnect: "Conectar",
-    onlineNext: "Continuar",
     onlineBack: "Voltar",
     onlineConnecting: "Conectando...",
     onlineReplyWait:
-      "Esperando o seu amigo colar a resposta. Não feche esta página.",
-    onlineBadCode: "Esse texto não é o código certo. Copie de novo, inteiro.",
+      "Esperando quem convidou colar a resposta. Não feche esta página.",
+    onlineBadCode:
+      "Esse não é o texto certo. Copie de novo, inteiro. Se não adiantar, recarreguem a página (Ctrl+F5) e façam um convite novo.",
     onlineFailed:
       "Não deu para conectar. Algumas redes (de empresa ou de celular) não deixam. Tentem de novo com um convite novo.",
-    onlineLost: "A conexão com o seu amigo caiu.",
+    onlineLost: "A sala fechou: a conexão com quem a criou caiu.",
     onlineVersion:
-      "Vocês estão com versões diferentes do jogo. Os dois precisam recarregar a página (Ctrl+F5).",
+      "Tem gente com outra versão do jogo. Todos precisam recarregar a página (Ctrl+F5).",
     onlineYou: "Você",
-    onlineFriend: "Seu amigo",
+    onlineOwner: "Dono da sala",
+    onlineFriend: "Amigo",
+    onlineComputer: "Computador",
+    onlineOtherVersion: "Outra versão",
+    onlineAway: (who) => `${who} (em partida)`,
+    onlineEmpty: "Falta pelo menos um amigo para começar.",
+    onlineFull: "Sala cheia! Clicar na gangue de alguém troca as duas.",
     onlineHostRules: "Quem criou a sala escolhe o modo e a dificuldade.",
     onlineStart: "Começar",
-    onlineFriendAway: "Esperando o seu amigo voltar da partida...",
-    onlineWaitHost: "Esperando o seu amigo começar a partida...",
+    onlineFriendAway: "Esperando todos voltarem da partida...",
+    onlineWaitHost: "Esperando o dono da sala começar...",
     onlineLeave: "Sair da sala",
     onlineRoom: "Voltar para a sala",
-    onlineNoPause: "A partida continua: com um amigo não dá para pausar.",
-    onlineLeft: (gang) => `Seu amigo saiu. O computador assumiu a ${gang}.`,
+    onlineNoPause: "A partida continua: com amigos não dá para pausar.",
+    onlineLeft: (gang) =>
+      `Quem jogava com a ${gang} saiu. O computador assumiu.`,
     onlineDesync: (gang) =>
-      `As duas partidas se separaram. O computador assumiu a ${gang}.`,
+      `A partida da ${gang} se separou da sua. O computador assumiu.`,
+    onlineAlone: "A sala caiu. Agora é você contra o computador.",
     onlineWaiting: (gang) => `Esperando a ${gang}...`,
     close: "Fechar",
     factWins: "Vitórias",
@@ -741,46 +755,53 @@ export const STRINGS: Record<Lang, Strings> = {
       mask: (n, gang) => `Win ${n} matches as ${gang}`,
       legend: (n, gang) => `Win ${n} matches on Hard as ${gang}`,
     },
-    onlineTitle: "Play with a friend",
+    onlineTitle: "Play with friends",
     onlineIntro:
-      "The two of you against two computer gangs, and against each other. The connection goes straight between the two computers: one sends the invite, the other sends a reply back.",
+      "2 to 4 people, everyone against everyone. The computer plays the gangs that are left. The connection is direct: you send one invite to each friend and paste the reply each one sends.",
     onlineHost: "Create room",
     onlineJoin: "I got an invite",
-    onlineCreating: "Preparing the connection...",
-    onlineSendInvite: "1. Send this invite to your friend",
-    onlinePasteReply: "2. Paste the reply they send you",
-    onlinePasteInvite: "1. Paste the invite you received",
-    onlineSendReply: "Send this reply back to your friend",
+    onlineCreating: "Preparing...",
+    onlineSendInvite: "1. Send one invite to each friend",
+    onlinePasteReply: "2. Paste each reply here",
+    onlinePasteInvite: "Paste the invite you received",
+    onlineSendReply: "Send this reply back to whoever invited you",
     onlineCopyInvite: "Copy invite",
+    onlineCopyAnother: "Copy another invite",
     onlineCopyReply: "Copy reply",
     onlineCopied: "Copied!",
     onlineCopyFailed:
       "The browser blocked copying. The text is selected: press Ctrl+C.",
     onlinePasteHere: "Click here and press Ctrl+V",
-    onlineConnect: "Connect",
-    onlineNext: "Continue",
     onlineBack: "Back",
     onlineConnecting: "Connecting...",
-    onlineReplyWait:
-      "Waiting for your friend to paste the reply. Keep this page open.",
-    onlineBadCode: "That is not the right code. Copy it again, all of it.",
+    onlineReplyWait: "Waiting for the reply to be pasted. Keep this page open.",
+    onlineBadCode:
+      "That is not the right text. Copy it again, all of it. If that fails, reload the page (Ctrl+F5) and use a new invite.",
     onlineFailed:
       "Could not connect. Some networks (work or mobile) block it. Try again with a new invite.",
-    onlineLost: "The connection to your friend was lost.",
+    onlineLost: "The room closed: the connection to its owner was lost.",
     onlineVersion:
-      "You are on different versions of the game. Both of you need to reload the page (Ctrl+F5).",
+      "Someone is on a different version of the game. Everyone needs to reload the page (Ctrl+F5).",
     onlineYou: "You",
-    onlineFriend: "Your friend",
+    onlineOwner: "Room owner",
+    onlineFriend: "Friend",
+    onlineComputer: "Computer",
+    onlineOtherVersion: "Other version",
+    onlineAway: (who) => `${who} (in a match)`,
+    onlineEmpty: "You need at least one friend to start.",
+    onlineFull: "Room full! Clicking someone's gang swaps the two.",
     onlineHostRules: "Whoever created the room picks the mode and difficulty.",
     onlineStart: "Start",
-    onlineFriendAway: "Waiting for your friend to leave the match...",
-    onlineWaitHost: "Waiting for your friend to start the match...",
+    onlineFriendAway: "Waiting for everyone to leave the match...",
+    onlineWaitHost: "Waiting for the room owner to start...",
     onlineLeave: "Leave room",
     onlineRoom: "Back to the room",
-    onlineNoPause: "The match goes on: no pausing with a friend.",
-    onlineLeft: (gang) => `Your friend left. The computer took over ${gang}.`,
+    onlineNoPause: "The match goes on: no pausing with friends.",
+    onlineLeft: (gang) =>
+      `Whoever played ${gang} left. The computer took over.`,
     onlineDesync: (gang) =>
-      `The two matches drifted apart. The computer took over ${gang}.`,
+      `The ${gang} match drifted away from yours. The computer took over.`,
+    onlineAlone: "The room is gone. Now it is you against the computer.",
     onlineWaiting: (gang) => `Waiting for ${gang}...`,
     close: "Close",
     factWins: "Wins",

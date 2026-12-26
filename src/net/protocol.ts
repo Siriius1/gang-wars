@@ -16,22 +16,45 @@ import { MAX_ORDERS, type TurnPacket } from "./lockstep";
 /** O que cada um escolhe na sala. `look` é o visual, só aparência. */
 export type Pick = { gang: GangId; look: string };
 
+/** Um lugar na sala, como o dono o anuncia. O dono é sempre o 0. */
+export type Seat = Pick & {
+  id: number;
+  /** Ainda está numa partida. */
+  away: boolean;
+  /** Se roda a mesma versão do jogo que o dono. */
+  same: boolean;
+};
+
+/** Por que o computador assumiu uma gangue. */
+export type Farewell = "left" | "desync";
+
 export type Message =
-  /** Ao conectar: qual versão do jogo está rodando. */
-  | { t: "hello"; version: string }
-  | ({ t: "pick" } & Pick)
-  /** Só o dono da sala manda. Traz a escolha final dos dois. */
+  /**
+   * Ao conectar, os dois lados. O convidado diz também a gangue que quer e o
+   * visual que usa em cada uma, porque quem distribui as gangues é o dono.
+   */
+  | { t: "hello"; version: string; gang?: GangId; looks?: Looks }
+  // Do convidado para o dono.
+  /** Quero trocar de gangue. */
+  | { t: "pick"; gang: GangId }
+  /** Saí da partida (e voltei para a sala). */
+  | { t: "left" }
+  // Do dono para os convidados.
+  | { t: "room"; you: number; seats: Seat[] }
   | {
       t: "start";
       seed: number;
       difficulty: Difficulty;
       blackout: boolean;
-      host: Pick;
-      guest: Pick;
+      players: Pick[];
+      /** Qual dos jogadores é quem recebe. */
+      you: number;
     }
-  | ({ t: "turn" } & TurnPacket)
-  /** Saiu da partida (e voltou para a sala). */
-  | { t: "left" };
+  | { t: "drop"; gang: GangId; turn: number; why: Farewell }
+  /** Dos dois lados. O dono diz de que gangue é; o convidado só manda a sua. */
+  | ({ t: "turn"; gang?: GangId } & TurnPacket);
+
+export type Looks = Partial<Record<GangId, string>>;
 
 /** Limites folgados: são 150 bonecos por gangue. */
 const MAX_TEXT = 200_000;
@@ -52,6 +75,32 @@ const isWord = (v: unknown): v is string =>
 function readPick(v: unknown): Pick | null {
   if (!isObject(v) || !isGang(v.gang) || !isWord(v.look)) return null;
   return { gang: v.gang, look: v.look };
+}
+
+function readLooks(v: unknown): Looks | null {
+  if (!isObject(v)) return null;
+  const looks: Looks = {};
+  for (const gang of GANG_IDS) if (isWord(v[gang])) looks[gang] = v[gang];
+  return looks;
+}
+
+/** De 1 a 4 lugares, e nenhuma gangue repetida. */
+function readGangs<T extends Pick>(
+  v: unknown,
+  read: (item: unknown) => T | null,
+): T[] | null {
+  if (!Array.isArray(v) || v.length < 1 || v.length > GANG_IDS.length)
+    return null;
+  const list = v.map(read);
+  if (!list.every((item) => item !== null)) return null;
+  return new Set(list.map((p) => p.gang)).size === list.length ? list : null;
+}
+
+function readSeat(v: unknown): Seat | null {
+  const pick = readPick(v);
+  if (!pick || !isObject(v) || !isInt(v.id)) return null;
+  if (typeof v.away !== "boolean" || typeof v.same !== "boolean") return null;
+  return { ...pick, id: v.id, away: v.away, same: v.same };
 }
 
 function readTarget(v: unknown): TargetRef | null {
@@ -96,6 +145,7 @@ function readTurn(v: Loose): Message | null {
     t: "turn",
     turn: v.turn,
     orders,
+    ...(isGang(v.gang) && { gang: v.gang }),
     ...(v.sum !== undefined && { sum: v.sum }),
   };
 }
@@ -111,22 +161,36 @@ export function parseMessage(text: string): Message | null {
   }
   if (!isObject(v)) return null;
   switch (v.t) {
-    case "hello":
-      return isWord(v.version) ? { t: "hello", version: v.version } : null;
-    case "pick": {
-      const pick = readPick(v);
-      return pick && { t: "pick", ...pick };
+    case "hello": {
+      if (!isWord(v.version)) return null;
+      const looks = readLooks(v.looks);
+      return {
+        t: "hello",
+        version: v.version,
+        ...(isGang(v.gang) && { gang: v.gang }),
+        ...(looks && { looks }),
+      };
+    }
+    case "pick":
+      return isGang(v.gang) ? { t: "pick", gang: v.gang } : null;
+    case "room": {
+      const seats = readGangs(v.seats, readSeat);
+      return seats && isInt(v.you) ? { t: "room", you: v.you, seats } : null;
     }
     case "start": {
-      const host = readPick(v.host);
-      const guest = readPick(v.guest);
+      const players = readGangs(v.players, readPick);
       const difficulty = DIFFICULTIES.find((d) => d === v.difficulty);
-      if (!host || !guest || host.gang === guest.gang || !difficulty)
-        return null;
+      if (!players || players.length < 2 || !difficulty) return null;
       if (!isInt(v.seed, 0xffffffff) || typeof v.blackout !== "boolean")
         return null;
-      const { seed, blackout } = v;
-      return { t: "start", seed, difficulty, blackout, host, guest };
+      if (!isInt(v.you, players.length - 1)) return null;
+      const { seed, blackout, you } = v;
+      return { t: "start", seed, difficulty, blackout, players, you };
+    }
+    case "drop": {
+      if (!isGang(v.gang) || !isInt(v.turn)) return null;
+      const why = v.why === "desync" ? "desync" : "left";
+      return { t: "drop", gang: v.gang, turn: v.turn, why };
     }
     case "turn":
       return readTurn(v);

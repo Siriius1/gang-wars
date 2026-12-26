@@ -14,7 +14,7 @@ Cada boneco derrubado rende moedas (1 por verde, 2 por cinza, 3 por roxo, 4 por 
 
 No modo **às escuras**, ninguém vê o mapa, só o que está perto dos próprios bonecos, e isso vale também para o computador.
 
-Dá para **jogar com um amigo** pela internet: vocês dois e duas gangues do computador, todos contra todos. A conexão é direta entre os dois navegadores, sem servidor: um manda o convite, o outro devolve a resposta.
+Dá para **jogar online com amigos**: de 2 a 4 pessoas, todas contra todas, e o computador joga com as gangues que sobrarem. A conexão é direta entre os navegadores, sem servidor: quem cria a sala manda um convite para cada amigo e cola a resposta de cada um.
 
 Nunca jogou? O menu tem um **tutorial** de uns 3 minutos, jogando. As **conquistas** e os recordes ficam guardados no próprio navegador, sem conta. Quem joga bastante libera **visuais** para cada gangue: uma faixa, uma máscara e um elmo lendário, só de aparência.
 

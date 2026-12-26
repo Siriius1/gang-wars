@@ -113,7 +113,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
 
   /** null com o menu aberto: não há partida nenhuma rodando atrás dele. */
   let match: Match | null = null;
-  /** As ordens trocadas com o amigo; null jogando sozinho. */
+  /** As ordens trocadas com os amigos; null jogando sozinho. */
   let lock: Lockstep | null = null;
   let paused = false;
   /** Já mostrou a derrota (o jogador pode seguir assistindo). */
@@ -122,21 +122,18 @@ export function startApp(canvas: HTMLCanvasElement): void {
   let endShown = false;
 
   /**
-   * Começar uma partida. Com `start`, contra um amigo: as escolhas vêm da
-   * sala, iguais para os dois.
+   * Começar uma partida. Com `start`, contra amigos: as escolhas vêm da sala,
+   * iguais para todos.
    */
   const begin = (mode: MatchMode, start?: Start): void => {
     match?.dispose();
     const room = lobby.room();
-    const seats = start && room && [start.host, start.guest];
-    const mine = seats?.[room?.host ? 0 : 1];
-    const rival = seats?.[room?.host ? 1 : 0];
-    const player = mine?.gang ?? prefs.gang;
+    const player = start?.players[start.you]?.gang ?? prefs.gang;
+    const rivals = start?.players.filter((p) => p.gang !== player) ?? [];
+    const gangs = rivals.map((r) => r.gang);
     lock =
-      rival && room
-        ? createLockstep(player, [rival.gang], (packet) =>
-            room.sendTurn(packet),
-          )
+      room && start
+        ? createLockstep(player, gangs, (packet) => room.sendTurn(packet))
         : null;
     match = createMatch(canvas, draw, {
       seed: start?.seed ?? newSeed(),
@@ -144,22 +141,20 @@ export function startApp(canvas: HTMLCanvasElement): void {
       player,
       difficulty: start?.difficulty ?? prefs.difficulty,
       blackout: start?.blackout ?? prefs.blackout,
-      ...(lock &&
-        rival && {
-          online: {
-            rival: rival.gang,
-            lock,
-            // Silêncio longo demais: a rede caiu e o navegador ainda não notou.
-            onSilence: () => lobby.leave(),
-          },
-        }),
+      ...(lock && {
+        online: {
+          rivals: gangs,
+          lock,
+          onOdd: (gang) => lobby.room()?.expel(gang),
+        },
+      }),
       // Só o jogador usa: o rival de cabeça comum ajuda a achar os seus.
       looks: {
         ...noLooks(),
         ...(mode !== "watch" && {
           [player]: wornLook(records.totals, prefs.looks, player),
         }),
-        ...(rival && { [rival.gang]: safeLook(rival.look) }),
+        ...Object.fromEntries(rivals.map((r) => [r.gang, safeLook(r.look)])),
       },
       text: STRINGS[prefs.lang],
       sound,
@@ -174,7 +169,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     counted = false;
   };
 
-  /** Solta a partida; o amigo, se houver, fica sabendo que saímos. */
+  /** Solta a partida; os amigos, se houver, ficam sabendo que saímos. */
   const quitMatch = (): void => {
     if (match?.online) lobby.room()?.leaveMatch();
     match?.dispose();
@@ -300,7 +295,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
     // Não pausa por cima da tela de fim.
     if (value && screens.visible()) return;
     paused = value;
-    // Com um amigo jogando, só abre o menu: a partida segue atrás.
+    // Com amigos jogando, só abre o menu: a partida segue atrás.
     if (!match.online) sound.setScene(value ? "paused" : "match");
     if (paused)
       screens.showPause(
@@ -335,13 +330,10 @@ export function startApp(canvas: HTMLCanvasElement): void {
         begin("play", start);
         screens.hide();
       },
-      onTurn(packet) {
-        const rival = lobby.room()?.theirs();
-        if (rival) lock?.receive(rival.gang, packet);
-      },
-      onLeft: () => match?.rivalLeft("left"),
+      onTurn: (gang, packet) => lock?.receive(gang, packet),
+      onDrop: (gang, turn, why) => match?.rivalLeft(gang, turn, why),
+      onAlone: (why) => match?.alone(why),
     },
-    onClosed: () => match?.rivalLeft("left"),
     onMenu: openMenu,
   });
 
