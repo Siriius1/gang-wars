@@ -308,7 +308,7 @@ export const STRINGS: Record<Lang, Strings> = {
       bull: "Poucos e parrudos.",
       dragon: "Raros e brutos: poucos, mas cada um aguenta muito.",
     },
-    colorNote: "A cor da sua gangue é sorteada a cada partida.",
+    colorNote: "Sua cor e as classes dos rivais são sorteadas a cada partida.",
     introYou: "Sua classe",
     introColor: (gang) => `Hoje você é a gangue ${gang}`,
     introWatch: "As gangues de hoje",
@@ -532,7 +532,7 @@ export const STRINGS: Record<Lang, Strings> = {
     onlineAway: (who) => `${who} (em partida)`,
     onlineFree: "Livre",
     onlineClasses:
-      "Vocês podem repetir a classe. O computador joga com as que ninguém escolheu, e as cores são sorteadas no começo.",
+      "Vocês podem repetir a classe. As cores e as classes do computador são sorteadas no começo.",
     onlineEmpty: "Falta pelo menos um amigo para começar.",
     onlineFull: "Sala cheia!",
     onlineHostRules: "Quem criou a sala escolhe o modo e a dificuldade.",
@@ -639,7 +639,8 @@ export const STRINGS: Record<Lang, Strings> = {
       bull: "Few and sturdy.",
       dragon: "Rare and brutal: few, but each one takes a beating.",
     },
-    colorNote: "Your gang color is drawn at random every match.",
+    colorNote:
+      "Your color and your rivals' classes are drawn at random every match.",
     introYou: "Your class",
     introColor: (gang) => `Today you are the ${gang} gang`,
     introWatch: "Today's gangs",
@@ -861,7 +862,7 @@ export const STRINGS: Record<Lang, Strings> = {
     onlineAway: (who) => `${who} (in a match)`,
     onlineFree: "Free",
     onlineClasses:
-      "Two people can pick the same class. The computer plays the ones nobody picked, and colors are drawn when the match starts.",
+      "Two people can pick the same class. Colors and the computer classes are drawn when the match starts.",
     onlineEmpty: "You need at least one friend to start.",
     onlineFull: "Room full!",
     onlineHostRules: "Whoever created the room picks the mode and difficulty.",

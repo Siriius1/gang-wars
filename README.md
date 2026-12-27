@@ -1,6 +1,6 @@
 # Gang Wars
 
-Jogo de estratégia em tempo real no navegador. Quatro gangues (Verde, Cinza, Roxa e Vermelha) brigam num bairro inspirado em Tóquio, todas contra todas. Você escolhe uma **classe** (Serpente, Lobo, Touro ou Dragão), a cor da gangue sai num sorteio, e você comanda os bonecos: seleciona vários arrastando o mouse e manda atacar. As outras três são controladas pelo computador.
+Jogo de estratégia em tempo real no navegador. Quatro gangues (Verde, Cinza, Roxa e Vermelha) brigam num bairro inspirado em Tóquio, todas contra todas. Você escolhe uma **classe** (Serpente, Lobo, Touro ou Dragão), a cor da gangue sai num sorteio, e você comanda os bonecos: seleciona vários arrastando o mouse e manda atacar. As outras três são controladas pelo computador, cada uma com uma classe sorteada entre as quatro.
 
 Cada gangue tem uma base que cria bonecos sozinha. A classe define o ritmo: na Serpente os bonecos nascem rápido e são frágeis; no Dragão, demoram e são fortes. Lobo e Touro ficam no meio. Vence a última gangue com bonecos vivos.
 
@@ -14,7 +14,7 @@ Cada boneco derrubado rende moedas (1 por Serpente, 2 por Lobo, 3 por Touro, 4 p
 
 No modo **às escuras**, ninguém vê o mapa, só o que está perto dos próprios bonecos, e isso vale também para o computador.
 
-Dá para **jogar online com amigos**: de 2 a 4 pessoas, todas contra todas, duas pessoas podem usar a mesma classe, e o computador completa as quatro gangues com as classes que ninguém escolheu. Quem cria a sala copia um link e manda; quem abrir já entra. A partida corre direto entre os navegadores, sem servidor no meio.
+Dá para **jogar online com amigos**: de 2 a 4 pessoas, todas contra todas, duas pessoas podem usar a mesma classe, e o computador completa as quatro gangues. Quem cria a sala copia um link e manda; quem abrir já entra. A partida corre direto entre os navegadores, sem servidor no meio.
 
 Nunca jogou? O menu tem um **tutorial** de uns 3 minutos, jogando. As **conquistas** e os recordes ficam guardados no próprio navegador, sem conta. Quem joga bastante libera **visuais** para cada classe: uma faixa, uma máscara e um elmo lendário, só de aparência.
 
@@ -82,7 +82,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Equilíbrio
 
-Os números das classes não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas com os números atuais, com a loja e o fliperama (as IAs também compram e disputam o prédio), a Serpente venceu 21,5%, o Lobo 26,6%, o Touro 28,5% e o Dragão 23,4%, com partidas de 12 minutos em média. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+Os números das classes não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas com as classes sorteadas, como no jogo, e com a loja e o fliperama (as IAs também compram e disputam o prédio), cada Serpente venceu 27,7% das vezes, cada Lobo 19,5%, cada Touro 21,5% e cada Dragão 29,7%, com partidas de 13 minutos em média. O ideal é 25% para cada. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Publicação
 

@@ -51,9 +51,9 @@ describe("teste de equilíbrio", () => {
       ).toThrow();
   });
 
-  it("testa as 35 combinações de classes, sem repetir nenhuma", () => {
-    expect(FIELDS).toHaveLength(35);
-    expect(new Set(FIELDS.map((f) => [...f].sort().join())).size).toBe(35);
+  it("testa as 256 combinações de classes, sem repetir nenhuma", () => {
+    expect(FIELDS).toHaveLength(256);
+    expect(new Set(FIELDS.map((f) => f.join())).size).toBe(256);
   });
 
   it("a mesma semente dá o mesmo resultado", () => {
