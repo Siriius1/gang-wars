@@ -22,13 +22,14 @@ export const BLACKOUT: GameConfig["vision"] = { unit: 260, base: 490 };
  * Vida e soco no modo. Sem ver o mapa, cada um briga com quem encontra, e os
  * números do modo normal chegaram a dar 47% de vitórias a uma classe e 6% a
  * outra: o modo precisa da própria tabela, medida no mesmo teste de equilíbrio.
- * Com ela, em 256 partidas: Serpente 28%, Lobo 26%, Touro 19% e Dragão 25%.
+ * Saíram de uma conta em cima de 1550 partidas com números um pouco diferentes
+ * entre si, que mede quanto cada classe reage (ver docs/HANDOFF.md).
  */
 const BLACKOUT_CLASSES: Record<ClassId, { hp: number; dps: number }> = {
-  snake: { hp: 42.1, dps: 6.355 },
-  wolf: { hp: 60.6, dps: 9.14 },
-  bull: { hp: 80.25, dps: 12.04 },
-  dragon: { hp: 103.5, dps: 15.635 },
+  snake: { hp: 41.85, dps: 6.317 },
+  wolf: { hp: 60.3, dps: 9.095 },
+  bull: { hp: 81.5, dps: 12.228 },
+  dragon: { hp: 104.15, dps: 15.733 },
 };
 
 /** A configuração de uma partida às escuras. */
