@@ -82,7 +82,7 @@ npm run dev   # abre em http://localhost:5173 e atualiza a cada mudança
 
 ## Equilíbrio
 
-Os números das classes não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas com as classes sorteadas, como no jogo, e com a loja e o fliperama (as IAs também compram e disputam o prédio), cada Serpente venceu 27,7% das vezes, cada Lobo 19,5%, cada Touro 21,5% e cada Dragão 29,7%, com partidas de 13 minutos em média. O ideal é 25% para cada. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
+Os números das classes não foram chutados: o motor roda partidas inteiras sem tela, com as quatro IAs jogando entre si, e um script (`npm run balance`) junta as taxas de vitória. Em 256 partidas com as classes sorteadas, como no jogo, e com a loja e o fliperama (as IAs também compram e disputam o prédio), cada Serpente venceu 26,2% das vezes, cada Lobo 23,8%, cada Touro 23,8% e cada Dragão 25,8%, com partidas de 12 minutos em média. O ideal é 25% para cada. O método e o histórico dos ajustes estão em [docs/HANDOFF.md](docs/HANDOFF.md).
 
 ## Publicação
 

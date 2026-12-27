@@ -237,8 +237,9 @@ export type GameConfig = {
 // com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%. Com a base
 // do tamanho do lote e a IA que não volta inteira, em 1536: 22%, 27%, 26% e 25%.
 // Com o mapa de 6800 e o fliperama, em 1280: 23%, 24%, 27% e 26%. Com a cor (e
-// o canto do mapa) sorteada, reajustado, em 256: Serpente 21%, Lobo 27%, Touro
-// 29% e Dragão 23%. O modo às escuras tem a própria tabela (vision.ts).
+// o canto do mapa) sorteada e as classes podendo repetir, em 256: Serpente
+// 26%, Lobo 24%, Touro 24% e Dragão 26%. O modo às escuras tem a própria
+// tabela (vision.ts).
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
@@ -247,29 +248,29 @@ export const DEFAULT_CONFIG: GameConfig = {
   classes: {
     snake: {
       spawnInterval: 1.5,
-      hp: 42.3,
-      dps: 6.387,
+      hp: 42.07,
+      dps: 6.352,
       startingUnits: 8,
       bounty: 1,
     },
     wolf: {
       spawnInterval: 3,
-      hp: 60.25,
-      dps: 9.087,
+      hp: 60.61,
+      dps: 9.142,
       startingUnits: 4,
       bounty: 2,
     },
     bull: {
       spawnInterval: 4.5,
-      hp: 77.35,
-      dps: 11.6,
+      hp: 77.81,
+      dps: 11.67,
       startingUnits: 3,
       bounty: 3,
     },
     dragon: {
       spawnInterval: 6,
-      hp: 103.25,
-      dps: 15.59,
+      hp: 102.68,
+      dps: 15.504,
       startingUnits: 2,
       bounty: 4,
     },
