@@ -6,7 +6,12 @@
 // As melhorias não mexem na configuração (que é compartilhada): o motor
 // pergunta aqui o dano, a vida, a velocidade etc. de cada gangue.
 
-import { GANG_IDS, UPGRADE_IDS, type UpgradeId } from "./config";
+import {
+  GANG_IDS,
+  UPGRADE_IDS,
+  type ClassStats,
+  type UpgradeId,
+} from "./config";
 import type { GangId, World } from "./types";
 
 /** Nenhuma melhoria comprada, para cada gangue. */
@@ -30,18 +35,19 @@ export function upgradeValue(
   return level > 0 ? (world.config.shop[id][level - 1]?.value ?? 0) : 0;
 }
 
+/** Os números da gangue nesta partida, sem as melhorias: os da classe dela. */
+export function statsOf(world: World, gang: GangId): ClassStats {
+  return world.config.classes[world.classes[gang]];
+}
+
 // ------------------------------------------------- números com melhorias
 
 export function unitDps(world: World, gang: GangId): number {
-  return (
-    world.config.gangs[gang].dps * (1 + upgradeValue(world, gang, "attack"))
-  );
+  return statsOf(world, gang).dps * (1 + upgradeValue(world, gang, "attack"));
 }
 
 export function unitMaxHp(world: World, gang: GangId): number {
-  return (
-    world.config.gangs[gang].hp * (1 + upgradeValue(world, gang, "defense"))
-  );
+  return statsOf(world, gang).hp * (1 + upgradeValue(world, gang, "defense"));
 }
 
 export function unitSpeed(world: World, gang: GangId): number {
@@ -51,7 +57,7 @@ export function unitSpeed(world: World, gang: GangId): number {
 /** Segundos entre um boneco e o próximo. O recrutamento tira uma fração. */
 export function spawnInterval(world: World, gang: GangId): number {
   return (
-    world.config.gangs[gang].spawnInterval *
+    statsOf(world, gang).spawnInterval *
     (1 - upgradeValue(world, gang, "recruit"))
   );
 }

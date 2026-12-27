@@ -8,7 +8,11 @@ import type { Octagon } from "./map";
 import type { Navigator } from "./nav";
 import type { Random } from "./random";
 
+/** A cor: quem é quem na partida. Não muda nada na força. */
 export type GangId = "green" | "gray" | "purple" | "red";
+
+/** A classe: os números da gangue. Duas gangues podem ter a mesma. */
+export type ClassId = "snake" | "wolf" | "bull" | "dragon";
 
 export type Vec = { x: number; y: number };
 
@@ -91,6 +95,8 @@ export type Route = {
 
 export type World = {
   config: GameConfig;
+  /** A classe de cada gangue nesta partida (draft.ts). */
+  classes: Record<GangId, ClassId>;
   map: Octagon;
   /** Ruas, praças e prédios. Não muda durante a partida. */
   city: City;

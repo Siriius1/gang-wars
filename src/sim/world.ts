@@ -12,6 +12,7 @@ import {
   firstAidRate,
   reward,
   spawnInterval,
+  statsOf,
   unitDps,
   unitMaxHp,
   unitSpeed,
@@ -37,9 +38,18 @@ export function secondsToSteps(seconds: number): number {
   return Math.max(1, Math.round(seconds * STEPS_PER_SECOND));
 }
 
+/** Uma classe por gangue, sempre as mesmas: para os testes. */
+const ONE_OF_EACH: World["classes"] = {
+  green: "snake",
+  gray: "wolf",
+  purple: "bull",
+  red: "dragon",
+};
+
 export function createWorld(
   seed: number,
   config: GameConfig = DEFAULT_CONFIG,
+  classes: World["classes"] = ONE_OF_EACH,
 ): World {
   const map = createOctagon(config.map.size, config.map.cornerCut);
   const city = createCity(map, config.map.buildings);
@@ -53,7 +63,9 @@ export function createWorld(
       hp: config.base.hp,
       maxHp: config.base.hp,
       destroyed: false,
-      spawnCooldown: secondsToSteps(config.gangs[gang].spawnInterval),
+      spawnCooldown: secondsToSteps(
+        config.classes[classes[gang]].spawnInterval,
+      ),
       archerCooldown: 0,
       lastHitBy: null,
     };
@@ -61,6 +73,7 @@ export function createWorld(
 
   const world: World = {
     config,
+    classes,
     map,
     city,
     nav: createNavigator(city),
@@ -81,7 +94,7 @@ export function createWorld(
 
   for (const gang of GANG_IDS) {
     const starting = Math.min(
-      config.gangs[gang].startingUnits,
+      statsOf(world, gang).startingUnits,
       config.unit.maxPerGang,
     );
     for (let i = 0; i < starting; i++) spawnUnit(world, gang);
@@ -587,7 +600,7 @@ function removeDead(world: World): void {
       reward(
         world,
         unit.lastHitBy,
-        world.config.gangs[unit.gang].bounty,
+        statsOf(world, unit.gang).bounty,
         unit.x,
         unit.y,
       );

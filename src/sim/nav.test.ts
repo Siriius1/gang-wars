@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCity, type Building, type City } from "./city";
 import { moveUnits } from "./commands";
-import { DEFAULT_CONFIG, GANG_IDS } from "./config";
+import { CLASS_IDS, DEFAULT_CONFIG, GANG_IDS } from "./config";
 import { createAi, updateAi } from "./ai";
 import { createOctagon } from "./map";
 import { clearPath, createNavigator, walkablePoint, waypoint } from "./nav";
@@ -66,12 +66,16 @@ describe("caminho pela cidade", () => {
   it("leva um boneco de uma base à outra sem entrar em prédio", () => {
     const world = createWorld(1, {
       ...DEFAULT_CONFIG,
-      gangs: Object.fromEntries(
-        GANG_IDS.map((g) => [
-          g,
-          { ...DEFAULT_CONFIG.gangs[g], startingUnits: 0, spawnInterval: 1e6 },
+      classes: Object.fromEntries(
+        CLASS_IDS.map((id) => [
+          id,
+          {
+            ...DEFAULT_CONFIG.classes[id],
+            startingUnits: 0,
+            spawnInterval: 1e6,
+          },
         ]),
-      ) as typeof DEFAULT_CONFIG.gangs,
+      ) as typeof DEFAULT_CONFIG.classes,
     });
     const from = world.bases.purple;
     const to = world.bases.gray;

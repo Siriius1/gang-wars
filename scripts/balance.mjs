@@ -4,7 +4,12 @@
 //   --from=1               primeira semente (as outras seguem: 1, 2, 3...)
 //   --difficulty=normal    easy, normal ou hard
 //   --max=3600             tempo máximo de cada partida, em segundos de jogo
-//   --set gangs.red.hp=140 troca um número da configuração (pode repetir)
+//   --workers=4            quantos núcleos usar (sem isto, todos)
+//   --mix                  todas as combinações de classes, como com amigos
+//                          (sem isto, uma de cada, como jogando sozinho)
+//   --blackout             o modo às escuras
+//   --set classes.dragon.hp=140
+//                          troca um número da configuração (pode repetir)
 //
 // As partidas são divididas entre os núcleos do processador (worker threads).
 // O Vite carrega o TypeScript do motor direto, sem build (runnerImport).
@@ -26,26 +31,34 @@ async function loadEngine() {
   return module;
 }
 
+/** A configuração do modo, com os números do --set por cima. */
+async function configOf(engine, { blackout, overrides }) {
+  const load = async (file) =>
+    (
+      await runnerImport(
+        fileURLToPath(new URL(`../src/sim/${file}.ts`, import.meta.url)),
+      )
+    ).module;
+  const base = blackout
+    ? (await load("vision")).blackoutConfig()
+    : (await load("config")).DEFAULT_CONFIG;
+  return engine.withOverrides(base, overrides);
+}
+
 if (!isMainThread) {
   const engine = await loadEngine();
-  const { seeds, difficulty, maxSeconds, overrides } = workerData;
-  const { DEFAULT_CONFIG } = await runnerImport(
-    fileURLToPath(new URL("../src/sim/config.ts", import.meta.url)),
-  ).then((r) => r.module);
-  const config = engine.withOverrides(DEFAULT_CONFIG, overrides);
+  const { seeds, difficulty, maxSeconds, field } = workerData;
+  const config = await configOf(engine, workerData);
   parentPort.postMessage(
-    engine.runSeeds(seeds, { config, difficulty, maxSeconds }),
+    engine.runSeeds(seeds, { config, difficulty, maxSeconds, field }),
   );
 } else {
   const options = parseArgs(process.argv.slice(2));
   const engine = await loadEngine();
   // Confere os caminhos do --set antes de abrir as threads, para o erro
   // aparecer uma vez só e com mensagem clara.
-  const { DEFAULT_CONFIG } = await runnerImport(
-    fileURLToPath(new URL("../src/sim/config.ts", import.meta.url)),
-  ).then((r) => r.module);
   try {
-    engine.withOverrides(DEFAULT_CONFIG, options.overrides);
+    await configOf(engine, options);
   } catch (error) {
     fail(error.message);
   }
@@ -53,7 +66,10 @@ if (!isMainThread) {
     { length: options.matches },
     (_, i) => i + options.from,
   );
-  const workers = Math.min(availableParallelism(), seeds.length);
+  const workers = Math.min(
+    options.workers ?? availableParallelism(),
+    seeds.length,
+  );
   const started = performance.now();
 
   // Sementes intercaladas: cada núcleo pega partidas curtas e longas.
@@ -83,10 +99,14 @@ function parseArgs(args) {
     difficulty: "normal",
     maxSeconds: 3600,
     overrides: {},
+    blackout: false,
+    field: "one",
   };
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
-    if (arg === "--set") {
+    if (arg === "--mix") options.field = "mix";
+    else if (arg === "--blackout") options.blackout = true;
+    else if (arg === "--set") {
       const pair = args[++i] ?? "";
       const [path, raw] = pair.split("=");
       if (!path || raw === undefined)
@@ -94,6 +114,8 @@ function parseArgs(args) {
       options.overrides[path] = number(raw, `--set ${path}`);
     } else if (arg.startsWith("--matches=")) {
       options.matches = positiveInteger(arg.slice(10), "--matches");
+    } else if (arg.startsWith("--workers=")) {
+      options.workers = positiveInteger(arg.slice(10), "--workers");
     } else if (arg.startsWith("--from=")) {
       options.from = positiveInteger(arg.slice(7), "--from");
     } else if (arg.startsWith("--difficulty=")) {
@@ -132,20 +154,27 @@ function positiveInteger(raw, name) {
 }
 
 function print(report, order, options, ms) {
-  const pct = (n) => ((100 * n) / report.matches).toFixed(1).padStart(5);
   console.log(
     `\n${report.matches} partidas · dificuldade ${options.difficulty}` +
+      (options.blackout ? " · às escuras" : "") +
+      (options.field === "mix" ? " · todas as combinações" : "") +
       (Object.keys(options.overrides).length
         ? ` · ${JSON.stringify(options.overrides)}`
         : ""),
   );
-  for (const gang of order) {
-    const n = report.wins[gang];
-    const bar = "█".repeat(Math.round((40 * n) / report.matches));
+  const line = (name, wins, chances) => {
+    const rate = wins / chances;
+    const bar = "█".repeat(Math.round(40 * rate));
+    const percent = (100 * rate).toFixed(1).padStart(5);
     console.log(
-      `${gang.padEnd(7)} ${String(n).padStart(4)}  ${pct(n)}%  ${bar}`,
+      `${name.padEnd(7)} ${String(wins).padStart(4)}  ${percent}%  ${bar}`,
     );
-  }
+  };
+  // Por lugar: com três Serpentes em campo, a classe tem três chances.
+  for (const id of order) line(id, report.wins[id], report.seats[id]);
+  console.log("");
+  for (const [color, wins] of Object.entries(report.colors))
+    line(color, wins, report.matches);
   console.log(
     `empate ${report.draws} · sem vencedor ${report.unfinished} · ` +
       `duração média ${Math.round(report.averageSeconds / 60)} min · ` +

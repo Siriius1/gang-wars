@@ -3,8 +3,8 @@
 // viram, e não com o mapa inteiro. Fica no motor porque é regra do jogo; a
 // tela só pergunta o que pode desenhar.
 
-import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
-import type { GangId, Vec, World } from "./types";
+import { CLASS_IDS, DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
+import type { ClassId, GangId, Vec, World } from "./types";
 import { hypot } from "./math";
 
 /** Parte do alcance em que se vê tudo; dali até a borda, vai sumindo. */
@@ -20,23 +20,23 @@ export const BLACKOUT: GameConfig["vision"] = { unit: 260, base: 490 };
 
 /**
  * Vida e soco no modo. Sem ver o mapa, cada um briga com quem encontra, e os
- * números do modo normal davam 47% de vitórias à Vermelha e 6% à Roxa: o modo
- * precisa da própria tabela, medida no mesmo teste de equilíbrio. Com ela, em
- * 512 partidas: Verde 25%, Cinza 23%, Roxa 26% e Vermelha 25%.
+ * números do modo normal chegaram a dar 47% de vitórias a uma classe e 6% a
+ * outra: o modo precisa da própria tabela, medida no mesmo teste de equilíbrio.
+ * Com ela, em 256 partidas: Serpente 28%, Lobo 26%, Touro 19% e Dragão 25%.
  */
-const BLACKOUT_GANGS: Record<GangId, { hp: number; dps: number }> = {
-  green: { hp: 41.9, dps: 6.324 },
-  gray: { hp: 61.57, dps: 9.285 },
-  purple: { hp: 80.12, dps: 12.02 },
-  red: { hp: 99.98, dps: 15.102 },
+const BLACKOUT_CLASSES: Record<ClassId, { hp: number; dps: number }> = {
+  snake: { hp: 42.1, dps: 6.355 },
+  wolf: { hp: 60.6, dps: 9.14 },
+  bull: { hp: 80.25, dps: 12.04 },
+  dragon: { hp: 103.5, dps: 15.635 },
 };
 
 /** A configuração de uma partida às escuras. */
 export function blackoutConfig(): GameConfig {
-  const gangs = { ...DEFAULT_CONFIG.gangs };
-  for (const gang of GANG_IDS)
-    gangs[gang] = { ...gangs[gang], ...BLACKOUT_GANGS[gang] };
-  return { ...DEFAULT_CONFIG, gangs, vision: BLACKOUT };
+  const classes = { ...DEFAULT_CONFIG.classes };
+  for (const id of CLASS_IDS)
+    classes[id] = { ...classes[id], ...BLACKOUT_CLASSES[id] };
+  return { ...DEFAULT_CONFIG, classes, vision: BLACKOUT };
 }
 
 export function inBlackout(world: World): boolean {

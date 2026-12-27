@@ -7,7 +7,7 @@
 
 import type { Building } from "./city";
 import { GANG_IDS } from "./config";
-import { reward } from "./economy";
+import { reward, statsOf } from "./economy";
 import type { GangId, Unit, Vec, World } from "./types";
 import { hypot } from "./math";
 
@@ -76,9 +76,9 @@ export function updateArcade(world: World, stepsPerSecond: number): void {
   const only = present.length === 1 ? present[0]! : null;
   const perStep = 1 / (captureSeconds * stepsPerSecond);
   if (only && only !== arcade.owner) {
-    // A força é medida em segundos de produção, e não em cabeças: 4 verdes e
-    // 1 vermelho custam o mesmo tempo de base e tomam na mesma velocidade.
-    const force = here[only] * world.config.gangs[only].spawnInterval;
+    // A força é medida em segundos de produção, e não em cabeças: 4 da Serpente
+    // e 1 do Dragão custam o mesmo tempo de base e tomam na mesma velocidade.
+    const force = here[only] * statsOf(world, only).spawnInterval;
     const rate = Math.min(1, force / fullForce) * perStep;
     if (arcade.taker === only || arcade.progress <= 0) {
       arcade.taker = only;
