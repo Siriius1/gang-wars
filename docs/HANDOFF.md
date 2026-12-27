@@ -99,7 +99,7 @@ Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, 
 Revisão do Sirius e onda de cores no menu, branch `fix/sirius-review-and-rgb-crests` (os cinco pontos dele nos PRs #35, #36 e #37):
 
 - **Porta da sala** (`door.ts`): a vaga é reservada antes de esperar a conexão, e a conta é de ligados mais quem está entrando. Antes, várias pessoas ao mesmo tempo passavam todas; quem sobrava conectava e era desligado. Agora recebe "sala cheia".
-- **Turnos adiantados** (`lockstep.ts`, `room.ts`): ninguém que joga direito passa de 3 turnos na frente dos outros, porque espera por todos. Além de 20 (`MAX_AHEAD`), o pacote é ignorado, e o dono tira a pessoa da partida. Só ignorar não bastava: os outros esperariam para sempre pelo turno jogado fora.
+- **Turnos adiantados** (`lockstep.ts`, `room.ts`): ninguém que joga direito passa de 3 turnos na frente dos outros, porque espera por todos. Além de 20 (`MAX_AHEAD`), o pacote é ignorado, e o dono tira a pessoa da partida. Só ignorar não bastava: os outros esperariam para sempre pelo turno jogado fora. Pelo mesmo motivo, quem pula um turno, nem que seja um só, sai na hora: a conexão entrega em ordem, e o que faltou não chega mais. Repetido é só ignorado (branch `fix/expel-on-turn-gap`, segunda revisão do Sirius).
 - **Sorteio** (`draft.ts`): mais de quatro pessoas é erro na hora, e não uma partida estranha.
 - **Migração das cores** toda em `classes.ts`, com testes de dados pela metade.
 - **Partida de quatro** (`party.test.ts`): confere também cores distintas e o mesmo mapa de cor e classe em todos, antes e depois das saídas.

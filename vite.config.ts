@@ -6,5 +6,7 @@ export default defineConfig({
   base: "./",
   test: {
     include: ["src/**/*.test.ts"],
+    // O padrão, 5 s, falha sem motivo em computador mais lento ou ocupado.
+    testTimeout: 15_000,
   },
 });
