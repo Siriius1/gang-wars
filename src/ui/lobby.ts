@@ -205,7 +205,7 @@ export function createLobby(
     wait();
     byCode.addEventListener("click", () => (chosen = true));
     const shut = openDoor(secret, {
-      full: () => to.seats().length >= MAX_SEATS,
+      free: () => to.free(),
       onLink: (link) => to.join(link),
       onState(now) {
         open = now;
@@ -457,7 +457,7 @@ export function createLobby(
       card.setAttribute("aria-pressed", String(mine));
       card.disabled = mine;
       card.append(
-        classFigure(cls, here.length > 0),
+        classFigure(cls),
         el("strong", "", t.classes[cls]),
         el(
           "span",

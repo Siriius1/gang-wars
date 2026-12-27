@@ -253,7 +253,9 @@ button:focus-visible {
     box-shadow 0.15s;
 }
 
-/* O brasão. Na classe escolhida são quatro, um de cada cor, em rodízio. */
+/* O brasão, em ouro, com as quatro cores por cima. Cada cor é uma faixa que
+   corre para a direita, e a de um cartão sai dele para entrar no seguinte,
+   como a luz de um teclado RGB. Entre uma faixa e outra, brilha o ouro. */
 .class-figure {
   display: grid;
   place-items: center;
@@ -264,8 +266,10 @@ button:focus-visible {
 
 .class-figure img {
   grid-area: 1 / 1;
-  width: 100px;
-  height: 100px;
+  box-sizing: border-box;
+  width: 124px;
+  height: 124px;
+  padding: 12px;
   filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
   transition: transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
 }
@@ -275,41 +279,36 @@ button:focus-visible {
   transform: scale(1.08);
 }
 
-.class-figure img:not(:only-child) {
-  animation: crest-colors 8s infinite both;
+/* A faixa ocupa um quarto da máscara, que tem 8 vezes a largura do brasão:
+   quase sempre há uma cor entrando enquanto a outra sai. --wave vem do menu.ts. */
+.class-figure .crest-tint {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gang) 75%, transparent));
+  mask: linear-gradient(
+      90deg,
+      rgba(0, 0, 0, 0.5),
+      transparent 3.75%,
+      transparent 71.25%,
+      #000 78.75%,
+      #000 96.25%,
+      rgba(0, 0, 0, 0.5)
+    )
+    0 0 / 800% 100% repeat-x;
+  animation: crest-wave 6.4s linear var(--wave) infinite;
 }
 
-.class-figure img:nth-child(2) {
-  animation-delay: 2s;
-}
-
-.class-figure img:nth-child(3) {
-  animation-delay: 4s;
-}
-
-.class-figure img:nth-child(4) {
-  animation-delay: 6s;
-}
-
-/* Cada cor entra por cima da anterior, que só some depois. */
-@keyframes crest-colors {
-  0% {
-    opacity: 0;
-    z-index: 1;
+/* Anda uma máscara inteira (8 de 7 partes da folga), e o fim emenda. */
+@keyframes crest-wave {
+  from {
+    mask-position: 114.2857% 0;
   }
-  5%,
-  25% {
-    opacity: 1;
-    z-index: 1;
+  to {
+    mask-position: 0% 0;
   }
-  30% {
-    opacity: 1;
-    z-index: 0;
-  }
-  31%,
-  100% {
-    opacity: 0;
-    z-index: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .class-figure .crest-tint {
+    display: none;
   }
 }
 
@@ -2531,7 +2530,7 @@ body:has(.title-screen) .sound-panel {
 }
 
 /* Classe que ninguém escolheu: apagada, para as pessoas aparecerem mais. */
-.seat:not(.taken) .class-figure img {
+.seat:not(.taken) .class-figure {
   opacity: 0.55;
 }
 

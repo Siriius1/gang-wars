@@ -16,7 +16,7 @@ import type { MatchHistory } from "./history";
 import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
-import { crestUrl } from "./emblems";
+import { crestUrl, type CrestColor } from "./emblems";
 import logoUrl from "./assets/logo.svg";
 import titleUrl from "./assets/title.webp";
 import { LOOK_IDS, lookUnlocked, wear, type NewLook, type Worn } from "./looks";
@@ -156,7 +156,7 @@ export function createScreens(root: HTMLElement): Screens {
         card.type = "button";
         card.setAttribute("aria-pressed", String(mine));
         card.append(
-          classFigure(cls, mine),
+          classFigure(cls),
           el("div", "gang-side", "", [
             el("strong", "", text.classes[cls]),
             stats(cls, text, prefs),
@@ -478,23 +478,34 @@ export function segmented(
   return el("div", "field", "", [el("span", "field-label", label), group]);
 }
 
+/** Segundos que uma cor leva até o próximo cartão; a volta (4) está no CSS. */
+const WAVE_STEP = 1.6;
+
 /**
- * O brasão da classe, em ouro. O da escolhida vai passando pelas quatro cores:
- * qual delas será, só o sorteio diz.
+ * O brasão da classe, com as quatro cores passando de um cartão para o outro:
+ * qual delas será, só o sorteio diz. O desenho da onda está no style.css; aqui
+ * sai o atraso de cada cor. Ele conta pelo relógio da página, para a onda não
+ * recomeçar quando um clique redesenha o menu.
  */
-export function classFigure(cls: ClassId, chosen: boolean): HTMLElement {
-  const colors = chosen ? GANG_IDS : (["gold"] as const);
-  return el(
-    "span",
-    "class-figure",
-    "",
-    colors.map((color) => {
-      const crest = el("img", "");
-      crest.src = crestUrl(cls, color);
-      crest.alt = "";
-      return crest;
-    }),
-  );
+export function classFigure(cls: ClassId): HTMLElement {
+  const crest = (color: CrestColor): HTMLImageElement => {
+    const img = el("img", "");
+    img.src = crestUrl(cls, color);
+    img.alt = "";
+    return img;
+  };
+  const place = CLASS_IDS.indexOf(cls);
+  const loop = WAVE_STEP * GANG_IDS.length;
+  const now = (performance.now() / 1000) % loop;
+  const tints = GANG_IDS.map((gang, i) => {
+    const img = crest(gang);
+    img.className = "crest-tint";
+    img.style.setProperty("--gang", GANG_STYLE[gang].main);
+    const wave = (place + i) * WAVE_STEP - now - 2 * loop;
+    img.style.setProperty("--wave", `${wave.toFixed(3)}s`);
+    return img;
+  });
+  return el("span", "class-figure", "", [crest("gold"), ...tints]);
 }
 
 /** Barras de nascer, vida e soco, em relação à melhor classe em cada uma. */
