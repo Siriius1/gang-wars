@@ -17,6 +17,19 @@ describe("sorteio de cores e classes", () => {
     expect(Object.values(all.classes)).toEqual(Array(4).fill("bull"));
   });
 
+  it("de 0 a 4 pessoas, as quatro gangues têm classe; mais que isso é erro", () => {
+    const five: ClassId[] = ["wolf", "wolf", "snake", "bull", "dragon"];
+    for (let people = 0; people <= 4; people++)
+      for (const seed of seeds.slice(0, 100)) {
+        const { gangs, classes } = draft(seed, five.slice(0, people));
+        expect(gangs).toHaveLength(people);
+        expect(new Set(gangs).size).toBe(people);
+        expect(gangs.map((g) => classes[g])).toEqual(five.slice(0, people));
+        for (const gang of GANG_IDS) expect(CLASS_IDS).toContain(classes[gang]);
+      }
+    expect(() => draft(1, five)).toThrow(RangeError);
+  });
+
   it("o computador sorteia entre as quatro, com a mesma chance", () => {
     const count = { snake: 0, wolf: 0, bull: 0, dragon: 0 };
     let same = 0;
