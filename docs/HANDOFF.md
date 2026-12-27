@@ -96,6 +96,17 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez), mais as correções do Sirius (#26) e o aviso de ataque com o gráfico do fim (#27).
 
+Classes no lugar das cores, branch `feat/classes` (ideia do Leo: escolher os números, e não a cor; várias pessoas podem querer a mesma):
+
+- **Classe e cor são coisas separadas.** `ClassId` (`snake`, `wolf`, `bull`, `dragon`: Serpente, Lobo, Touro e Dragão) são os números; `GangId` (a cor) é o uniforme, a base e o canto do mapa. Cada mundo diz quem é o quê em `World.classes`, e o motor lê os números com `statsOf(world, gang)`.
+- **O sorteio** (`src/sim/draft.ts`): cada cor tem 25% de chance para qualquer um. As pessoas escolhem a classe, e pode repetir; o computador joga com as que ninguém escolheu, sem repetir. Sai da semente, então no online cada navegador chega ao mesmo resultado, e a rede só leva a classe de cada um. A classe repetida só acontece entre pessoas: jogando sozinho, são sempre as quatro.
+- **Nada do que foi ganho se perdeu** (`src/ui/classes.ts`): vitórias, conquistas, visuais e preferências guardados pela cor passam para a classe que tinha aqueles números (Verde → Serpente, Cinza → Lobo, Roxa → Touro, Vermelha → Dragão).
+- **Arte:** a chama da Vermelha virou dragão no brasão, no mural, na medalha e nos três visuais; o lendário da Serpente virou uma naja, para não haver dois dragões. Cada bicho foi feito uma vez no ChatGPT e pintado nas quatro cores por script (só a tinta da gangue muda; pele, ouro e olhos ficam). Descartado pintar na hora, no navegador: prenderia a tela no começo da partida.
+- **Antes da partida o destaque é o ouro**, porque ninguém tem cor ainda; o brasão da classe escolhida passa pelas quatro. A partida abre com uma faixa (`intro.ts`) que diz a cor sorteada e quem são os outros. Ela some sozinha e não segura o mouse.
+- **O chão continua guardado de uma partida para a outra.** Só os murais mudam de bicho, e só o quadrado de cada um é repintado (`setClasses` em `cityArt.ts`).
+- **Equilíbrio medido de novo.** Antes cada classe morava sempre no mesmo canto do mapa e tinha os mesmos vizinhos; com a cor sorteada isso mudou, e os números antigos passaram a dar 18%, 34%, 31% e 17% (Serpente, Lobo, Touro, Dragão). Reajustados, em 256 partidas de confirmação: 21%, 27%, 29% e 23%, e as cores ficaram entre 23% e 28%. Com classes repetidas (todas as combinações, 315 partidas): 28%, 23%, 21% e 28%.
+- **O modo às escuras tem a própria tabela**, e nele o Dragão tinha caído para 7%. Reajustado, em 256 partidas: 28%, 26%, 19% e 25%. O Touro é o mais fraco ali; a margem de erro de cada medida é de uns 3 pontos.
+
 Convite por um link só, branch `feat/one-link-invite` (o Leo estranhou o passo 2, colar a resposta de cada amigo):
 
 - **Um link curto para a sala inteira** (`…/#sala=` e 12 letras): quem abrir entra sozinho, e quem caiu volta por ele. Antes era um convite por pessoa, e cada uma mandava uma resposta de volta. A parte depois do `#` não sai do navegador, então nem o GitHub Pages a vê.
@@ -115,7 +126,7 @@ Online para até 4 pessoas, branch `feat/online-four` (o computador joga com as 
 - **Mundo diferente:** a medida é o mundo do dono. Quem difere dele segue sozinho, e os outros continuam.
 - **Queda da conexão** (`src/net/heartbeat.ts`): cada lado manda um sinal por segundo; 12 sem ouvir nada, desliga. Conta sinais, e não o relógio, para um computador que travou não culpar os outros ao voltar.
 - **Convites (hoje, a reserva por código):** cada um serve para uma pessoa e leva um número, que volta na resposta. Assim dá para mandar os três de uma vez e colar as respostas em qualquer ordem.
-- **Gangues:** clicar no cartão de uma livre troca. Com a sala cheia, clicar na de alguém troca as duas; sem isso, ninguém mais conseguiria mudar.
+- **Gangues:** até a chegada das classes, cada pessoa ocupava uma cor. Hoje a classe pode repetir e trocar é livre.
 - **Prova** (`src/net/party.test.ts`): quatro computadores completos, com rede ruim, um convidado caindo e o dono saindo no meio. Na tela, quatro Chromes no mesmo computador. **Falta testar** entre casas diferentes e no Firefox.
 
 Jogar com um amigo, branch `feat/multiplayer` (dois jogadores e duas IAs, todos contra todos):
@@ -291,7 +302,7 @@ Entrega 14 (arte da cidade), na mesma branch `feat/city-engine`:
 
 Entrega 12 (visual das bases e da loja), branch `feat/base-shop-art`:
 
-- Logos das gangues (`src/ui/assets/logos`), SVG feitos à mão em forma de escudo: Verde cobra, Cinza lobo, Roxa touro, Vermelha chama. Aparecem no telhado, no placar, no menu e na loja.
+- Logos das gangues (trocados pelos brasões de `src/ui/assets/emblems` quando vieram as classes), SVG feitos à mão em forma de escudo: Verde cobra, Cinza lobo, Roxa touro, Vermelha chama. Aparecem no telhado, no placar, no menu e na loja.
 - Imagens dos itens da loja (`src/ui/assets/items`), 12 SVG, uma por nível (cada nível é um item diferente).
 - Loja redesenhada (`shop.ts`, CSS `.shop*`): cartões com a imagem, níveis em pontinhos, barra de quanto falta, brilho ao comprar, ponto pulsando no botão quando dá para comprar. Veste a cor da gangue por variáveis CSS. Para antes do minimapa.
 - Bases pintadas (`src/ui/assets/bases/*.webp`, `src/ui/baseArt.ts`): uma por gangue, geradas no ChatGPT (plano do Leo) a partir do tema, com fundo liso para recortar. Verde: estufa abandonada virada garagem. Cinza: galpão de ferro-velho na neve. Roxa: clube de luta com neon. Vermelha: quartel de bombeiros virado forja. O pedido deixava um círculo vazio no telhado, onde o jogo pinta o logo. O recorte (fundo escuro ligado à borda, flood fill) e a redução para 768 px em WebP foram feitos com o canvas do Chrome headless; o círculo foi achado na mesma passada.
