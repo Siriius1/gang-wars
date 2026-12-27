@@ -9,10 +9,10 @@
 import { UPGRADE_IDS, type UpgradeId } from "../sim/config";
 import { nextOffer } from "../sim/economy";
 import type { GangId, World } from "../sim/types";
-import { ITEMS_URL, LOGO_URL, itemPosition } from "./emblems";
+import { ITEMS_URL, crestUrl, itemPosition } from "./emblems";
 import { drawPose, movePose } from "./fighter";
 import { gearOf } from "./gear";
-import type { LookId } from "./looks";
+import type { Worn } from "./looks";
 import type { Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 
@@ -61,7 +61,7 @@ const coin = (): HTMLElement => el("span", "coin");
 export function createShop(
   world: World,
   gang: GangId,
-  look: LookId,
+  look: Worn,
   text: Strings,
   /** Tenta comprar; false se não dá. */
   purchase: (id: UpgradeId) => boolean,
@@ -74,11 +74,13 @@ export function createShop(
   root.style.setProperty("--gang-dark", style.dark);
   root.style.setProperty("--gang-light", style.light);
 
+  const crest = crestUrl(world.classes[gang], gang);
+
   // Botão que abre e fecha: logo, "Loja", tecla e moedas.
   const toggle = el("button", "shop-toggle");
   toggle.type = "button";
   const toggleLogo = el("img", "shop-toggle-logo");
-  toggleLogo.src = LOGO_URL[gang];
+  toggleLogo.src = crest;
   toggleLogo.alt = "";
   const toggleCoins = el("strong", "shop-toggle-coins");
   toggle.append(
@@ -95,7 +97,7 @@ export function createShop(
   // Cabeçalho: logo grande, título e a carteira.
   const header = el("header", "shop-header");
   const logo = el("img", "shop-logo");
-  logo.src = LOGO_URL[gang];
+  logo.src = crest;
   logo.alt = "";
   const titles = el("div", "shop-titles");
   titles.append(el("h2", "", text.shop), el("p", "", text.shopSubtitle));

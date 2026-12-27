@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GANG_IDS } from "../sim/config";
+import { CLASS_IDS, GANG_IDS } from "../sim/config";
 import { attack, attackMove, moveUnits } from "../sim/commands";
 import { buyUpgrade } from "../sim/economy";
 import { sparringGang, trainingConfig } from "../sim/training";
@@ -11,7 +11,9 @@ import { Course, LESSON_IDS, PRAISE_SECONDS, type LessonId } from "./lessons";
 const none = new Set<number>();
 
 function start(player: GangId = "green") {
-  const world = createWorld(7, trainingConfig(player));
+  // Sem dizer as classes, cada cor fica com a sua, na ordem das listas.
+  const cls = CLASS_IDS[GANG_IDS.indexOf(player)]!;
+  const world = createWorld(7, trainingConfig(cls));
   const course = new Course(world, player);
   const camera: Camera = { ...world.bases[player], zoom: 1 };
   const mine = (): number[] =>

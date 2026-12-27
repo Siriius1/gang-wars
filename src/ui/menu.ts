@@ -3,24 +3,23 @@
 // prontos e acessíveis. O canvas fica só para o jogo.
 // Os textos entram com textContent (nunca innerHTML), então nada vira código.
 
-import { DEFAULT_CONFIG, DIFFICULTIES, GANG_IDS } from "../sim/config";
-import type { GangId } from "../sim/types";
+import {
+  CLASS_IDS,
+  DEFAULT_CONFIG,
+  DIFFICULTIES,
+  GANG_IDS,
+} from "../sim/config";
+import type { ClassId, GangId, World } from "../sim/types";
 import { blackoutConfig } from "../sim/vision";
 import { strengthChart } from "./chart";
 import type { MatchHistory } from "./history";
 import { STRINGS, formatTime, type Lang, type Strings } from "./i18n";
 import { GANG_STYLE } from "./palette";
 import type { Prefs } from "./settings";
-import { LOGO_URL } from "./emblems";
+import { crestUrl } from "./emblems";
 import logoUrl from "./assets/logo.svg";
 import titleUrl from "./assets/title.webp";
-import {
-  LOOK_IDS,
-  lookUnlocked,
-  wornLook,
-  type LookId,
-  type NewLook,
-} from "./looks";
+import { LOOK_IDS, lookUnlocked, wear, type NewLook, type Worn } from "./looks";
 import { portrait } from "./portrait";
 import { GOALS, TROPHY_IDS, type Records, type TrophyId } from "./records";
 import { medal, trophyBoard } from "./trophies";
@@ -42,6 +41,7 @@ export type EndInfo = {
   winner: GangId | null;
   /** A gangue do jogador, para marcar "(você)" na tabela. */
   player: GangId | null;
+  classes: World["classes"];
   seconds: number;
   /** Do primeiro ao último lugar. */
   ranking: GangId[];
@@ -55,7 +55,7 @@ export type EndInfo = {
   /** Conquistas que saíram nesta partida. */
   trophies: readonly TrophyId[];
   /** O visual que o vencedor usou, para o pódio. */
-  winnerLook: LookId;
+  winnerLook: Worn;
   /** Visuais que ela liberou. */
   looks: readonly NewLook[];
 };
@@ -76,7 +76,7 @@ export type Screens = {
     onQuit: () => void,
   ): void;
   /** Uma tela pronta, com a arte de fundo do menu. */
-  showPanel(panel: HTMLElement, gang: GangId, focus?: HTMLElement): void;
+  showPanel(panel: HTMLElement, focus?: HTMLElement): void;
   showEnd(info: EndInfo, text: Strings, handlers: EndHandlers): void;
   /** O fim do tutorial. */
   showLearned(
@@ -121,10 +121,9 @@ export function createScreens(root: HTMLElement): Screens {
         );
         over.classList.add("title-screen", "board-screen");
         over.style.setProperty("--art", `url("${titleUrl}")`);
-        over.style.setProperty("--gang", GANG_STYLE[now.gang].main);
         show(over, close);
       };
-      /** O armário. Trocar de gangue aqui troca também a do menu. */
+      /** O armário. Trocar de classe aqui troca também a do menu. */
       const openCloset = (now: Prefs): void => {
         const pick = (next: Partial<Prefs>): void => {
           const updated = { ...now, ...next };
@@ -133,47 +132,38 @@ export function createScreens(root: HTMLElement): Screens {
         };
         openBoard(now, text.looksTitle, [
           segmented(
-            text.colGang,
-            GANG_IDS.map((gang) => ({
-              label: text.gangs[gang],
-              active: gang === now.gang,
-              pick: () => pick({ gang }),
+            text.colClass,
+            CLASS_IDS.map((cls) => ({
+              label: text.classes[cls],
+              active: cls === now.cls,
+              pick: () => pick({ cls }),
             })),
           ),
           lookBoard(
-            now.gang,
+            now.cls,
             handlers.records().totals,
             now.looks,
             text,
-            (look) => pick({ looks: { ...now.looks, [now.gang]: look } }),
+            (look) => pick({ looks: { ...now.looks, [now.cls]: look } }),
           ),
         ]);
       };
 
       const gangs = el("div", "gangs");
-      for (const gang of GANG_IDS) {
+      for (const cls of CLASS_IDS) {
+        const mine = cls === prefs.cls;
         const card = el("button", "gang-card");
         card.type = "button";
-        card.setAttribute("aria-pressed", String(gang === prefs.gang));
-        card.style.setProperty("--gang", GANG_STYLE[gang].main);
-        const logo = el("img", "gang-card-logo");
-        logo.src = LOGO_URL[gang];
-        logo.alt = "";
+        card.setAttribute("aria-pressed", String(mine));
         card.append(
-          portrait(
-            gang,
-            gang === prefs.gang ? "fight" : "idle",
-            104,
-            118,
-            wornLook(handlers.records().totals, prefs.looks, gang),
-          ),
+          classFigure(cls, mine),
           el("div", "gang-side", "", [
-            el("strong", "", "", [logo, new Text(text.gangs[gang])]),
-            stats(gang, text, prefs),
+            el("strong", "", text.classes[cls]),
+            stats(cls, text, prefs),
           ]),
-          el("span", "gang-info", text.gangInfo[gang]),
+          el("span", "gang-info", text.classInfo[cls]),
         );
-        card.addEventListener("click", () => change({ gang }));
+        card.addEventListener("click", () => change({ cls }));
         gangs.append(card);
       }
 
@@ -217,6 +207,7 @@ export function createScreens(root: HTMLElement): Screens {
         title,
         el("p", "tagline", text.tagline),
         gangs,
+        el("p", "color-note", text.colorNote),
         ...(prefs.blackout ? [el("p", "mode-info", text.blackoutInfo)] : []),
         el("div", "menu-bar", "", [
           el("div", "menu-side", "", [mode, difficulty, language]),
@@ -238,17 +229,17 @@ export function createScreens(root: HTMLElement): Screens {
       shelf.prepend(medal("firstWin"));
 
       const { totals } = handlers.records();
-      const owned = GANG_IDS.flatMap((gang) =>
-        LOOK_IDS.filter((l) => l !== "none" && lookUnlocked(totals, gang, l)),
+      const owned = CLASS_IDS.flatMap((cls) =>
+        LOOK_IDS.filter((l) => l !== "none" && lookUnlocked(totals, cls, l)),
       ).length;
       const closet = button(
-        `${text.looksTitle} ${owned}/${GANG_IDS.length * (LOOK_IDS.length - 1)}`,
+        `${text.looksTitle} ${owned}/${CLASS_IDS.length * (LOOK_IDS.length - 1)}`,
         "secondary",
         () => openCloset(prefs),
       );
       closet.classList.add("trophy-button");
       const crest = el("img", "gang-card-logo");
-      crest.src = LOGO_URL[prefs.gang];
+      crest.src = crestUrl(prefs.cls, "gold");
       crest.alt = "";
       closet.prepend(crest);
 
@@ -266,15 +257,13 @@ export function createScreens(root: HTMLElement): Screens {
         el("div", "corner", "", [shelf, closet, learn]),
       ]);
       page.style.setProperty("--art", `url("${titleUrl}")`);
-      page.style.setProperty("--gang", GANG_STYLE[prefs.gang].main);
       show(page, play);
     },
 
-    showPanel(panel, gang, focus) {
+    showPanel(panel, focus) {
       const page = screen(panel);
       page.classList.add("title-screen", "board-screen");
       page.style.setProperty("--art", `url("${titleUrl}")`);
-      page.style.setProperty("--gang", GANG_STYLE[gang].main);
       show(page, focus);
     },
 
@@ -334,11 +323,14 @@ export function createScreens(root: HTMLElement): Screens {
       table.append(head);
       info.ranking.forEach((gang, i) => {
         const name = el("td", "gang-name");
-        const dot = el("span", "dot");
-        dot.style.background = GANG_STYLE[gang].main;
+        const cls = info.classes[gang];
+        const crest = el("img", "");
+        crest.src = crestUrl(cls, gang);
+        crest.alt = "";
         name.append(
-          dot,
+          crest,
           text.gangs[gang] + (gang === info.player ? ` (${text.you})` : ""),
+          el("small", "", text.classes[cls]),
         );
         table.append(
           el("tr", gang === info.player ? "mine" : "", "", [
@@ -353,7 +345,7 @@ export function createScreens(root: HTMLElement): Screens {
       panel.append(
         el("div", "end-facts", "", [
           table,
-          strengthChart(info.history, info.player, text),
+          strengthChart(info.history, info.player, info.classes, text),
         ]),
       );
       // Medalhas e visuais na mesma fileira, para o painel caber na tela.
@@ -376,13 +368,20 @@ export function createScreens(root: HTMLElement): Screens {
           figure.setAttribute("aria-describedby", tip.id);
           row.append(figure);
         }
-        for (const { gang, look } of info.looks)
+        for (const { cls, look } of info.looks)
           row.append(
             el("figure", "new-look", "", [
-              portrait(gang, "idle", 104, 84, look, true),
+              portrait(
+                info.player ?? "any",
+                "idle",
+                104,
+                84,
+                wear(cls, look),
+                true,
+              ),
               el("figcaption", "", "", [
                 el("span", "toast-kicker", text.lookUnlocked),
-                new Text(text.lookNames[gang][look]),
+                new Text(text.lookNames[cls][look]),
               ]),
             ]),
           );
@@ -479,12 +478,31 @@ export function segmented(
   return el("div", "field", "", [el("span", "field-label", label), group]);
 }
 
-/** Barras de nascer, vida e soco, em relação à melhor gangue em cada uma. */
-function stats(gang: GangId, text: Strings, prefs: Prefs): HTMLElement {
+/**
+ * O brasão da classe, em ouro. O da escolhida vai passando pelas quatro cores:
+ * qual delas será, só o sorteio diz.
+ */
+export function classFigure(cls: ClassId, chosen: boolean): HTMLElement {
+  const colors = chosen ? GANG_IDS : (["gold"] as const);
+  return el(
+    "span",
+    "class-figure",
+    "",
+    colors.map((color) => {
+      const crest = el("img", "");
+      crest.src = crestUrl(cls, color);
+      crest.alt = "";
+      return crest;
+    }),
+  );
+}
+
+/** Barras de nascer, vida e soco, em relação à melhor classe em cada uma. */
+function stats(cls: ClassId, text: Strings, prefs: Prefs): HTMLElement {
   // Às escuras, os números são outros: o cartão mostra os da partida.
-  const { gangs } = prefs.blackout ? blackoutConfig() : DEFAULT_CONFIG;
-  const all = GANG_IDS.map((g) => gangs[g]);
-  const mine = gangs[gang];
+  const { classes } = prefs.blackout ? blackoutConfig() : DEFAULT_CONFIG;
+  const all = CLASS_IDS.map((c) => classes[c]);
+  const mine = classes[cls];
   const fastest = Math.min(...all.map((g) => g.spawnInterval));
   const rows: [string, number, string][] = [
     [

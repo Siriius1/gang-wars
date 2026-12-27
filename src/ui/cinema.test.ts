@@ -1,7 +1,7 @@
 import { noLooks } from "./looks";
 import { describe, expect, it } from "vitest";
 import { attack } from "../sim/commands";
-import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
+import { CLASS_IDS, DEFAULT_CONFIG } from "../sim/config";
 import type { World } from "../sim/types";
 import { STEPS_PER_SECOND, addUnit, createWorld, step } from "../sim/world";
 import {
@@ -23,9 +23,9 @@ const CAMERA = { x: 100, y: 200, zoom: 1.2 };
 function emptyStreet(): World {
   const config = structuredClone(DEFAULT_CONFIG);
   config.map.buildings = false;
-  for (const gang of GANG_IDS) {
-    config.gangs[gang].startingUnits = 0;
-    config.gangs[gang].spawnInterval = 1e6;
+  for (const cls of CLASS_IDS) {
+    config.classes[cls].startingUnits = 0;
+    config.classes[cls].spawnInterval = 1e6;
   }
   const world = createWorld(1, config);
   world.bases.green.hp = 0;

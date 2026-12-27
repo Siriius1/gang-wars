@@ -8,24 +8,20 @@
 // técnica clássica de sprite, com a folha gerada na hora pelo próprio jogo:
 // uma roupa nova da loja cria os quadros dela sozinha.
 
-import type { GangId } from "../sim/types";
+import type { ClassId, GangId } from "../sim/types";
 import grayArt from "./assets/fighters/gray.webp";
 import grayTurnArt from "./assets/fighters/gray-turn.webp";
-import grayLooksArt from "./assets/fighters/gray-looks.webp";
 import greenArt from "./assets/fighters/green.webp";
 import greenTurnArt from "./assets/fighters/green-turn.webp";
-import greenLooksArt from "./assets/fighters/green-looks.webp";
 import handsArt from "./assets/fighters/hands.webp";
 import jacketsArt from "./assets/fighters/jackets.webp";
 import jacketsTurnArt from "./assets/fighters/jackets-turn.webp";
 import purpleArt from "./assets/fighters/purple.webp";
 import purpleTurnArt from "./assets/fighters/purple-turn.webp";
-import purpleLooksArt from "./assets/fighters/purple-looks.webp";
 import redArt from "./assets/fighters/red.webp";
-import redLooksArt from "./assets/fighters/red-looks.webp";
 import redTurnArt from "./assets/fighters/red-turn.webp";
 import type { Gear } from "./gear";
-import type { EarnedLook, LookId } from "./looks";
+import type { EarnedLook, Worn } from "./looks";
 import { GANG_STYLE } from "./palette";
 import { drawGround } from "./sprites";
 import { viewAt, viewOf, VIEWS, type View } from "./heading";
@@ -66,19 +62,23 @@ const SHEETS: Record<SheetName, { url: string; width: number }> = {
   jacketsTurn: { url: jacketsTurnArt, width: 1536 },
 };
 
-/** As cabeças com visual: 5 vistas por linha, uma linha por visual. */
-const LOOK_URLS: Record<GangId, string> = {
-  green: greenLooksArt,
-  gray: grayLooksArt,
-  purple: purpleLooksArt,
-  red: redLooksArt,
-};
+/**
+ * As cabeças com visual, uma folha por classe e cor: 5 vistas por linha, uma
+ * linha por visual.
+ */
+const LOOK_URLS = import.meta.glob<string>("./assets/looks/*.webp", {
+  eager: true,
+  import: "default",
+  query: "?url",
+});
 
 type XY = readonly [x: number, y: number];
 
 /** Uma peça: onde está na folha, onde ela prende e para onde aponta. */
 type Piece = {
   sheet: SheetName | "gang" | "turn" | "looks";
+  /** De qual classe é a cabeça com visual. */
+  cls?: ClassId;
   /** x, y, largura e altura na folha. */
   rect: readonly [number, number, number, number];
   /** O ponto que prende na articulação de cima. */
@@ -238,12 +238,14 @@ const LOOK_W = 1536;
 const LOOK_CELL = { w: 307, h: 341 };
 
 /** A mesma cabeça, com o visual. Todas prendem no mesmo ponto da célula. */
-function lookHead(look: EarnedLook, view: number): Piece {
+function lookHead(worn: Exclude<Worn, "none">, view: number): Piece {
+  const [cls, look] = worn.split("-") as [ClassId, EarnedLook];
   const column = LOOK_COLUMNS[view + VIEWS] ?? 2;
   const x = column * LOOK_CELL.w;
   const y = { band: 0, mask: 1, legend: 2 }[look] * LOOK_CELL.h;
   return {
     sheet: "looks",
+    cls,
     rect: [x, y, LOOK_CELL.w, LOOK_CELL.h],
     pivot: [x + 154, y + 290],
     scale: 1.3,
@@ -420,19 +422,22 @@ export function fightersReady(): boolean {
   return sheets.size === Object.keys(SHEETS).length;
 }
 
-/** As cabeças com os visuais ganhos, por gangue; null enquanto carrega. */
-const lookSheets = new Map<GangId, HTMLCanvasElement[] | null>();
+/** As cabeças com os visuais ganhos, por classe e cor; null carregando. */
+const lookSheets = new Map<string, HTMLCanvasElement[] | null>();
 
 /**
- * O visual que já dá para desenhar. A folha de cada gangue só é baixada
- * quando alguém usa um visual dela: quem não tem nenhum não paga por eles.
+ * O visual que já dá para desenhar. Cada folha só é baixada quando alguém usa
+ * um visual dela: quem não tem nenhum não paga por eles.
  */
-function readyLook(gang: GangId, look: LookId): LookId {
+function readyLook(gang: GangId, look: Worn): Worn {
   if (look === "none") return look;
-  const levels = lookSheets.get(gang);
+  const name = `${look.split("-")[0]}-${gang}`;
+  const levels = lookSheets.get(name);
   if (levels === undefined) {
-    lookSheets.set(gang, null);
-    void loadLevels(LOOK_URLS[gang]).then((made) => lookSheets.set(gang, made));
+    lookSheets.set(name, null);
+    void loadLevels(LOOK_URLS[`./assets/looks/${name}.webp`]!).then((made) =>
+      lookSheets.set(name, made),
+    );
   }
   return levels?.length ? look : "none";
 }
@@ -616,7 +621,7 @@ function sheetOf(
   far: boolean,
 ): { levels: HTMLCanvasElement[]; width: number } | null {
   if (piece.sheet === "looks") {
-    const levels = lookSheets.get(gang);
+    const levels = lookSheets.get(`${piece.cls}-${gang}`);
     return levels?.length ? { levels, width: LOOK_W } : null;
   }
   const name: SheetName =

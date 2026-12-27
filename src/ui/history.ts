@@ -2,6 +2,7 @@
 // tempos em tempos e quando cada base caiu. Só contas, sem tela.
 
 import { GANG_IDS } from "../sim/config";
+import { statsOf } from "../sim/economy";
 import type { GangId, World } from "../sim/types";
 import { STEPS_PER_SECOND, secondsToSteps } from "../sim/world";
 
@@ -12,14 +13,14 @@ export type MatchHistory = { samples: Sample[]; falls: Fall[] };
 const EVERY = secondsToSteps(2);
 
 /**
- * A força de cada gangue na rua, medida em bonecos verdes. Contar cabeças
- * enganaria: um vermelho demora quatro vezes mais para nascer e vale por
- * quatro verdes. É a mesma conta das moedas de recompensa.
+ * A força de cada gangue na rua, medida em bonecos da Serpente. Contar
+ * cabeças enganaria: um do Dragão demora quatro vezes mais para nascer e vale
+ * por quatro. É a mesma conta das moedas de recompensa.
  */
 export function strengthNow(world: World): Record<GangId, number> {
   const strength = { green: 0, gray: 0, purple: 0, red: 0 };
   for (const unit of world.units.values())
-    strength[unit.gang] += world.config.gangs[unit.gang].bounty;
+    strength[unit.gang] += statsOf(world, unit.gang).bounty;
   return strength;
 }
 

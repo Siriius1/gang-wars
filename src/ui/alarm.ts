@@ -7,7 +7,7 @@ import { GANG_IDS } from "../sim/config";
 import type { GangId, World } from "../sim/types";
 import { secondsToSteps } from "../sim/world";
 import { worldToScreen, type Camera, type View } from "./camera";
-import { LOGO_URL } from "./emblems";
+import { crestUrl } from "./emblems";
 import type { Strings } from "./i18n";
 import { healthColor } from "./palette";
 
@@ -98,6 +98,7 @@ export type AlarmBanner = {
 /** A faixa e o clarão, em HTML. Clicar na faixa leva a câmera até a base. */
 export function createAlarmBanner(
   text: Strings,
+  classes: World["classes"],
   onGo: () => void,
 ): AlarmBanner {
   const glow = document.createElement("div");
@@ -148,7 +149,7 @@ export function createAlarmBanner(
       logos.replaceChildren(
         ...siege.gangs.map((gang) => {
           const img = document.createElement("img");
-          img.src = LOGO_URL[gang];
+          img.src = crestUrl(classes[gang], gang);
           img.alt = "";
           return img;
         }),

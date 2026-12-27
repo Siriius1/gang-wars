@@ -2,12 +2,13 @@
 // Aqui ficam só as regras; a tela que mostra é o trophies.ts. Como nas
 // preferências, o que vem do armazenamento é conferido campo a campo.
 
-import { DIFFICULTIES, GANG_IDS, type Difficulty } from "../sim/config";
-import type { GangId } from "../sim/types";
+import { CLASS_IDS, DIFFICULTIES, type Difficulty } from "../sim/config";
+import type { ClassId } from "../sim/types";
+import { savedFor } from "./classes";
 
 /** O que o jogador fez numa partida (até agora ou até o fim). */
 export type Feats = {
-  gang: GangId;
+  cls: ClassId;
   difficulty: Difficulty;
   blackout: boolean;
   /** true só quando a partida acabou com vitória do jogador. */
@@ -26,10 +27,10 @@ export type Feats = {
 };
 
 export type Totals = {
-  wins: Record<GangId, number>;
-  losses: Record<GangId, number>;
+  wins: Record<ClassId, number>;
+  losses: Record<ClassId, number>;
   /** Das vitórias, as que foram no Difícil (não eram contadas até 24/12/2026). */
-  hardWins: Record<GangId, number>;
+  hardWins: Record<ClassId, number>;
   /** A vitória mais rápida de cada dificuldade, em segundos. */
   fastest: Record<Difficulty, number | null>;
   /** Mais nocautes numa partida só, e a soma de todas. */
@@ -42,11 +43,11 @@ export type Totals = {
 
 export const TROPHY_IDS = [
   "firstWin",
-  "greenWin",
-  "grayWin",
-  "purpleWin",
-  "redWin",
-  "allGangs",
+  "snakeWin",
+  "wolfWin",
+  "bullWin",
+  "dragonWin",
+  "allClasses",
   "hardWin",
   "blackoutWin",
   "fastWin",
@@ -75,17 +76,17 @@ export const GOALS = {
 type Rule = (feats: Feats, totals: Totals) => boolean;
 
 const wonWith =
-  (gang: GangId): Rule =>
+  (cls: ClassId): Rule =>
   (f) =>
-    f.won && f.gang === gang;
+    f.won && f.cls === cls;
 
 const RULES: Record<TrophyId, Rule> = {
   firstWin: (f) => f.won,
-  greenWin: wonWith("green"),
-  grayWin: wonWith("gray"),
-  purpleWin: wonWith("purple"),
-  redWin: wonWith("red"),
-  allGangs: (_, t) => GANG_IDS.every((g) => t.wins[g] > 0),
+  snakeWin: wonWith("snake"),
+  wolfWin: wonWith("wolf"),
+  bullWin: wonWith("bull"),
+  dragonWin: wonWith("dragon"),
+  allClasses: (_, t) => CLASS_IDS.every((c) => t.wins[c] > 0),
   hardWin: (f) => f.won && f.difficulty === "hard",
   blackoutWin: (f) => f.won && f.blackout,
   fastWin: (f) => f.won && f.seconds <= GOALS.fastSeconds,
@@ -101,9 +102,9 @@ const RULES: Record<TrophyId, Rule> = {
 export function emptyRecords(): Records {
   return {
     totals: {
-      wins: { green: 0, gray: 0, purple: 0, red: 0 },
-      losses: { green: 0, gray: 0, purple: 0, red: 0 },
-      hardWins: { green: 0, gray: 0, purple: 0, red: 0 },
+      wins: { snake: 0, wolf: 0, bull: 0, dragon: 0 },
+      losses: { snake: 0, wolf: 0, bull: 0, dragon: 0 },
+      hardWins: { snake: 0, wolf: 0, bull: 0, dragon: 0 },
       fastest: { easy: null, normal: null, hard: null },
       bestKnockouts: 0,
       knockouts: 0,
@@ -116,16 +117,16 @@ export function emptyRecords(): Records {
 
 /** Soma uma partida terminada (ou perdida) aos totais. */
 export function addMatch(totals: Totals, feats: Feats): Totals {
-  const { gang, difficulty, won, seconds, knockouts } = feats;
+  const { cls, difficulty, won, seconds, knockouts } = feats;
   const side = won ? "wins" : "losses";
   const streak = won ? totals.streak + 1 : 0;
   const best = totals.fastest[difficulty];
   return {
     ...totals,
-    [side]: { ...totals[side], [gang]: totals[side][gang] + 1 },
+    [side]: { ...totals[side], [cls]: totals[side][cls] + 1 },
     hardWins:
       won && difficulty === "hard"
-        ? { ...totals.hardWins, [gang]: totals.hardWins[gang] + 1 }
+        ? { ...totals.hardWins, [cls]: totals.hardWins[cls] + 1 }
         : totals.hardWins,
     fastest: won
       ? {
@@ -152,6 +153,15 @@ export function newTrophies(records: Records, feats: Feats): TrophyId[] {
 const KEY = "gang-wars:records";
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
+/** Os nomes de quando se escolhia a cor (ver classes.ts). */
+const OLD_TROPHY: Partial<Record<TrophyId, string>> = {
+  snakeWin: "greenWin",
+  wolfWin: "grayWin",
+  bullWin: "purpleWin",
+  dragonWin: "redWin",
+  allClasses: "allGangs",
+};
+
 const count = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
     ? Math.floor(value)
@@ -171,11 +181,9 @@ export function loadRecords(storage: Storage | null): Records {
   }
   const { totals } = records;
   const t = object(saved.totals);
-  for (const gang of GANG_IDS) {
-    totals.wins[gang] = count(object(t.wins)[gang]);
-    totals.losses[gang] = count(object(t.losses)[gang]);
-    totals.hardWins[gang] = count(object(t.hardWins)[gang]);
-  }
+  for (const side of ["wins", "losses", "hardWins"] as const)
+    for (const cls of CLASS_IDS)
+      totals[side][cls] = count(savedFor(object(t[side]), cls));
   for (const level of DIFFICULTIES)
     totals.fastest[level] = count(object(t.fastest)[level]) || null;
   totals.bestKnockouts = count(t.bestKnockouts);
@@ -184,7 +192,9 @@ export function loadRecords(storage: Storage | null): Records {
   totals.bestStreak = count(t.bestStreak);
   if (Array.isArray(saved.trophies)) {
     const owned = saved.trophies as unknown[];
-    records.trophies = TROPHY_IDS.filter((id) => owned.includes(id));
+    records.trophies = TROPHY_IDS.filter(
+      (id) => owned.includes(id) || owned.includes(OLD_TROPHY[id]),
+    );
   }
   return records;
 }

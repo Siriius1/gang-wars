@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attack, moveUnits } from "../sim/commands";
-import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
+import { CLASS_IDS, DEFAULT_CONFIG } from "../sim/config";
 import { buyUpgrade } from "../sim/economy";
 import type { World } from "../sim/types";
 import { addUnit, createWorld, step } from "../sim/world";
@@ -21,9 +21,9 @@ function emptyWorld(): World {
   const config = structuredClone(DEFAULT_CONFIG);
   // Sem prédios: o meio do mapa, onde os testes montam a cena, fica livre.
   config.map.buildings = false;
-  for (const gang of GANG_IDS) {
-    config.gangs[gang].startingUnits = 0;
-    config.gangs[gang].spawnInterval = 1e9;
+  for (const cls of CLASS_IDS) {
+    config.classes[cls].startingUnits = 0;
+    config.classes[cls].spawnInterval = 1e9;
   }
   return createWorld(1, config);
 }

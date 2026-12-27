@@ -48,6 +48,8 @@ body {
 
 /* A capa: os quatro líderes, chuva por cima e o menu na parte de baixo. */
 .title-screen {
+  /* Antes da partida ninguém tem cor: o destaque é o ouro dos brasões. */
+  --gang: #f0b429;
   place-items: end center;
   padding: 16px 24px 22px;
   background:
@@ -231,7 +233,7 @@ button:focus-visible {
 
 .gang-card {
   display: grid;
-  grid-template-columns: 92px 1fr;
+  grid-template-columns: 108px 1fr;
   align-items: center;
   gap: 2px 8px;
   padding: 6px 14px 10px 4px;
@@ -251,9 +253,72 @@ button:focus-visible {
     box-shadow 0.15s;
 }
 
-.gang-card .portrait {
+/* O brasão. Na classe escolhida são quatro, um de cada cor, em rodízio. */
+.class-figure {
+  display: grid;
+  place-items: center;
   justify-self: center;
-  margin: 0 -8px;
+  width: 108px;
+  height: 112px;
+}
+
+.class-figure img {
+  grid-area: 1 / 1;
+  width: 100px;
+  height: 100px;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+  transition: transform 0.2s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.gang-card:hover .class-figure img,
+.gang-card[aria-pressed="true"] .class-figure img {
+  transform: scale(1.08);
+}
+
+.class-figure img:not(:only-child) {
+  animation: crest-colors 8s infinite both;
+}
+
+.class-figure img:nth-child(2) {
+  animation-delay: 2s;
+}
+
+.class-figure img:nth-child(3) {
+  animation-delay: 4s;
+}
+
+.class-figure img:nth-child(4) {
+  animation-delay: 6s;
+}
+
+/* Cada cor entra por cima da anterior, que só some depois. */
+@keyframes crest-colors {
+  0% {
+    opacity: 0;
+    z-index: 1;
+  }
+  5%,
+  25% {
+    opacity: 1;
+    z-index: 1;
+  }
+  30% {
+    opacity: 1;
+    z-index: 0;
+  }
+  31%,
+  100% {
+    opacity: 0;
+    z-index: 0;
+  }
+}
+
+.color-note {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #ffe08a;
+  text-shadow: 0 1px 6px #000;
 }
 
 .gang-side {
@@ -473,12 +538,17 @@ button:focus-visible {
   color: #ffd23f;
 }
 
-.dot {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 8px;
-  border-radius: 50%;
+.gang-name img {
+  width: 26px;
+  height: 26px;
+  margin: -6px 8px -6px 0;
+  vertical-align: middle;
+}
+
+.gang-name small {
+  margin-left: 8px;
+  font-size: 12px;
+  color: #aeb6c8;
 }
 
 /* O fim de partida: a classificação de um lado, o gráfico do outro. */
@@ -1657,7 +1727,15 @@ body:has(.title-screen) .sound-panel {
   gap: 8px;
 }
 
+.gang-wins img {
+  width: 24px;
+  height: 24px;
+}
+
 .gang-wins span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding: 4px 14px;
   border: 1px solid var(--gang);
   border-radius: 999px;
@@ -2452,9 +2530,9 @@ body:has(.title-screen) .sound-panel {
   border-color: var(--gang);
 }
 
-/* Gangue do computador: apagada, para as pessoas aparecerem mais. */
-.seat:not(.taken) .portrait {
-  opacity: 0.45;
+/* Classe que ninguém escolheu: apagada, para as pessoas aparecerem mais. */
+.seat:not(.taken) .class-figure img {
+  opacity: 0.55;
 }
 
 .lobby .seat:disabled {
@@ -2471,12 +2549,11 @@ body:has(.title-screen) .sound-panel {
   color: color-mix(in srgb, var(--gang) 70%, #fff);
 }
 
-.seat strong img {
-  width: 22px;
-  height: 22px;
-}
-
 .seat-who {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
   font-size: 13.5px;
   font-weight: 600;
   color: #aeb6c8;
@@ -2484,6 +2561,23 @@ body:has(.title-screen) .sound-panel {
 
 .seat.taken .seat-who {
   color: #fff;
+}
+
+.seat-who b {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 12.5px;
+}
+
+.seat-who b.you {
+  background: var(--gang);
+  color: #1a1405;
+}
+
+.lobby-room .color-note {
+  margin: 10px 0 0;
+  text-align: center;
 }
 
 .lobby-invite {
@@ -2617,4 +2711,126 @@ body:has(.title-screen) .sound-panel {
 
 .net-notice[hidden] {
   display: none;
+}
+
+/* A abertura da partida: quem é quem. Não segura o mouse nem o jogo. */
+.intro {
+  position: fixed;
+  top: 17%;
+  left: 50%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: min(760px, 100vw);
+  padding: 20px 0 18px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(10, 11, 22, 0.88) 22%,
+    rgba(10, 11, 22, 0.88) 78%,
+    transparent
+  );
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  pointer-events: none;
+  animation: intro 5.2s both;
+}
+
+.intro-mine {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.intro-mine img {
+  width: 116px;
+  height: 116px;
+  filter: drop-shadow(
+    0 0 18px color-mix(in srgb, var(--gang) 70%, transparent)
+  );
+  animation: intro-crest 0.55s cubic-bezier(0.2, 1.7, 0.4, 1) 0.15s both;
+}
+
+.intro-words {
+  display: flex;
+  flex-direction: column;
+}
+
+.intro-words strong {
+  font-size: 46px;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--gang) 72%, #fff);
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.55);
+}
+
+.intro-kicker {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #ffd23f;
+}
+
+.intro-color {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.intro-rivals {
+  display: flex;
+  gap: 26px;
+}
+
+.intro-rival {
+  display: grid;
+  grid-template-columns: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  font-size: 12.5px;
+  color: #c3c9d6;
+  animation: intro-crest 0.4s ease-out 0.55s both;
+}
+
+.intro-rival img {
+  grid-row: 1 / span 2;
+  width: 42px;
+  height: 42px;
+}
+
+.intro-rival strong {
+  font-size: 15px;
+  color: color-mix(in srgb, var(--gang) 65%, #fff);
+}
+
+@keyframes intro {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes intro-crest {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-mine img,
+  .intro-rival {
+    animation: none;
+  }
 }

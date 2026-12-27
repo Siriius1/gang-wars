@@ -4,16 +4,16 @@
 // brilhando, luzinhas. Os efeitos não têm estado: cada partícula é uma
 // função do tempo, então nada precisa ser guardado nem atualizado no passo.
 
-import { GANG_IDS } from "../sim/config";
-import type { GangId } from "../sim/types";
+import { CLASS_IDS, GANG_IDS } from "../sim/config";
+import type { ClassId, GangId } from "../sim/types";
 import grayArt from "./assets/bases/gray.webp";
 import greenArt from "./assets/bases/green.webp";
 import purpleArt from "./assets/bases/purple.webp";
 import redArt from "./assets/bases/red.webp";
 import { bitmapNow, loadBitmap } from "./bitmap";
-import { logoImage } from "./emblems";
+import { crestImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
-import { ruinUrl } from "./ruinArt";
+import { prepareRuin, ruinUrl } from "./ruinArt";
 import { drawRoofArcher } from "./archer";
 import { NO_GEAR, type Gear } from "./gear";
 import { shade } from "./sprites";
@@ -208,17 +208,18 @@ export function exitPath(
 
 // ------------------------------------------------------------ imagens
 
-const composed = new Map<GangId, HTMLCanvasElement>();
+/** A última montagem de cada cor: a classe muda de partida para partida. */
+const composed = new Map<GangId, { cls: ClassId; image: HTMLCanvasElement }>();
 
 /**
  * A pintura com o logo já aplicado no círculo do telhado, montada uma vez.
  * null enquanto a pintura ou o logo carregam.
  */
-function baseImage(gang: GangId): HTMLCanvasElement | null {
+function baseImage(gang: GangId, cls: ClassId): HTMLCanvasElement | null {
   const ready = composed.get(gang);
-  if (ready) return ready;
+  if (ready?.cls === cls) return ready.image;
   const art = bitmapNow(LOOKS[gang].url);
-  const logo = logoImage(gang);
+  const logo = crestImage(cls, gang);
   if (!art || !logo) return null;
 
   const side = art.width;
@@ -243,7 +244,7 @@ function baseImage(gang: GangId): HTMLCanvasElement | null {
     size,
   );
   c.restore();
-  composed.set(gang, canvas);
+  composed.set(gang, { cls, image: canvas });
   return canvas;
 }
 
@@ -280,6 +281,7 @@ export function drawBase(
   y: number,
   size: number,
   gang: GangId,
+  cls: ClassId,
   archerFacing: number,
   /** Segundos desde a última flecha do arqueiro (Infinity: nenhuma). */
   archerSince: number,
@@ -304,7 +306,7 @@ export function drawBase(
     y: top + fy * ART_SIZE,
   });
 
-  const image = baseImage(gang);
+  const image = baseImage(gang, cls);
   if (image) {
     ctx.drawImage(image, left, top, ART_SIZE, ART_SIZE);
   } else {
@@ -699,12 +701,17 @@ function brokenPieces(): Chunk[] {
 /** A pintura rachada e a queimada, montadas quando a primeira base cai. */
 const brokenArt = new Map<
   GangId,
-  { cracked: HTMLCanvasElement; burnt: HTMLCanvasElement }
+  {
+    /** A base de onde estas saíram: outra base, outra montagem. */
+    from: HTMLCanvasElement;
+    cracked: HTMLCanvasElement;
+    burnt: HTMLCanvasElement;
+  }
 >();
 
 function brokenImages(gang: GangId, image: HTMLCanvasElement) {
   const ready = brokenArt.get(gang);
-  if (ready) return ready;
+  if (ready?.from === image) return ready;
   const side = image.width;
   const copy = (paint: (c: CanvasRenderingContext2D) => void) => {
     const canvas = document.createElement("canvas");
@@ -719,6 +726,7 @@ function brokenImages(gang: GangId, image: HTMLCanvasElement) {
     return canvas;
   };
   const art = {
+    from: image,
     cracked: copy((c) => {
       c.lineJoin = "round";
       for (const [width, color] of [
@@ -750,7 +758,8 @@ function brokenImages(gang: GangId, image: HTMLCanvasElement) {
 
 /** Abre as pinturas das bases e das ruínas antes da hora. */
 export function loadBases(): Promise<unknown> {
-  for (const gang of GANG_IDS) logoImage(gang);
+  for (const gang of GANG_IDS)
+    for (const cls of CLASS_IDS) crestImage(cls, gang);
   return Promise.all(
     GANG_IDS.flatMap((gang) => [
       loadBitmap(LOOKS[gang].url),
@@ -759,10 +768,14 @@ export function loadBases(): Promise<unknown> {
   );
 }
 
-/** Monta com antecedência o que a queda de uma base vai precisar. */
-export function prepareFall(gang: GangId): void {
-  const image = baseImage(gang);
+/**
+ * Monta com antecedência o que a base e a queda dela vão precisar. Feito na
+ * hora, daria um engasgo bem no momento mais bonito.
+ */
+export function prepareFall(gang: GangId, cls: ClassId): void {
+  const image = baseImage(gang, cls);
   if (image) brokenImages(gang, image);
+  prepareRuin(gang, cls);
 }
 
 /**
@@ -775,9 +788,10 @@ export function drawFallingBase(
   y: number,
   size: number,
   gang: GangId,
+  cls: ClassId,
   since: number,
 ): void {
-  const image = baseImage(gang);
+  const image = baseImage(gang, cls);
   if (!image) return;
   const { cracked, burnt } = brokenImages(gang, image);
   const k = size / ART_BASE;

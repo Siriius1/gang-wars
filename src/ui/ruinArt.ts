@@ -5,14 +5,14 @@
 //
 // Tudo o que não se mexe é montado uma vez, numa imagem só por gangue.
 
-import type { GangId } from "../sim/types";
+import type { ClassId, GangId } from "../sim/types";
 import grayRuin from "./assets/ruins/gray.webp";
 import greenRuin from "./assets/ruins/green.webp";
 import purpleRuin from "./assets/ruins/purple.webp";
 import redRuin from "./assets/ruins/red.webp";
 import { ART_BASE, ART_SIZE, drawFire, drawSmoke, glowSprite } from "./baseArt";
 import { bitmapNow } from "./bitmap";
-import { logoImage } from "./emblems";
+import { crestImage } from "./emblems";
 import { GANG_STYLE } from "./palette";
 
 type Spot = readonly [x: number, y: number];
@@ -107,15 +107,15 @@ const pseudo = (n: number): number => {
   return s - Math.floor(s);
 };
 
-const composed = new Map<GangId, HTMLCanvasElement>();
+const composed = new Map<GangId, { cls: ClassId; image: HTMLCanvasElement }>();
 
 /** null enquanto a pintura carrega. */
-function ruinImage(gang: GangId): HTMLCanvasElement | null {
+function ruinImage(gang: GangId, cls: ClassId): HTMLCanvasElement | null {
   const ready = composed.get(gang);
-  if (ready) return ready;
+  if (ready?.cls === cls) return ready.image;
   const { url, sign, debris } = LOOKS[gang];
   const art = bitmapNow(url);
-  const logo = logoImage(gang);
+  const logo = crestImage(cls, gang);
   if (!art || !logo) return null;
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = PIXELS * SPREAD;
@@ -141,8 +141,13 @@ function ruinImage(gang: GangId): HTMLCanvasElement | null {
   const s = sign.rx * 1.55;
   c.drawImage(logo, -s / 2, -s / 2, s, s);
   c.restore();
-  composed.set(gang, canvas);
+  composed.set(gang, { cls, image: canvas });
   return canvas;
+}
+
+/** Monta a ruína antes da hora. */
+export function prepareRuin(gang: GangId, cls: ClassId): void {
+  ruinImage(gang, cls);
 }
 
 const GANGS_SEED: Record<GangId, number> = {
@@ -248,9 +253,10 @@ export function drawRuin(
   y: number,
   size: number,
   gang: GangId,
+  cls: ClassId,
   time: number,
 ): void {
-  const image = ruinImage(gang);
+  const image = ruinImage(gang, cls);
   if (!image) return;
   const { embers, smoke, fire } = LOOKS[gang];
   ctx.save();

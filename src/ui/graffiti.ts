@@ -1,5 +1,5 @@
-import { GANG_IDS } from "../sim/config";
-import type { GangId } from "../sim/types";
+import { CLASS_IDS, GANG_IDS } from "../sim/config";
+import type { ClassId, GangId } from "../sim/types";
 import sheetUrl from "./assets/city/graffiti.webp";
 import { bitmapNow, loadBitmap } from "./bitmap";
 
@@ -9,6 +9,7 @@ import { bitmapNow, loadBitmap } from "./bitmap";
 
 export type Mural = {
   gang: GangId;
+  cls: ClassId;
   x: number;
   y: number;
   size: number;
@@ -33,7 +34,7 @@ const SHARE = 0.62;
  */
 export function placeMurals(
   crossings: readonly Box[],
-  bases: readonly { gang: GangId; x: number; y: number }[],
+  bases: readonly { gang: GangId; cls: ClassId; x: number; y: number }[],
   center: number,
 ): Mural[] {
   const murals: Mural[] = [];
@@ -43,13 +44,14 @@ export function placeMurals(
     // Os quatro da praça central já têm as faixas de pedestre em X.
     if (Math.max(Math.abs(x - center), Math.abs(y - center)) < SQUARE) return;
     const near = bases
-      .map((b) => ({ gang: b.gang, away: Math.hypot(b.x - x, b.y - y) }))
+      .map((b) => ({ ...b, away: Math.hypot(b.x - x, b.y - y) }))
       .sort((a, b) => a.away - b.away);
     const [first, second] = near;
     if (!first || !second || first.away > second.away * 0.8) return;
     if (pseudo(i + 3) > SHARE) return;
     murals.push({
       gang: first.gang,
+      cls: first.cls,
       x,
       y,
       size: Math.min(c.right - c.left, c.bottom - c.top) * 0.86,
@@ -68,8 +70,8 @@ export function loadMurals(): Promise<unknown> {
 export function drawMural(ctx: CanvasRenderingContext2D, m: Mural): void {
   const sheet = bitmapNow(sheetUrl);
   if (!sheet) return;
-  const cell = sheet.width / 2;
-  const i = GANG_IDS.indexOf(m.gang);
+  // Uma linha por classe, uma coluna por cor.
+  const cell = sheet.width / 4;
   ctx.save();
   ctx.translate(m.x, m.y);
   ctx.rotate(m.angle);
@@ -78,8 +80,8 @@ export function drawMural(ctx: CanvasRenderingContext2D, m: Mural): void {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(
     sheet,
-    (i % 2) * cell,
-    Math.floor(i / 2) * cell,
+    GANG_IDS.indexOf(m.gang) * cell,
+    CLASS_IDS.indexOf(m.cls) * cell,
     cell,
     cell,
     -m.size / 2,

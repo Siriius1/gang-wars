@@ -16,6 +16,7 @@ import { drawMural, loadMurals, placeMurals, type Mural } from "./graffiti";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { roadRuns, TILE, type Building, type City } from "../sim/city";
 import { basePositions, type Octagon } from "../sim/map";
+import type { World } from "../sim/types";
 import { createRandom, type Random } from "../sim/random";
 import type { Bounds } from "./camera";
 import {
@@ -130,6 +131,11 @@ export type CityPainter = {
     zoom: number,
     dpr: number,
   ): void;
+  /**
+   * As classes desta partida. A cidade é sempre a mesma e fica guardada de uma
+   * partida para a outra; só os murais no asfalto mudam de bicho.
+   */
+  setClasses(classes: World["classes"]): void;
   /** Tudo o que acende de noite. */
   lights: readonly Light[];
   /** O que mexe no chão: baía, semáforos, vitrines. seconds: tempo da partida. */
@@ -385,14 +391,7 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
       (p) => Math.min(p.w, p.h) >= 4 * city.tile,
     ),
     manholes: placeManholes(city),
-    murals: placeMurals(
-      findCrossings(city, runs),
-      GANG_IDS.map((gang) => ({
-        gang,
-        ...basePositions(map, BASE_OFFSET)[gang],
-      })),
-      map.center,
-    ),
+    murals: [],
   };
 
   function getOverview(): HTMLCanvasElement | null {
@@ -403,6 +402,45 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
 
   const crossings = findCrossings(city, runs);
   const shore = octagonPath(map, -9);
+
+  /**
+   * Refaz o chão embaixo de um mural, por cima do que já está pintado. Só o
+   * quadrado dele: refazer cada pedaço inteiro engasgava o começo da partida.
+   */
+  function repaint({ x, y, size }: Mural): void {
+    // Em pixels inteiros da miniatura, para não deixar emenda.
+    const grid = 1 / OVERVIEW_SCALE;
+    const left = Math.floor((x - size * 0.75) / grid) * grid;
+    const top = Math.floor((y - size * 0.75) / grid) * grid;
+    const side = Math.ceil((size * 1.5) / grid + 1) * grid;
+    const patches = new Map<number, HTMLCanvasElement | null>();
+    const mend = (
+      onto: HTMLCanvasElement,
+      x0: number,
+      y0: number,
+      k: number,
+    ) => {
+      if (!patches.has(k))
+        patches.set(k, render(scene, left, top, side, side, k));
+      const patch = patches.get(k);
+      if (patch)
+        onto
+          .getContext("2d")
+          ?.drawImage(patch, (left - x0) * k, (top - y0) * k);
+    };
+    if (overview) mend(overview, 0, 0, OVERVIEW_SCALE);
+    for (const [key, chunk] of chunks) {
+      const [cx = 0, cy = 0, scale = 1] = key.split(",").map(Number);
+      const x0 = cx * CHUNK;
+      const y0 = cy * CHUNK;
+      const beside =
+        left + side < x0 ||
+        left > x0 + CHUNK ||
+        top + side < y0 ||
+        top > y0 + CHUNK;
+      if (!beside) mend(chunk, x0, y0, scale);
+    }
+  }
   // De longe, os enfeites vão pintados no chão: são centenas na tela, e o
   // balanço de uma árvore de poucos pixels não apareceria mesmo.
   const live = (zoom: number, dpr: number): boolean => zoom * dpr > 0.6;
@@ -428,6 +466,19 @@ export function createCityPainter(city: City, map: Octagon): CityPainter {
   ];
 
   return {
+    setClasses(classes) {
+      const at = basePositions(map, BASE_OFFSET);
+      const before = scene.murals;
+      scene.murals = placeMurals(
+        crossings,
+        GANG_IDS.map((gang) => ({ gang, cls: classes[gang], ...at[gang] })),
+        map.center,
+      );
+      // Repinta só onde o bicho mudou: o resto do chão continua valendo.
+      scene.murals.forEach((mural, i) => {
+        if (before[i]?.cls !== mural.cls) repaint(mural);
+      });
+    },
     lights,
     drawLife(ctx, bounds, zoom, seconds, dpr) {
       drawSea(ctx, map, shore, bounds, zoom, seconds);

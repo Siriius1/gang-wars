@@ -1,5 +1,5 @@
 // As telas de jogar com amigos: trocar os convites e a sala onde cada um
-// escolhe a gangue. A conexão está em src/net; aqui é só a conversa com o
+// escolhe a classe. A conexão está em src/net; aqui é só a conversa com o
 // jogador.
 
 import { unpack } from "../net/code";
@@ -19,15 +19,13 @@ import {
   type RoomEvents,
   type Wish,
 } from "../net/room";
+import type { Seat } from "../net/protocol";
 import { newSecret, secretIn } from "../net/seal";
-import { DIFFICULTIES, GANG_IDS } from "../sim/config";
-import type { GangId } from "../sim/types";
-import { LOGO_URL } from "./emblems";
+import { CLASS_IDS, DIFFICULTIES } from "../sim/config";
+import type { ClassId } from "../sim/types";
 import { STRINGS } from "./i18n";
 import { LOOK_IDS, type LookId } from "./looks";
-import { button, el, segmented, type Screens } from "./menu";
-import { GANG_STYLE } from "./palette";
-import { portrait } from "./portrait";
+import { button, classFigure, el, segmented, type Screens } from "./menu";
 import type { Prefs } from "./settings";
 
 /** Sem o correio por este tempo, a tela passa para o convite por código. */
@@ -38,8 +36,8 @@ const MAX_PENDING = 6;
 export type LobbyHandlers = {
   prefs(): Prefs;
   onChange(prefs: Prefs): void;
-  /** O visual que o jogador usa em cada gangue. */
-  lookOf(gang: GangId): LookId;
+  /** O visual que o jogador usa em cada classe. */
+  lookOf(cls: ClassId): LookId;
   /** Qual versão do jogo é esta: as duas precisam ser iguais. */
   version: string;
   events: Pick<RoomEvents, "onStart" | "onTurn" | "onDrop" | "onAlone">;
@@ -90,7 +88,7 @@ export function createLobby(
     ]);
   const show = (body: HTMLElement, focus?: HTMLElement): void => {
     showing = true;
-    screens.showPanel(body, handlers.prefs().gang, focus);
+    screens.showPanel(body, focus);
   };
   const drop = (): void => {
     attempt++;
@@ -103,9 +101,9 @@ export function createLobby(
       welcome();
     });
   const wish = (): Wish => ({
-    gang: handlers.prefs().gang,
+    cls: handlers.prefs().cls,
     looks: Object.fromEntries(
-      GANG_IDS.map((gang) => [gang, handlers.lookOf(gang)]),
+      CLASS_IDS.map((cls) => [cls, handlers.lookOf(cls)]),
     ),
   });
 
@@ -443,39 +441,38 @@ export function createLobby(
     const me = now.me();
     const full = seats.length === MAX_SEATS;
 
-    // Um cartão por gangue, com quem joga com ela. Clicar num livre troca.
-    const cards = GANG_IDS.map((gang) => {
-      const seat = seats.find((s) => s.gang === gang);
-      const mine = seat !== undefined && seat.id === me?.id;
-      let who = t.onlineComputer;
-      if (mine) who = t.onlineYou;
-      else if (seat) who = seat.id === 0 ? t.onlineOwner : t.onlineFriend;
-      if (seat && !seat.same) who = t.onlineOtherVersion;
-      else if (seat?.away) who = t.onlineAway(who);
+    const nameOf = (seat: Seat): string => {
+      if (!seat.same) return t.onlineOtherVersion;
+      let who = seat.id === 0 ? t.onlineOwner : t.onlineFriend;
+      if (seat.id === me?.id) who = t.onlineYou;
+      return seat.away ? t.onlineAway(who) : who;
+    };
+    // Um cartão por classe, com todos os que a escolheram: pode repetir.
+    const cards = CLASS_IDS.map((cls) => {
+      const here = seats.filter((s) => s.cls === cls);
+      const mine = here.some((s) => s.id === me?.id);
       const card = el("button", "seat");
       card.type = "button";
-      card.style.setProperty("--gang", GANG_STYLE[gang].main);
-      card.classList.toggle("taken", seat !== undefined);
+      card.classList.toggle("taken", here.length > 0);
       card.setAttribute("aria-pressed", String(mine));
-      // Com a sala cheia, clicar na de alguém troca as duas.
-      card.disabled = mine || (seat !== undefined && (!full || seat.away));
-      const logo = el("img", "gang-card-logo");
-      logo.src = LOGO_URL[gang];
-      logo.alt = "";
+      card.disabled = mine;
       card.append(
-        portrait(
-          gang,
-          seat ? "fight" : "idle",
-          118,
-          112,
-          seat ? safeLook(seat.look) : "none",
+        classFigure(cls, here.length > 0),
+        el("strong", "", t.classes[cls]),
+        el(
+          "span",
+          "seat-who",
+          "",
+          here.length
+            ? here.map((seat) =>
+                el("b", seat.id === me?.id ? "you" : "", nameOf(seat)),
+              )
+            : [new Text(t.onlineFree)],
         ),
-        el("strong", "", "", [logo, new Text(t.gangs[gang])]),
-        el("span", "seat-who", who),
       );
       card.addEventListener("click", () => {
-        handlers.onChange({ ...handlers.prefs(), gang });
-        now.pick(gang);
+        handlers.onChange({ ...handlers.prefs(), cls });
+        now.pick(cls);
       });
       return card;
     });
@@ -530,6 +527,7 @@ export function createLobby(
     );
     const body = panel(
       el("div", "seats", "", cards),
+      el("p", "color-note", t.onlineClasses),
       ...(now.host && !full && invitePanel ? [invitePanel] : []),
       ...rules,
       ...(status ? [el("p", "detail lobby-status", status)] : []),

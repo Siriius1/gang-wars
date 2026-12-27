@@ -150,7 +150,7 @@ function script(
     () => at(center, center, 0.12, NOON),
     // Uma por quadro: cada pintura rachada é um desenho pesado.
     ...GANG_IDS.map((gang) => () => {
-      prepareFall(gang);
+      prepareFall(gang, world.classes[gang]);
       return at(world.bases[gang].x, world.bases[gang].y, 1, NOON);
     }),
     // Briga: golpe, nocaute, flecha, moeda e o brilho da loja.

@@ -1,4 +1,4 @@
-import type { GangId } from "../sim/types";
+import type { ClassId } from "../sim/types";
 import type { Strings } from "./i18n";
 import {
   LOOK_GOALS,
@@ -6,14 +6,14 @@ import {
   lookProgress,
   lookUnlocked,
   wornLook,
+  wear,
+  type LookChoices,
   type LookId,
-  type Looks,
 } from "./looks";
-import { GANG_STYLE } from "./palette";
 import { portrait } from "./portrait";
 import type { Totals } from "./records";
 
-// O armário: os visuais de uma gangue lado a lado, vestidos no boneco dela.
+// O armário: os visuais de uma classe lado a lado, vestidos no boneco.
 // Os que faltam aparecem também, apagados e com a conta de quanto falta: é
 // vendo o prêmio que dá vontade de ir atrás. As regras estão no looks.ts.
 
@@ -25,30 +25,29 @@ function node(tag: string, className: string, content = ""): HTMLElement {
 }
 
 export function lookBoard(
-  gang: GangId,
+  cls: ClassId,
   totals: Totals,
-  looks: Looks,
+  looks: LookChoices,
   strings: Strings,
   onPick: (look: LookId) => void,
 ): HTMLElement {
   const board = node("div", "looks");
-  board.style.setProperty("--gang", GANG_STYLE[gang].main);
-  const worn = wornLook(totals, looks, gang);
+  const worn = wornLook(totals, looks, cls);
   for (const look of LOOK_IDS) {
-    const open = lookUnlocked(totals, gang, look);
+    const open = lookUnlocked(totals, cls, look);
     const card = document.createElement("button");
     card.type = "button";
     card.className = `look-card ${look}${open ? "" : " locked"}`;
     card.disabled = !open;
     card.setAttribute("aria-pressed", String(look === worn));
     card.append(
-      portrait(gang, "idle", 190, 170, look, true),
-      node("strong", "", strings.lookNames[gang][look]),
+      portrait("any", "idle", 190, 170, wear(cls, look), true),
+      node("strong", "", strings.lookNames[cls][look]),
     );
     if (look === "none") card.append(node("span", "", strings.lookPlain));
     else {
-      const { done, goal } = lookProgress(totals, gang, look);
-      const how = strings.lookHow[look](LOOK_GOALS[look], strings.gangs[gang]);
+      const { done, goal } = lookProgress(totals, cls, look);
+      const how = strings.lookHow[look](LOOK_GOALS[look], strings.classes[cls]);
       card.append(node("span", "", how));
       if (!open) {
         const bar = node("span", "look-bar");

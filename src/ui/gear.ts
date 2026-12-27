@@ -4,14 +4,14 @@
 // para todos. As peças em si são desenhadas pelo fighter.ts.
 
 import type { UpgradeId } from "../sim/config";
-import type { LookId } from "./looks";
+import type { Worn } from "./looks";
 
 /** Níveis comprados que aparecem no boneco (0 = nada), e o visual ganho. */
 export type Gear = {
   attack: number;
   defense: number;
   speed: number;
-  look: LookId;
+  look: Worn;
 };
 
 export const NO_GEAR: Gear = {
@@ -21,7 +21,7 @@ export const NO_GEAR: Gear = {
   look: "none",
 };
 
-export function gearOf(levels: Record<UpgradeId, number>, look: LookId): Gear {
+export function gearOf(levels: Record<UpgradeId, number>, look: Worn): Gear {
   return {
     attack: levels.attack,
     defense: levels.defense,

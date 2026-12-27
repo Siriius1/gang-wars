@@ -36,7 +36,7 @@ import { gearOf, type Gear } from "./gear";
 import type { Looks } from "./looks";
 import { STEPS_PER_SECOND } from "../sim/world";
 import { formatTime, type Strings } from "./i18n";
-import { logoImage } from "./emblems";
+import { gangCrest } from "./emblems";
 import { drawGuide } from "./guideArt";
 import type { Guide } from "./lessons";
 import { minimapRect } from "./minimap";
@@ -162,6 +162,7 @@ export function createRenderer(ctx: CanvasRenderingContext2D) {
       if (!paintedCity || !sameCity(paintedCity, world.city))
         painter = createCityPainter(world.city, world.map);
       paintedCity = world.city;
+      painter?.setClasses(world.classes);
     }
     const bounds = visibleBounds(camera, view);
     painter?.draw(ctx, bounds, camera.zoom, dpr);
@@ -309,7 +310,7 @@ function drawTerritory(ctx: CanvasRenderingContext2D, world: World): void {
     ctx.setLineDash([]);
 
     // Logo em estêncil nos dois cantos de cima da praça.
-    const logo = logoImage(gang);
+    const logo = gangCrest(world, gang);
     if (logo) {
       ctx.globalAlpha = alive ? 0.3 : 0.12;
       const s = 64;
@@ -623,6 +624,7 @@ function drawGangBase(
 ): void {
   const { animations, effects } = frame;
   const { gang } = base;
+  const cls = frame.world.classes[gang];
   const time = now / STEPS_PER_SECOND;
   let { x } = base;
   if (base.destroyed) {
@@ -631,16 +633,29 @@ function drawGangBase(
     );
     const since = fall ? (now - fall.start) / STEPS_PER_SECOND : Infinity;
     // Até o prédio rachar por inteiro, ele ainda está de pé por cima dela.
-    if (since >= CRACK_SECONDS) drawRuin(ctx, base.x, base.y, size, gang, time);
+    if (since >= CRACK_SECONDS)
+      drawRuin(ctx, base.x, base.y, size, gang, cls, time);
     if (since < FALL_SECONDS) {
       // Treme cada vez mais forte enquanto racha.
       if (since < CRACK_SECONDS) x += Math.sin(since * 90) * 9 * since;
-      drawFallingBase(ctx, x, base.y, size, gang, since);
+      drawFallingBase(ctx, x, base.y, size, gang, cls, since);
     }
     return;
   }
   if (!seen) {
-    drawBase(ctx, x, base.y, size, gang, Math.PI / 2, Infinity, 0, time, []);
+    drawBase(
+      ctx,
+      x,
+      base.y,
+      size,
+      gang,
+      cls,
+      Math.PI / 2,
+      Infinity,
+      0,
+      time,
+      [],
+    );
     return;
   }
   drawBase(
@@ -649,6 +664,7 @@ function drawGangBase(
     base.y,
     size,
     gang,
+    cls,
     animations.archers.get(gang) ?? Math.PI / 2,
     (now - (animations.archerShots.get(gang) ?? -Infinity)) / STEPS_PER_SECOND,
     1 - base.hp / base.maxHp,
@@ -963,8 +979,8 @@ function drawHud(
     ctx.roundRect(x + 6, top + 8, 3, ROW - 16, 1.5);
     ctx.fill();
 
-    const logo = logoImage(gang);
-    if (logo) ctx.drawImage(logo, x + 14, top + 8, 32, 32);
+    const logo = gangCrest(world, gang);
+    if (logo) ctx.drawImage(logo, x + 12, top + 5, 38, 38);
 
     const right = x + width - 14;
     ctx.font = "800 14px system-ui, sans-serif";
@@ -972,7 +988,7 @@ function drawHud(
     ctx.textAlign = "left";
     ctx.fillText(
       text.gangs[gang] + (mine ? ` (${text.you})` : ""),
-      x + 54,
+      x + 56,
       top + 16,
     );
 
@@ -993,7 +1009,7 @@ function drawHud(
         ? text.eliminated
         : (secret ? text.unknown : text.units(counts.get(gang) ?? 0)) +
             (base.destroyed ? ` · ${text.destroyed}` : ""),
-      x + 54,
+      x + 56,
       top + 33,
     );
     if (
