@@ -19,10 +19,10 @@ describe("preferências", () => {
   it("sem nada salvo, usa o padrão e o idioma do navegador", () => {
     expect(loadPrefs(memory(), "en")).toEqual({
       lang: "en",
-      gang: "green",
+      cls: "snake",
       difficulty: "normal",
       blackout: false,
-      looks: { green: "none", gray: "none", purple: "none", red: "none" },
+      looks: { snake: "none", wolf: "none", bull: "none", dragon: "none" },
       taught: false,
       sound: 0.5,
       music: 0.4,
@@ -34,10 +34,10 @@ describe("preferências", () => {
     const storage = memory();
     const mine = {
       lang: "pt",
-      gang: "red",
+      cls: "dragon",
       difficulty: "hard",
       blackout: true,
-      looks: { green: "none", gray: "band", purple: "none", red: "legend" },
+      looks: { snake: "none", wolf: "band", bull: "none", dragon: "legend" },
       taught: true,
       sound: 0,
       music: 1,
@@ -47,17 +47,28 @@ describe("preferências", () => {
   });
 
   it("valor estragado ou mexido à mão volta para o padrão", () => {
-    expect(loadPrefs(memory("{quebrado"), "en").gang).toBe("green");
+    expect(loadPrefs(memory("{quebrado"), "en").cls).toBe("snake");
     expect(loadPrefs(memory('{"sound":9,"music":"x"}'), "en")).toMatchObject({
       sound: 0.5,
       music: 0.4,
     });
     expect(
       loadPrefs(
-        memory(JSON.stringify({ gang: "blue", difficulty: "insane", lang: 3 })),
+        memory(JSON.stringify({ cls: "tiger", difficulty: "insane", lang: 3 })),
         "pt",
       ),
-    ).toMatchObject({ lang: "pt", gang: "green", difficulty: "normal" });
+    ).toMatchObject({ lang: "pt", cls: "snake", difficulty: "normal" });
+  });
+
+  it("quem tinha escolhido uma cor fica com a classe dela", () => {
+    const old = JSON.stringify({
+      gang: "purple",
+      looks: { green: "legend", red: "band" },
+    });
+    expect(loadPrefs(memory(old), "pt")).toMatchObject({
+      cls: "bull",
+      looks: { snake: "legend", wolf: "none", bull: "none", dragon: "band" },
+    });
   });
 
   it("se o navegador recusar salvar, o jogo segue", () => {

@@ -4,8 +4,8 @@
 // leva o escudo da gangue onde a base caiu ou onde a partida terminou.
 
 import { GANG_IDS } from "../sim/config";
-import type { GangId } from "../sim/types";
-import { LOGO_URL } from "./emblems";
+import type { GangId, World } from "../sim/types";
+import { crestUrl } from "./emblems";
 import {
   niceTicks,
   strengthAt,
@@ -41,6 +41,7 @@ function svg(
 export function strengthChart(
   history: MatchHistory,
   player: GangId | null,
+  classes: World["classes"],
   text: Strings,
 ): HTMLElement {
   const samples = thin(history.samples, 160);
@@ -130,7 +131,7 @@ export function strengthChart(
         r: size + 2,
       }),
       svg("image", {
-        href: LOGO_URL[crest.gang],
+        href: crestUrl(classes[crest.gang], crest.gang),
         x: crest.x - size,
         y: crest.y - size,
         width: CREST,

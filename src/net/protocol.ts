@@ -4,17 +4,18 @@
 // perto da simulação.
 
 import {
+  CLASS_IDS,
   DIFFICULTIES,
   GANG_IDS,
   UPGRADE_IDS,
   type Difficulty,
 } from "../sim/config";
 import type { GangOrder } from "../sim/orders";
-import type { GangId, TargetRef } from "../sim/types";
+import type { ClassId, GangId, TargetRef } from "../sim/types";
 import { MAX_ORDERS, type TurnPacket } from "./lockstep";
 
 /** O que cada um escolhe na sala. `look` é o visual, só aparência. */
-export type Pick = { gang: GangId; look: string };
+export type Pick = { cls: ClassId; look: string };
 
 /** Um lugar na sala, como o dono o anuncia. O dono é sempre o 0. */
 export type Seat = Pick & {
@@ -30,13 +31,13 @@ export type Farewell = "left" | "desync";
 
 export type Message =
   /**
-   * Ao conectar, os dois lados. O convidado diz também a gangue que quer e o
-   * visual que usa em cada uma, porque quem distribui as gangues é o dono.
+   * Ao conectar, os dois lados. O convidado diz também a classe que quer e o
+   * visual que usa em cada uma, porque quem anuncia a sala é o dono.
    */
-  | { t: "hello"; version: string; gang?: GangId; looks?: Looks }
+  | { t: "hello"; version: string; cls?: ClassId; looks?: Looks }
   // Do convidado para o dono.
-  /** Quero trocar de gangue. */
-  | { t: "pick"; gang: GangId }
+  /** Quero trocar de classe. */
+  | { t: "pick"; cls: ClassId }
   /** Saí da partida (e voltei para a sala). */
   | { t: "left" }
   // Do dono para os convidados.
@@ -54,7 +55,7 @@ export type Message =
   /** Dos dois lados. O dono diz de que gangue é; o convidado só manda a sua. */
   | ({ t: "turn"; gang?: GangId } & TurnPacket);
 
-export type Looks = Partial<Record<GangId, string>>;
+export type Looks = Partial<Record<ClassId, string>>;
 
 /** Limites folgados: são 150 bonecos por gangue. */
 const MAX_TEXT = 200_000;
@@ -69,31 +70,31 @@ const isInt = (v: unknown, max = Number.MAX_SAFE_INTEGER): v is number =>
 const isPlace = (v: unknown): v is number =>
   typeof v === "number" && Math.abs(v) <= MAX_PLACE;
 const isGang = (v: unknown): v is GangId => GANG_IDS.includes(v as GangId);
+const isClass = (v: unknown): v is ClassId => CLASS_IDS.includes(v as ClassId);
 const isWord = (v: unknown): v is string =>
   typeof v === "string" && v.length <= 200;
 
 function readPick(v: unknown): Pick | null {
-  if (!isObject(v) || !isGang(v.gang) || !isWord(v.look)) return null;
-  return { gang: v.gang, look: v.look };
+  if (!isObject(v) || !isClass(v.cls) || !isWord(v.look)) return null;
+  return { cls: v.cls, look: v.look };
 }
 
 function readLooks(v: unknown): Looks | null {
   if (!isObject(v)) return null;
   const looks: Looks = {};
-  for (const gang of GANG_IDS) if (isWord(v[gang])) looks[gang] = v[gang];
+  for (const cls of CLASS_IDS) if (isWord(v[cls])) looks[cls] = v[cls];
   return looks;
 }
 
-/** De 1 a 4 lugares, e nenhuma gangue repetida. */
-function readGangs<T extends Pick>(
+/** De 1 a 4 lugares. A classe pode repetir. */
+function readList<T extends Pick>(
   v: unknown,
   read: (item: unknown) => T | null,
 ): T[] | null {
   if (!Array.isArray(v) || v.length < 1 || v.length > GANG_IDS.length)
     return null;
   const list = v.map(read);
-  if (!list.every((item) => item !== null)) return null;
-  return new Set(list.map((p) => p.gang)).size === list.length ? list : null;
+  return list.every((item) => item !== null) ? list : null;
 }
 
 function readSeat(v: unknown): Seat | null {
@@ -167,18 +168,18 @@ export function parseMessage(text: string): Message | null {
       return {
         t: "hello",
         version: v.version,
-        ...(isGang(v.gang) && { gang: v.gang }),
+        ...(isClass(v.cls) && { cls: v.cls }),
         ...(looks && { looks }),
       };
     }
     case "pick":
-      return isGang(v.gang) ? { t: "pick", gang: v.gang } : null;
+      return isClass(v.cls) ? { t: "pick", cls: v.cls } : null;
     case "room": {
-      const seats = readGangs(v.seats, readSeat);
+      const seats = readList(v.seats, readSeat);
       return seats && isInt(v.you) ? { t: "room", you: v.you, seats } : null;
     }
     case "start": {
-      const players = readGangs(v.players, readPick);
+      const players = readList(v.players, readPick);
       const difficulty = DIFFICULTIES.find((d) => d === v.difficulty);
       if (!players || players.length < 2 || !difficulty) return null;
       if (!isInt(v.seed, 0xffffffff) || typeof v.blackout !== "boolean")

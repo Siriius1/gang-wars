@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { GangId } from "../sim/types";
+import type { ClassId } from "../sim/types";
 import { SILENCE, withHeartbeat } from "./heartbeat";
 import type { Link } from "./link";
 import {
@@ -11,14 +11,17 @@ import {
 } from "./room";
 import { wire } from "./testWire";
 
+/** Com esta semente saem, na ordem: verde, cinza, vermelha e roxa. */
+const SEED = 9;
+
 const settings = { difficulty: "hard", blackout: true } as const;
-const wish = (gang: GangId) => ({
-  gang,
-  looks: { green: "band", gray: "mask" },
+const wish = (cls: ClassId) => ({
+  cls,
+  looks: { snake: "band", wolf: "mask" },
 });
 
 /** Um dono e os convidados que quiser, todos ligados. */
-function party(wants: GangId[], versions: string[] = []) {
+function party(wants: ClassId[], versions: string[] = []) {
   const log: string[] = [];
   const starts: Start[] = [];
   const events = (name: string): RoomEvents => ({
@@ -30,28 +33,28 @@ function party(wants: GangId[], versions: string[] = []) {
     onAlone: (why) => void log.push(`${name}: sozinho (${why})`),
     onClosed: () => void log.push(`${name}: sala fechou`),
   });
-  const host = createHostRoom("a", wish("green"), events("dono"));
+  const host = createHostRoom("a", wish("snake"), events("dono"));
   const links: Link[] = [];
-  const guests = wants.map((gang, i): Room => {
+  const guests = wants.map((cls, i): Room => {
     const [left, right] = wire();
     links.push(right);
     host.join(left);
     const version = versions[i] ?? "a";
-    return createGuestRoom(right, version, wish(gang), events(`c${i + 1}`));
+    return createGuestRoom(right, version, wish(cls), events(`c${i + 1}`));
   });
   return { host, guests, links, log, starts };
 }
-const seats = (room: Room) => room.seats().map((s) => `${s.id} ${s.gang}`);
+const seats = (room: Room) => room.seats().map((s) => `${s.id} ${s.cls}`);
 const turn = (n: number) => ({ turn: n, orders: [] });
 
 describe("sala", () => {
-  it("junta até quatro, cada um numa gangue, e recusa o quinto", () => {
-    const { host, guests, log } = party(["green", "red", "red", "gray"]);
-    const all = ["0 green", "1 gray", "2 red", "3 purple"];
+  it("junta atÃ© quatro, cada um com a classe que quiser", () => {
+    const { host, guests, log } = party(["wolf", "dragon", "dragon", "wolf"]);
+    const all = ["0 snake", "1 wolf", "2 dragon", "3 dragon"];
     for (const room of [host, ...guests.slice(0, 3)])
       expect(seats(room)).toEqual(all);
-    expect(guests[1]!.me()?.gang).toBe("red");
-    // Cada um com o visual que usa na gangue que recebeu.
+    expect(guests[1]!.me()?.cls).toBe("dragon");
+    // Cada um com o visual que usa na classe dele.
     expect(host.seats().map((s) => s.look)).toEqual([
       "band",
       "mask",
@@ -61,42 +64,34 @@ describe("sala", () => {
     expect(log).toEqual(["c4: sala fechou"]);
   });
 
-  it("só dá para pegar gangue livre, mas com a sala cheia duas trocam", () => {
-    const { host, guests } = party(["gray", "red"]);
-    guests[0]!.pick("red");
-    expect(seats(host)).toEqual(["0 green", "1 gray", "2 red"]);
-    guests[0]!.pick("purple");
-    expect(seats(guests[1]!)).toEqual(["0 green", "1 purple", "2 red"]);
-
-    const full = party(["gray", "red", "purple"]);
-    full.guests[0]!.pick("green");
-    expect(seats(full.host)).toEqual([
-      "0 gray",
-      "1 green",
-      "2 red",
-      "3 purple",
-    ]);
+  it("troca de classe Ã  vontade, atÃ© para a de outra pessoa", () => {
+    const { host, guests } = party(["wolf", "dragon"]);
+    guests[0]!.pick("dragon");
+    expect(seats(host)).toEqual(["0 snake", "1 dragon", "2 dragon"]);
+    host.pick("wolf");
+    expect(seats(guests[1]!)).toEqual(["0 wolf", "1 dragon", "2 dragon"]);
+    expect(guests[1]!.seats()[0]!.look).toBe("mask");
   });
 
-  it("só o dono começa, e todos recebem a mesma partida", () => {
-    const { host, guests, starts } = party(["gray", "red"]);
+  it("sÃ³ o dono comeÃ§a, e todos recebem a mesma partida", () => {
+    const { host, guests, starts } = party(["wolf", "dragon"]);
     guests[0]!.start(settings, 5);
     expect(starts).toEqual([]);
     host.start(settings, 77);
     expect(starts).toHaveLength(3);
-    // A mesma, a não ser por qual jogador é cada um.
+    // A mesma, a nÃ£o ser por qual jogador Ã© cada um.
     expect(starts.map((s) => s.you).sort()).toEqual([0, 1, 2]);
     for (const start of starts)
       expect({ ...start, you: 0 }).toEqual({ ...starts[0], you: 0 });
     expect(starts[0]).toMatchObject({ seed: 77, blackout: true });
-    expect(createHostRoom("a", wish("red"), {} as RoomEvents).canStart()).toBe(
-      false,
-    );
+    expect(
+      createHostRoom("a", wish("dragon"), {} as RoomEvents).canStart(),
+    ).toBe(false);
   });
 
   it("o dono repassa as ordens de um convidado para os outros", () => {
-    const { host, guests, log } = party(["gray", "red"]);
-    host.start(settings, 1);
+    const { host, guests, log } = party(["wolf", "dragon"]);
+    host.start(settings, SEED);
     guests[0]!.sendTurn(turn(3));
     host.sendTurn(turn(3));
     expect(log).toEqual([
@@ -105,15 +100,15 @@ describe("sala", () => {
       "c1: green turno 3",
       "c2: green turno 3",
     ]);
-    // Fora de sequência ou repetido, não passa.
+    // Fora de sequÃªncia ou repetido, nÃ£o passa.
     guests[0]!.sendTurn(turn(3));
     guests[0]!.sendTurn(turn(9));
     expect(log).toHaveLength(4);
   });
 
-  it("quem sai é entregue ao computador no mesmo turno para todos", () => {
-    const { host, guests, links, log } = party(["gray", "red", "purple"]);
-    host.start(settings, 1);
+  it("quem sai Ã© entregue ao computador no mesmo turno para todos", () => {
+    const { host, guests, links, log } = party(["wolf", "dragon", "bull"]);
+    host.start(settings, SEED);
     guests[0]!.sendTurn(turn(3));
     guests[0]!.sendTurn(turn(4));
     log.length = 0;
@@ -123,12 +118,12 @@ describe("sala", () => {
       "c3: gray sai no 5 (left)",
       "dono: gray sai no 5 (left)",
     ]);
-    expect(seats(host)).toEqual(["0 green", "2 red", "3 purple"]);
+    expect(seats(host)).toEqual(["0 snake", "2 dragon", "3 bull"]);
   });
 
   it("o dono volta para a sala e a partida dos outros continua", () => {
-    const { host, guests, log } = party(["gray", "red"]);
-    host.start(settings, 1);
+    const { host, guests, log } = party(["wolf", "dragon"]);
+    host.start(settings, SEED);
     host.sendTurn(turn(3));
     log.length = 0;
     host.leaveMatch();
@@ -146,10 +141,10 @@ describe("sala", () => {
     expect(host.canStart()).toBe(true);
   });
 
-  it("mundo diferente: o dono tira só quem se separou", () => {
-    const { host, guests, log } = party(["gray", "red"]);
-    host.start(settings, 1);
-    // Entre convidados, quem decide é o dono.
+  it("mundo diferente: o dono tira sÃ³ quem se separou", () => {
+    const { host, guests, log } = party(["wolf", "dragon"]);
+    host.start(settings, SEED);
+    // Entre convidados, quem decide Ã© o dono.
     guests[1]!.expel("gray");
     expect(log).toEqual([]);
     host.expel("gray");
@@ -161,8 +156,8 @@ describe("sala", () => {
   });
 
   it("se o dono some, cada um segue sozinho", () => {
-    const { host, log } = party(["gray", "red"]);
-    host.start(settings, 1);
+    const { host, log } = party(["wolf", "dragon"]);
+    host.start(settings, SEED);
     host.close();
     expect(log.sort()).toEqual([
       "c1: sala fechou",
@@ -172,19 +167,19 @@ describe("sala", () => {
     ]);
   });
 
-  it("versões diferentes do jogo não começam", () => {
-    const { host, guests } = party(["gray", "red"], ["a", "b"]);
+  it("versÃµes diferentes do jogo nÃ£o comeÃ§am", () => {
+    const { host, guests } = party(["wolf", "dragon"], ["a", "b"]);
     expect(host.sameVersion()).toBe(false);
     expect(guests.some((g) => g.sameVersion())).toBe(false);
     expect(host.canStart()).toBe(false);
   });
 });
 
-describe("batimento da conexão", () => {
+describe("batimento da conexÃ£o", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it("desliga de quem sumiu, e só dele", () => {
+  it("desliga de quem sumiu, e sÃ³ dele", () => {
     const [a, b] = wire();
     const log: string[] = [];
     const left = withHeartbeat(a);
@@ -192,7 +187,7 @@ describe("batimento da conexão", () => {
       (text) => void log.push(text),
       () => void log.push("caiu"),
     );
-    // Do outro lado, alguém que ouve e responde por um tempo.
+    // Do outro lado, alguÃ©m que ouve e responde por um tempo.
     let alive = true;
     const beat = setInterval(() => alive && b.send("."), 1000);
     b.listen(

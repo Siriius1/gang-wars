@@ -1,21 +1,22 @@
-// Escolhas do jogador no menu (idioma, gangue e dificuldade), guardadas no
+// Escolhas do jogador no menu (idioma, classe e dificuldade), guardadas no
 // navegador para a próxima visita. O que vem do armazenamento é conferido
 // campo a campo: um valor velho ou mexido à mão volta para o padrão, em vez
 // de quebrar o jogo.
 
-import { DIFFICULTIES, GANG_IDS, type Difficulty } from "../sim/config";
-import type { GangId } from "../sim/types";
+import { CLASS_IDS, DIFFICULTIES, type Difficulty } from "../sim/config";
+import type { ClassId } from "../sim/types";
+import { OLD_COLOR, savedFor } from "./classes";
 import type { Lang } from "./i18n";
-import { LOOK_IDS, noLooks, type LookId, type Looks } from "./looks";
+import { LOOK_IDS, type LookChoices, type LookId } from "./looks";
 
 export type Prefs = {
   lang: Lang;
-  gang: GangId;
+  cls: ClassId;
   difficulty: Difficulty;
   /** Modo às escuras: cada um só vê em volta dos próprios bonecos. */
   blackout: boolean;
-  /** O visual escolhido para cada gangue (vale se já foi ganho). */
-  looks: Looks;
+  /** O visual escolhido para cada classe (vale se já foi ganho). */
+  looks: LookChoices;
   /** Já abriu o tutorial: o convite do menu para de piscar. */
   taught: boolean;
   /** Volumes de 0 a 1. Os padrões são baixos de propósito. */
@@ -30,10 +31,10 @@ type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   const prefs: Prefs = {
     lang: defaultLang,
-    gang: "green",
+    cls: "snake",
     difficulty: "normal",
     blackout: false,
-    looks: noLooks(),
+    looks: { snake: "none", wolf: "none", bull: "none", dragon: "none" },
     taught: false,
     sound: 0.5,
     music: 0.4,
@@ -47,15 +48,19 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   if (typeof saved !== "object" || saved === null) return prefs;
   const s = saved as Record<string, unknown>;
   if (s.lang === "pt" || s.lang === "en") prefs.lang = s.lang;
-  if (GANG_IDS.includes(s.gang as GangId)) prefs.gang = s.gang as GangId;
+  const cls = CLASS_IDS.find(
+    (id) => id === s.cls || (!s.cls && OLD_COLOR[id] === s.gang),
+  );
+  if (cls) prefs.cls = cls;
   if (DIFFICULTIES.includes(s.difficulty as Difficulty))
     prefs.difficulty = s.difficulty as Difficulty;
   if (typeof s.blackout === "boolean") prefs.blackout = s.blackout;
   if (typeof s.looks === "object" && s.looks !== null) {
     const looks = s.looks as Record<string, unknown>;
-    for (const gang of GANG_IDS)
-      if (LOOK_IDS.includes(looks[gang] as LookId))
-        prefs.looks[gang] = looks[gang] as LookId;
+    for (const id of CLASS_IDS) {
+      const look = savedFor(looks, id) as LookId;
+      if (LOOK_IDS.includes(look)) prefs.looks[id] = look;
+    }
   }
   if (typeof s.taught === "boolean") prefs.taught = s.taught;
   if (isVolume(s.sound)) prefs.sound = s.sound;

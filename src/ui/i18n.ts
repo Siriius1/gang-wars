@@ -4,7 +4,7 @@
 
 import type { Refusal } from "../net/door";
 import type { Difficulty, UpgradeId } from "../sim/config";
-import type { GangId } from "../sim/types";
+import type { ClassId, GangId } from "../sim/types";
 
 import type { LessonId } from "./lessons";
 import type { EarnedLook, LookId } from "./looks";
@@ -40,8 +40,15 @@ export type SceneText = {
 
 export type Strings = {
   gangs: Record<GangId, string>;
-  /** Uma frase sobre o jeito de cada gangue, para o menu. */
-  gangInfo: Record<GangId, string>;
+  classes: Record<ClassId, string>;
+  /** Uma frase sobre o jeito de cada classe, para o menu. */
+  classInfo: Record<ClassId, string>;
+  /** Por que não se escolhe a cor. */
+  colorNote: string;
+  // Abertura da partida
+  introYou: string;
+  introColor: (gang: string) => string;
+  introWatch: string;
   difficulties: Record<Difficulty, string>;
   you: string;
   units: (count: number) => string;
@@ -83,7 +90,6 @@ export type Strings = {
 
   // Menu
   tagline: string;
-  chooseGang: string;
   difficulty: string;
   language: string;
   mode: string;
@@ -133,6 +139,7 @@ export type Strings = {
   /** Legenda da marca de base derrubada. */
   chartFell: string;
   colGang: string;
+  colClass: string;
   colBorn: string;
   colLost: string;
 
@@ -149,8 +156,8 @@ export type Strings = {
   lookWear: string;
   lookWearing: string;
   lookPlain: string;
-  lookNames: Record<GangId, Record<LookId, string>>;
-  lookHow: Record<EarnedLook, (goal: number, gang: string) => string>;
+  lookNames: Record<ClassId, Record<LookId, string>>;
+  lookHow: Record<EarnedLook, (goal: number, cls: string) => string>;
   // Jogar com amigos
   onlineTitle: string;
   onlineIntro: string;
@@ -187,6 +194,9 @@ export type Strings = {
   onlineComputer: string;
   onlineOtherVersion: string;
   onlineAway: (who: string) => string;
+  /** Classe que ninguém escolheu. */
+  onlineFree: string;
+  onlineClasses: string;
   onlineEmpty: string;
   onlineFull: string;
   onlineHostRules: string;
@@ -286,12 +296,22 @@ export const STRINGS: Record<Lang, Strings> = {
       "Não deixe a sua base sozinha, e compre na loja sempre que der.",
     ],
     learnedPlay: "Jogar pra valer",
-    gangInfo: {
-      green: "Muitos e frágeis. Ganha no número.",
-      gray: "Equilibrada: nem tantos, nem tão fortes.",
-      purple: "Poucos e parrudos.",
-      red: "Raros e brutos: poucos, mas cada um aguenta muito.",
+    classes: {
+      snake: "Serpente",
+      wolf: "Lobo",
+      bull: "Touro",
+      dragon: "Dragão",
     },
+    classInfo: {
+      snake: "Muitos e frágeis. Ganha no número.",
+      wolf: "Alcateia equilibrada: nem tantos, nem tão fortes.",
+      bull: "Poucos e parrudos.",
+      dragon: "Raros e brutos: poucos, mas cada um aguenta muito.",
+    },
+    colorNote: "A cor da sua gangue é sorteada a cada partida.",
+    introYou: "Sua classe",
+    introColor: (gang) => `Hoje você é a gangue ${gang}`,
+    introWatch: "As gangues de hoje",
     difficulties: { easy: "Fácil", normal: "Normal", hard: "Difícil" },
     you: "você",
     units: (n) => `${n} ${n === 1 ? "boneco" : "bonecos"}`,
@@ -340,7 +360,6 @@ export const STRINGS: Record<Lang, Strings> = {
     shopWearing: "Sua gangue hoje · passe o mouse num item para provar",
     missing: (n) => (n === 1 ? "Falta 1 moeda" : `Faltam ${n} moedas`),
     tagline: "Quatro gangues, uma plataforma, só no soco.",
-    chooseGang: "Escolha sua gangue",
     difficulty: "Dificuldade",
     language: "Idioma",
     mode: "Modo",
@@ -371,22 +390,23 @@ export const STRINGS: Record<Lang, Strings> = {
     menu: "Menu",
     duration: (time) => `Partida de ${time}`,
     chartTitle: "Força de cada gangue",
-    chartNote: "Em bonecos verdes: 1 vermelho vale 4",
+    chartNote: "Em bonecos da Serpente: 1 do Dragão vale 4",
     chartFell: "base derrubada",
     colGang: "Gangue",
+    colClass: "Classe",
     colBorn: "Nasceram",
     colLost: "Morreram",
     trophiesTitle: "Conquistas",
     trophyUnlocked: "Conquista desbloqueada",
     trophies: {
       firstWin: { name: "Dono da rua", how: () => "Vença uma partida" },
-      greenWin: { name: "Veneno", how: () => "Vença com a Verde" },
-      grayWin: { name: "Alcateia", how: () => "Vença com a Cinza" },
-      purpleWin: { name: "Estouro da boiada", how: () => "Vença com a Roxa" },
-      redWin: { name: "Fogo na rua", how: () => "Vença com a Vermelha" },
-      allGangs: {
+      snakeWin: { name: "Veneno", how: () => "Vença com a Serpente" },
+      wolfWin: { name: "Alcateia", how: () => "Vença com o Lobo" },
+      bullWin: { name: "Estouro da boiada", how: () => "Vença com o Touro" },
+      dragonWin: { name: "Bafo de fogo", how: () => "Vença com o Dragão" },
+      allClasses: {
         name: "Quatro coroas",
-        how: () => "Vença com as quatro gangues",
+        how: () => "Vença com as quatro classes",
       },
       hardWin: { name: "Casca-grossa", how: () => "Vença no Difícil" },
       blackoutWin: { name: "Olhos de gato", how: () => "Vença às escuras" },
@@ -430,39 +450,39 @@ export const STRINGS: Record<Lang, Strings> = {
     lookWearing: "Usando",
     lookPlain: "O de sempre",
     lookNames: {
-      green: {
+      snake: {
         none: "Cria da rua",
         band: "Faixa da Serpente",
         mask: "Presas de Veneno",
-        legend: "Dragão de Jade",
+        legend: "Naja Real",
       },
-      gray: {
+      wolf: {
         none: "Cria da rua",
         band: "Faixa da Alcateia",
         mask: "Mandíbula de Aço",
         legend: "Lobo do Inverno",
       },
-      purple: {
+      bull: {
         none: "Cria da rua",
         band: "Faixa do Ringue",
         mask: "Fúria do Touro",
         legend: "Touro de Neon",
       },
-      red: {
+      dragon: {
         none: "Cria da rua",
-        band: "Faixa da Brasa",
-        mask: "Máscara da Forja",
-        legend: "Rei do Incêndio",
+        band: "Faixa do Dragão",
+        mask: "Mandíbula do Dragão",
+        legend: "Dragão Imperial",
       },
     },
     lookHow: {
       band: (n) => `Jogue ${n} partidas até o fim`,
-      mask: (n, gang) => `Vença ${n} partidas com a ${gang}`,
-      legend: (n, gang) => `Vença ${n} partidas no Difícil com a ${gang}`,
+      mask: (n, cls) => `Vença ${n} partidas na classe ${cls}`,
+      legend: (n, cls) => `Vença ${n} partidas no Difícil na classe ${cls}`,
     },
     onlineTitle: "Jogar com amigos",
     onlineIntro:
-      "De 2 a 4 pessoas, todas contra todas. O computador joga com as gangues que sobrarem. Você cria a sala, copia o convite e manda. Quem abrir o link já entra.",
+      "De 2 a 4 pessoas, todas contra todas. O computador completa as quatro gangues. Você cria a sala, copia o convite e manda. Quem abrir o link já entra.",
     onlineHost: "Criar sala",
     onlineJoin: "Recebi um convite",
     onlineCreating: "Preparando...",
@@ -510,8 +530,11 @@ export const STRINGS: Record<Lang, Strings> = {
     onlineComputer: "Computador",
     onlineOtherVersion: "Outra versão",
     onlineAway: (who) => `${who} (em partida)`,
+    onlineFree: "Livre",
+    onlineClasses:
+      "Vocês podem repetir a classe. O computador joga com as que ninguém escolheu, e as cores são sorteadas no começo.",
     onlineEmpty: "Falta pelo menos um amigo para começar.",
-    onlineFull: "Sala cheia! Clicar na gangue de alguém troca as duas.",
+    onlineFull: "Sala cheia!",
     onlineHostRules: "Quem criou a sala escolhe o modo e a dificuldade.",
     onlineStart: "Começar",
     onlineFriendAway: "Esperando todos voltarem da partida...",
@@ -609,12 +632,17 @@ export const STRINGS: Record<Lang, Strings> = {
       "Don't leave your base alone, and shop whenever you can.",
     ],
     learnedPlay: "Play for real",
-    gangInfo: {
-      green: "Many and fragile. Wins by numbers.",
-      gray: "Balanced: not too many, not too strong.",
-      purple: "Few and sturdy.",
-      red: "Rare and brutal: few, but each one takes a beating.",
+    classes: { snake: "Snake", wolf: "Wolf", bull: "Bull", dragon: "Dragon" },
+    classInfo: {
+      snake: "Many and fragile. Wins by numbers.",
+      wolf: "A balanced pack: not too many, not too strong.",
+      bull: "Few and sturdy.",
+      dragon: "Rare and brutal: few, but each one takes a beating.",
     },
+    colorNote: "Your gang color is drawn at random every match.",
+    introYou: "Your class",
+    introColor: (gang) => `Today you are the ${gang} gang`,
+    introWatch: "Today's gangs",
     difficulties: { easy: "Easy", normal: "Normal", hard: "Hard" },
     you: "you",
     units: (n) => `${n} ${n === 1 ? "fighter" : "fighters"}`,
@@ -663,7 +691,6 @@ export const STRINGS: Record<Lang, Strings> = {
     shopWearing: "Your gang today · hover an item to try it on",
     missing: (n) => (n === 1 ? "1 more coin" : `${n} more coins`),
     tagline: "Four gangs, one platform, fists only.",
-    chooseGang: "Choose your gang",
     difficulty: "Difficulty",
     language: "Language",
     mode: "Mode",
@@ -694,20 +721,24 @@ export const STRINGS: Record<Lang, Strings> = {
     menu: "Menu",
     duration: (time) => `Match time: ${time}`,
     chartTitle: "Strength of each gang",
-    chartNote: "In green fighters: 1 red is worth 4",
+    chartNote: "In Snake fighters: 1 Dragon is worth 4",
     chartFell: "base destroyed",
     colGang: "Gang",
+    colClass: "Class",
     colBorn: "Spawned",
     colLost: "Died",
     trophiesTitle: "Trophies",
     trophyUnlocked: "Trophy unlocked",
     trophies: {
       firstWin: { name: "Street owner", how: () => "Win a match" },
-      greenWin: { name: "Venom", how: () => "Win with Green" },
-      grayWin: { name: "Wolf pack", how: () => "Win with Gray" },
-      purpleWin: { name: "Stampede", how: () => "Win with Purple" },
-      redWin: { name: "Street fire", how: () => "Win with Red" },
-      allGangs: { name: "Four crowns", how: () => "Win with all four gangs" },
+      snakeWin: { name: "Venom", how: () => "Win as the Snake" },
+      wolfWin: { name: "Wolf pack", how: () => "Win as the Wolf" },
+      bullWin: { name: "Stampede", how: () => "Win as the Bull" },
+      dragonWin: { name: "Fire breath", how: () => "Win as the Dragon" },
+      allClasses: {
+        name: "Four crowns",
+        how: () => "Win with all four classes",
+      },
       hardWin: { name: "Tough as nails", how: () => "Win on Hard" },
       blackoutWin: { name: "Cat eyes", how: () => "Win a blackout match" },
       fastWin: {
@@ -749,39 +780,39 @@ export const STRINGS: Record<Lang, Strings> = {
     lookWearing: "Wearing",
     lookPlain: "The usual",
     lookNames: {
-      green: {
+      snake: {
         none: "Street kid",
         band: "Serpent Band",
         mask: "Venom Fangs",
-        legend: "Jade Dragon",
+        legend: "King Cobra",
       },
-      gray: {
+      wolf: {
         none: "Street kid",
         band: "Pack Band",
         mask: "Steel Jaw",
         legend: "Winter Wolf",
       },
-      purple: {
+      bull: {
         none: "Street kid",
         band: "Ring Band",
         mask: "Bull Fury",
         legend: "Neon Bull",
       },
-      red: {
+      dragon: {
         none: "Street kid",
-        band: "Ember Band",
-        mask: "Forge Mask",
-        legend: "Blaze King",
+        band: "Dragon Band",
+        mask: "Dragon Jaw",
+        legend: "Imperial Dragon",
       },
     },
     lookHow: {
       band: (n) => `Play ${n} matches to the end`,
-      mask: (n, gang) => `Win ${n} matches as ${gang}`,
-      legend: (n, gang) => `Win ${n} matches on Hard as ${gang}`,
+      mask: (n, cls) => `Win ${n} matches as ${cls}`,
+      legend: (n, cls) => `Win ${n} matches on Hard as ${cls}`,
     },
     onlineTitle: "Play with friends",
     onlineIntro:
-      "2 to 4 people, everyone against everyone. The computer plays the gangs that are left. Create the room, copy the invite and send it. Whoever opens the link is in.",
+      "2 to 4 people, everyone against everyone. The computer fills the remaining gangs. Create the room, copy the invite and send it. Whoever opens the link is in.",
     onlineHost: "Create room",
     onlineJoin: "I got an invite",
     onlineCreating: "Preparing...",
@@ -828,8 +859,11 @@ export const STRINGS: Record<Lang, Strings> = {
     onlineComputer: "Computer",
     onlineOtherVersion: "Other version",
     onlineAway: (who) => `${who} (in a match)`,
+    onlineFree: "Free",
+    onlineClasses:
+      "Two people can pick the same class. The computer plays the ones nobody picked, and colors are drawn when the match starts.",
     onlineEmpty: "You need at least one friend to start.",
-    onlineFull: "Room full! Clicking someone's gang swaps the two.",
+    onlineFull: "Room full!",
     onlineHostRules: "Whoever created the room picks the mode and difficulty.",
     onlineStart: "Start",
     onlineFriendAway: "Waiting for everyone to leave the match...",

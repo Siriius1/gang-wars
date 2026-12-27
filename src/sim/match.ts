@@ -8,7 +8,8 @@ import {
   type Difficulty,
   type GameConfig,
 } from "./config";
-import type { GangId, World } from "./types";
+import { draft } from "./draft";
+import type { ClassId, GangId, World } from "./types";
 import { STEPS_PER_SECOND, createWorld, step } from "./world";
 
 export type MatchResult = {
@@ -24,8 +25,10 @@ export function playMatch(
   maxSeconds = 3600,
   config: GameConfig = DEFAULT_CONFIG,
   difficulty: Difficulty = "normal",
+  /** As classes em campo, em ordem qualquer: a cor de cada uma é sorteada. */
+  field: readonly ClassId[] = [],
 ): MatchResult {
-  const world = createWorld(seed, config);
+  const world = createWorld(seed, config, draft(seed, field).classes);
   const ais = GANG_IDS.map((gang) => createAi(world, gang, difficulty));
   const maxSteps = maxSeconds * STEPS_PER_SECOND;
   while (!world.finished && world.tick < maxSteps) {

@@ -1,6 +1,6 @@
 import type { Arcade } from "../sim/arcade";
 import type { GangId, World } from "../sim/types";
-import { logoImage } from "./emblems";
+import { gangCrest } from "./emblems";
 import type { ArcadeText } from "./i18n";
 import { GANG_STYLE } from "./palette";
 
@@ -98,7 +98,7 @@ export function drawArcadeCrest(ctx: Ctx, world: World, seconds: number): void {
   if (!arcade) return;
   const { building: b } = arcade;
   const gang = arcade.owner ?? arcade.taker;
-  const logo = gang ? logoImage(gang) : null;
+  const logo = gang ? gangCrest(world, gang) : null;
   if (!gang || !logo) return;
   // Sem dono ainda, o brasão de quem toma vai aparecendo.
   const alpha = arcade.owner ? 1 : 0.15 + 0.6 * arcade.progress;

@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import { placeMurals } from "./graffiti";
 
 const BASES = [
-  { gang: "green", x: 1000, y: 5800 },
-  { gang: "gray", x: 5800, y: 5800 },
-  { gang: "purple", x: 1000, y: 1000 },
-  { gang: "red", x: 5800, y: 1000 },
+  { gang: "green", cls: "snake", x: 1000, y: 5800 },
+  { gang: "gray", cls: "wolf", x: 5800, y: 5800 },
+  { gang: "purple", cls: "bull", x: 1000, y: 1000 },
+  { gang: "red", cls: "dragon", x: 5800, y: 1000 },
 ] as const;
 const CENTER = 3400;
 

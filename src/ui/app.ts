@@ -1,6 +1,8 @@
 import "./style.css";
 
+import { draft } from "../sim/draft";
 import { STEPS_PER_SECOND } from "../sim/world";
+import type { ClassId } from "../sim/types";
 import type { View } from "./camera";
 import { createSound } from "./audio/sound";
 import { createFullscreenButton } from "./fullscreen";
@@ -14,7 +16,14 @@ import {
   saveRecords,
   type TrophyId,
 } from "./records";
-import { newLooks, noLooks, wornLook, type NewLook } from "./looks";
+import {
+  newLooks,
+  noLooks,
+  wear,
+  wornLook,
+  type LookId,
+  type NewLook,
+} from "./looks";
 import { createLobby, invitedBy, safeLook } from "./lobby";
 import { createToasts } from "./trophies";
 import { createLockstep, type Lockstep } from "../net/lockstep";
@@ -80,7 +89,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
   const toasts = createToasts(() => sound.ui("trophy"));
   /** As que saíram nesta partida, para a tela de fim. */
   let earned: TrophyId[] = [];
-  /** Os visuais que esta partida liberou para a gangue do jogador. */
+  /** Os visuais que esta partida liberou para a classe do jogador. */
   let dressed: NewLook[] = [];
   /** Se o resultado desta partida já entrou nos recordes. */
   let counted = false;
@@ -103,13 +112,15 @@ export function startApp(canvas: HTMLCanvasElement): void {
     counted = true;
     const totals = addMatch(records.totals, feats);
     dressed = newLooks(records.totals, totals).filter(
-      ({ gang }) => gang === feats.gang,
+      ({ cls }) => cls === feats.cls,
     );
     records = { ...records, totals };
     saveRecords(storage, records);
     award();
   };
   let sinceAward = 0;
+  const lookOf = (cls: ClassId): LookId =>
+    wornLook(records.totals, prefs.looks, cls);
 
   /** null com o menu aberto: não há partida nenhuma rodando atrás dele. */
   let match: Match | null = null;
@@ -128,33 +139,40 @@ export function startApp(canvas: HTMLCanvasElement): void {
   const begin = (mode: MatchMode, start?: Start): void => {
     match?.dispose();
     const room = lobby.room();
-    const player = start?.players[start.you]?.gang ?? prefs.gang;
-    const rivals = start?.players.filter((p) => p.gang !== player) ?? [];
-    const gangs = rivals.map((r) => r.gang);
+    const seed = start?.seed ?? newSeed();
+    // As pessoas da partida; assistindo, nenhuma.
+    const mine = { cls: prefs.cls, look: lookOf(prefs.cls) };
+    const people = start?.players ?? (mode === "watch" ? [] : [mine]);
+    const { gangs, classes } = draft(
+      seed,
+      people.map((p) => p.cls),
+    );
+    const player = gangs[start?.you ?? 0] ?? "green";
+    const rivals = gangs.filter((gang) => gang !== player);
     lock =
       room && start
-        ? createLockstep(player, gangs, (packet) => room.sendTurn(packet))
+        ? createLockstep(player, rivals, (packet) => room.sendTurn(packet))
         : null;
     match = createMatch(canvas, draw, {
-      seed: start?.seed ?? newSeed(),
+      seed,
       mode,
       player,
+      classes,
       difficulty: start?.difficulty ?? prefs.difficulty,
       blackout: start?.blackout ?? prefs.blackout,
       ...(lock && {
         online: {
-          rivals: gangs,
+          rivals,
           lock,
           onOdd: (gang) => lobby.room()?.expel(gang),
         },
       }),
-      // Só o jogador usa: o rival de cabeça comum ajuda a achar os seus.
+      // Só as pessoas usam: o computador de cabeça comum ajuda a achar os seus.
       looks: {
         ...noLooks(),
-        ...(mode !== "watch" && {
-          [player]: wornLook(records.totals, prefs.looks, player),
-        }),
-        ...Object.fromEntries(rivals.map((r) => [r.gang, safeLook(r.look)])),
+        ...Object.fromEntries(
+          people.map((p, i) => [gangs[i], wear(p.cls, safeLook(p.look))]),
+        ),
       },
       text: STRINGS[prefs.lang],
       sound,
@@ -231,6 +249,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
         online,
         canKeepWatching,
         trophies: earned,
+        classes: world.classes,
         winnerLook: world.winner ? looks[world.winner] : "none",
         looks: dressed,
       },
@@ -322,7 +341,7 @@ export function startApp(canvas: HTMLCanvasElement): void {
       prefs = { ...next, sound: prefs.sound, music: prefs.music };
       savePrefs(storage, prefs);
     },
-    lookOf: (gang) => wornLook(records.totals, prefs.looks, gang),
+    lookOf,
     // No site publicado, o nome deste arquivo muda a cada versão do jogo.
     version: import.meta.url.replace(/^.*\//, "").replace(/\?.*$/, ""),
     events: {

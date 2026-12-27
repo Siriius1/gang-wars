@@ -1,7 +1,7 @@
-import { DIFFICULTIES, GANG_IDS } from "../sim/config";
+import { CLASS_IDS, DIFFICULTIES } from "../sim/config";
 import medalsUrl from "./assets/medals.webp";
+import { crestUrl } from "./emblems";
 import { formatTime, type Strings } from "./i18n";
-import { GANG_STYLE } from "./palette";
 import { GOALS, TROPHY_IDS, type Records, type TrophyId } from "./records";
 
 // As medalhas na tela: o aviso que desliza quando uma sai, o quadro com todas
@@ -95,8 +95,8 @@ export function trophyBoard(records: Records, strings: Strings): HTMLElement {
     box.append(text("strong", "", value), text("span", "", label));
     facts.append(box);
   };
-  const wins = GANG_IDS.reduce((sum, g) => sum + totals.wins[g], 0);
-  const losses = GANG_IDS.reduce((sum, g) => sum + totals.losses[g], 0);
+  const wins = CLASS_IDS.reduce((sum, c) => sum + totals.wins[c], 0);
+  const losses = CLASS_IDS.reduce((sum, c) => sum + totals.losses[c], 0);
   fact(strings.factWins, `${wins}/${wins + losses}`);
   fact(strings.factStreak, String(totals.bestStreak));
   fact(strings.factBestKnockouts, String(totals.bestKnockouts));
@@ -110,18 +110,21 @@ export function trophyBoard(records: Records, strings: Strings): HTMLElement {
   }
   board.append(facts);
 
-  const byGang = document.createElement("div");
-  byGang.className = "gang-wins";
-  for (const gang of GANG_IDS) {
+  const byClass = document.createElement("div");
+  byClass.className = "gang-wins";
+  for (const cls of CLASS_IDS) {
     const chip = text(
       "span",
       "",
-      `${strings.gangs[gang]} ${strings.winsShort(totals.wins[gang])}`,
+      `${strings.classes[cls]} ${strings.winsShort(totals.wins[cls])}`,
     );
-    chip.style.setProperty("--gang", GANG_STYLE[gang].main);
-    byGang.append(chip);
+    const crest = document.createElement("img");
+    crest.src = crestUrl(cls, "gold");
+    crest.alt = "";
+    chip.prepend(crest);
+    byClass.append(chip);
   }
-  board.append(byGang);
+  board.append(byClass);
 
   const grid = document.createElement("ul");
   grid.className = "trophy-grid";

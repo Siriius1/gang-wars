@@ -11,7 +11,7 @@ import { createAi, updateAi } from "../sim/ai";
 import { DEFAULT_CONFIG, GANG_IDS, type Difficulty } from "../sim/config";
 import { trainingConfig } from "../sim/training";
 import { blackoutConfig } from "../sim/vision";
-import type { GangId, Unit, Vec, World } from "../sim/types";
+import type { ClassId, GangId, Unit, Vec, World } from "../sim/types";
 import { checksum } from "../sim/checksum";
 import { canBuy } from "../sim/economy";
 import { applyOrder, type GangOrder } from "../sim/orders";
@@ -27,6 +27,7 @@ import {
   edgeToward,
 } from "./alarm";
 import { screenToWorld, type Camera, type View } from "./camera";
+import { prepareFall } from "./baseArt";
 import { createCoach, type Coach } from "./coach";
 import { Course, framing } from "./lessons";
 import { Cinema, restingPlace, sceneFor, type Scene } from "./cinema";
@@ -36,6 +37,7 @@ import { Groups, middleOf } from "./groups";
 import { Historian, type MatchHistory } from "./history";
 import type { Strings } from "./i18n";
 import { createCameraInput, type CameraInput } from "./input";
+import { createIntro } from "./intro";
 import type { Looks } from "./looks";
 import { createShop, type Shop } from "./shop";
 import { minimapToWorld } from "./minimap";
@@ -73,6 +75,8 @@ export type MatchOptions = {
   mode: MatchMode;
   /** A gangue do jogador (no watch, só decide onde a câmera começa). */
   player: GangId;
+  /** A classe de cada gangue, já sorteada (draft.ts). */
+  classes: Record<GangId, ClassId>;
   difficulty: Difficulty;
   blackout: boolean;
   /** O visual ganho que cada gangue usa (só aparência). */
@@ -126,11 +130,14 @@ export function createMatch(
   const world = createWorld(
     options.seed,
     mode === "learn"
-      ? trainingConfig(player)
+      ? trainingConfig(options.classes[player])
       : options.blackout
         ? blackoutConfig()
         : DEFAULT_CONFIG,
+    options.classes,
   );
+  // Montar as bases e as ruínas agora: no meio da partida daria um engasgo.
+  for (const gang of GANG_IDS) prepareFall(gang, world.classes[gang]);
   const humanGang = mode === "watch" ? null : player;
   const ais = GANG_IDS.filter(
     (gang) =>
@@ -225,9 +232,15 @@ export function createMatch(
   const alarm = mode === "play" ? new BaseAlarm(player) : null;
   const banner =
     alarm &&
-    createAlarmBanner(text, () => {
+    createAlarmBanner(text, world.classes, () => {
       camera = { ...home(), zoom: camera.zoom };
     });
+
+  // Quem é quem, por uns segundos: a cor só saiu agora no sorteio.
+  const intro =
+    mode === "learn"
+      ? null
+      : createIntro(world.classes, humanGang, online?.rivals ?? [], text);
 
   const course = mode === "learn" ? new Course(world, player) : null;
   const coach: Coach | null =
@@ -410,7 +423,7 @@ export function createMatch(
       mode !== "play" || !humanGang || online
         ? null
         : {
-            gang: humanGang,
+            cls: world.classes[humanGang],
             difficulty: options.difficulty,
             blackout: options.blackout,
             won: world.finished && world.winner === humanGang,
@@ -604,6 +617,7 @@ export function createMatch(
       banner?.dispose();
       coach?.dispose();
       notice?.dispose();
+      intro?.remove();
       setCursor("default");
     },
   };

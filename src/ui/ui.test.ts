@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { attack } from "../sim/commands";
-import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
+import { CLASS_IDS, DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { addUnit, createWorld, step } from "../sim/world";
 import { Animations } from "./animation";
 import {
@@ -148,7 +148,7 @@ describe("animação e efeitos", () => {
     const config = structuredClone(DEFAULT_CONFIG);
     // Sem prédios: o meio do mapa, onde os testes montam a cena, fica livre.
     config.map.buildings = false;
-    for (const gang of GANG_IDS) config.gangs[gang].startingUnits = 0;
+    for (const cls of CLASS_IDS) config.classes[cls].startingUnits = 0;
     return createWorld(1, config);
   }
   const C = DEFAULT_CONFIG.map.size / 2;

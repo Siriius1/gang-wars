@@ -26,7 +26,7 @@ import {
   type GameConfig,
   type UpgradeId,
 } from "./config";
-import { buyUpgrade, nextOffer, unitDps, unitMaxHp } from "./economy";
+import { buyUpgrade, nextOffer, statsOf, unitDps, unitMaxHp } from "./economy";
 import type { GangId, Unit, Vec, World } from "./types";
 import { inBlackout, sightOf, type Sight } from "./vision";
 import { secondsToSteps } from "./world";
@@ -275,7 +275,7 @@ function holdArcade(
 
   // Reforça até bastar: para tomar, uns 12 s de produção; e sempre com folga
   // sobre quem está lá.
-  const stats = world.config.gangs[ai.gang];
+  const stats = statsOf(world, ai.gang);
   const enough = Math.ceil(12 / stats.spawnInterval);
   const wanted = (group: readonly Unit[]): boolean =>
     group.length < enough || power(world, group) < threat * arcadeRatio;
@@ -464,7 +464,7 @@ function strengthOf(world: World, ai: Ai, gang: GangId): number {
   const seen = ai.lastSeen[gang]?.power ?? 0;
   if (world.bases[gang].destroyed) return seen;
   // Todo mundo sabe em que ritmo cada gangue cresce.
-  const { spawnInterval, startingUnits } = world.config.gangs[gang];
+  const { spawnInterval, startingUnits } = statsOf(world, gang);
   const made = startingUnits + world.tick / secondsToSteps(spawnInterval);
   const alive = Math.min(made * GUESS_ALIVE, world.config.unit.maxPerGang);
   const guess = alive * unitMaxHp(world, gang) * (alive * unitDps(world, gang));
@@ -543,7 +543,7 @@ function leaderOf(world: World, ai: Ai): GangId | null {
 
 /** A força de minArmySeconds de produção da própria gangue. */
 function minimumArmy(world: World, ai: Ai): number {
-  const stats = world.config.gangs[ai.gang];
+  const stats = statsOf(world, ai.gang);
   const count = ai.settings.minArmySeconds / stats.spawnInterval;
   return count * unitMaxHp(world, ai.gang) * (count * unitDps(world, ai.gang));
 }

@@ -2,10 +2,18 @@
 // mexer aqui; nenhum outro arquivo do motor deve ter número de regra solto.
 // Tempos em segundos e distâncias em pixels do mundo.
 
-import type { GangId } from "./types";
+import type { ClassId, GangId } from "./types";
 
 /** Ordem fixa das gangues. Percorrer sempre nesta ordem mantém o jogo determinístico. */
 export const GANG_IDS: readonly GangId[] = ["green", "gray", "purple", "red"];
+
+/** Da mais numerosa à mais forte. */
+export const CLASS_IDS: readonly ClassId[] = [
+  "snake",
+  "wolf",
+  "bull",
+  "dragon",
+];
 
 /** Nível da IA, escolhido pelo jogador no menu. */
 export type Difficulty = "easy" | "normal" | "hard";
@@ -57,7 +65,7 @@ export type UpgradeLevel = {
   value: number;
 };
 
-export type GangStats = {
+export type ClassStats = {
   /** Segundos entre um boneco e o próximo. */
   spawnInterval: number;
   hp: number;
@@ -65,7 +73,7 @@ export type GangStats = {
   dps: number;
   /** Bonecos com que a gangue começa. */
   startingUnits: number;
-  /** Moedas para quem matar um boneco desta gangue. */
+  /** Moedas para quem matar um boneco desta classe. */
   bounty: number;
 };
 
@@ -86,7 +94,7 @@ export type GameConfig = {
      */
     buildings: boolean;
   };
-  gangs: Record<GangId, GangStats>;
+  classes: Record<ClassId, ClassStats>;
   unit: {
     /** Bonecos vivos por gangue, no máximo. Cheio, a base espera alguém morrer. */
     maxPerGang: number;
@@ -228,39 +236,40 @@ export type GameConfig = {
 // 24%, 25%, 23% e 28%. Na cidade (entrega 13), reajustado: 26%, 24%, 26% e 24%;
 // com a base maior, de novo, em 512 partidas: 28%, 23%, 25% e 24%. Com a base
 // do tamanho do lote e a IA que não volta inteira, em 1536: 22%, 27%, 26% e 25%.
-// Com o mapa de 6800 e o fliperama, em 1280: 23%, 24%, 27% e 26%. O modo às
-// escuras tem a própria tabela (vision.ts).
+// Com o mapa de 6800 e o fliperama, em 1280: 23%, 24%, 27% e 26%. Com a cor (e
+// o canto do mapa) sorteada, reajustado, em 256: Serpente 21%, Lobo 27%, Touro
+// 29% e Dragão 23%. O modo às escuras tem a própria tabela (vision.ts).
 // Os bonecos iniciais somam 12 s de produção para cada uma.
 // A recompensa por boneco (bounty) segue o tempo de nascer: cada moeda vale
 // 1,5 s de produção destruída.
 export const DEFAULT_CONFIG: GameConfig = {
   map: { size: 6800, cornerCut: 0.2, baseOffset: 0.34559, buildings: true },
-  gangs: {
-    green: {
+  classes: {
+    snake: {
       spawnInterval: 1.5,
-      hp: 41.7,
-      dps: 6.296,
+      hp: 42.3,
+      dps: 6.387,
       startingUnits: 8,
       bounty: 1,
     },
-    gray: {
+    wolf: {
       spawnInterval: 3,
-      hp: 61.25,
-      dps: 9.238,
+      hp: 60.25,
+      dps: 9.087,
       startingUnits: 4,
       bounty: 2,
     },
-    purple: {
+    bull: {
       spawnInterval: 4.5,
-      hp: 78.5,
-      dps: 11.773,
+      hp: 77.35,
+      dps: 11.6,
       startingUnits: 3,
       bounty: 3,
     },
-    red: {
+    dragon: {
       spawnInterval: 6,
-      hp: 101.65,
-      dps: 15.348,
+      hp: 103.25,
+      dps: 15.59,
       startingUnits: 2,
       bounty: 4,
     },

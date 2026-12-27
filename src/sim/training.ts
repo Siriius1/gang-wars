@@ -3,8 +3,8 @@
 // cada lição, é o placeSquad. Assim o tutorial ensina o jogo de verdade, e não
 // uma versão à parte que precisaria ser mantida igual.
 
-import { DEFAULT_CONFIG, GANG_IDS, type GameConfig } from "./config";
-import type { GangId, Vec, World } from "./types";
+import { CLASS_IDS, DEFAULT_CONFIG, type GameConfig } from "./config";
+import type { ClassId, GangId, Vec, World } from "./types";
 import { addUnit } from "./world";
 import { hypot } from "./math";
 
@@ -13,14 +13,15 @@ export function sparringGang(player: GangId): GangId {
   return player === "red" ? "green" : "red";
 }
 
-export function trainingConfig(player: GangId): GameConfig {
-  const gangs = { ...DEFAULT_CONFIG.gangs };
-  for (const gang of GANG_IDS)
-    gangs[gang] =
-      gang === player
-        ? { ...gangs[gang], startingUnits: 8 }
+/** `mine`: a classe do jogador. As dos rivais são as outras três. */
+export function trainingConfig(mine: ClassId): GameConfig {
+  const classes = { ...DEFAULT_CONFIG.classes };
+  for (const id of CLASS_IDS)
+    classes[id] =
+      id === mine
+        ? { ...classes[id], startingUnits: 8 }
         : {
-            ...gangs[gang],
+            ...classes[id],
             startingUnits: 0,
             spawnInterval: Infinity,
             // Fracos de propósito: a lição é o controle, não a força.
@@ -29,7 +30,7 @@ export function trainingConfig(player: GangId): GameConfig {
           };
   return {
     ...DEFAULT_CONFIG,
-    gangs,
+    classes,
     unit: { ...DEFAULT_CONFIG.unit, maxPerGang: 40 },
     // Quem está aprendendo lê sem pressa: nada desmorona.
     pressure: { ...DEFAULT_CONFIG.pressure, startSeconds: Infinity },

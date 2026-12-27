@@ -1,10 +1,9 @@
-import { GANG_IDS } from "../sim/config";
+import { CLASS_IDS } from "../sim/config";
 import type { Building } from "../sim/city";
-import { logoImage } from "./emblems";
-import { GANG_STYLE } from "./palette";
+import { crestImage } from "./emblems";
 
 // Os telões dos prédios: a arte pintada traz o painel vazio, e aqui entra o
-// letreiro de LED que corre com o nome do jogo e os brasões das gangues.
+// letreiro de LED que corre com o nome do jogo e os brasões das classes.
 
 /** Onde fica o painel dentro da arte, em fração do prédio. */
 type Panel = { x: number; y: number; w: number; h: number; vertical?: true };
@@ -41,8 +40,8 @@ let strip: HTMLCanvasElement | null = null;
 /** A faixa inteira do letreiro, pintada uma vez, quando os brasões chegam. */
 function getStrip(): HTMLCanvasElement | null {
   if (strip) return strip;
-  const logos = GANG_IDS.map((gang) => ({ gang, img: logoImage(gang) }));
-  if (logos.some(({ img }) => !img)) return null;
+  const logos = CLASS_IDS.map((cls) => crestImage(cls, "gold"));
+  if (logos.some((img) => !img)) return null;
   const canvas = document.createElement("canvas");
   const g = canvas.getContext("2d");
   if (!g) return null;
@@ -63,9 +62,9 @@ function getStrip(): HTMLCanvasElement | null {
   g.shadowColor = "#ff8a3d";
   g.shadowBlur = 14;
   g.fillText(title, 30, mid + 4);
-  logos.forEach(({ gang, img }, i) => {
+  logos.forEach((img, i) => {
     if (!img) return;
-    g.shadowColor = GANG_STYLE[gang].main;
+    g.shadowColor = "#ffb52e";
     g.shadowBlur = 18;
     g.drawImage(img, titleW + 90 + cell * i, mid - 36, 72, 72);
   });
