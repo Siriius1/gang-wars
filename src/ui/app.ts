@@ -15,7 +15,7 @@ import {
   type TrophyId,
 } from "./records";
 import { newLooks, noLooks, wornLook, type NewLook } from "./looks";
-import { createLobby, safeLook } from "./lobby";
+import { createLobby, invitedBy, safeLook } from "./lobby";
 import { createToasts } from "./trophies";
 import { createLockstep, type Lockstep } from "../net/lockstep";
 import type { Start } from "../net/room";
@@ -337,10 +337,14 @@ export function startApp(canvas: HTMLCanvasElement): void {
     onMenu: openMenu,
   });
 
-  // O link do convite abre direto na resposta, e sai do endereço para um F5
-  // não tentar usar o mesmo convite outra vez.
-  const invited = /^#convite=(.+)$/.exec(window.location.hash)?.[1];
+  // O link do convite abre direto na sala, e sai do endereço para um F5 não
+  // tentar usar o mesmo convite outra vez.
+  const invited = invitedBy(window.location.hash);
   if (invited) window.history.replaceState(null, "", window.location.pathname);
+  // Colado por cima de uma aba do jogo já aberta, o navegador não recarrega.
+  window.addEventListener("hashchange", () => {
+    if (invitedBy(window.location.hash)) window.location.reload();
+  });
 
   if (params.has("watch")) play("watch");
   else if (invited) openRoom(invited);

@@ -2389,6 +2389,7 @@ body:has(.title-screen) .sound-panel {
   margin: 10px 0 0;
   color: #ff9d8a;
   font-weight: 600;
+  text-wrap: balance;
 }
 
 .lobby-problem:empty {
@@ -2508,6 +2509,59 @@ body:has(.title-screen) .sound-panel {
   min-width: 0;
   padding-block: 13px;
   font-size: 17px;
+}
+
+/* Ao lado do botão, e no meio da altura dele. */
+.lobby-hint {
+  align-self: center;
+  margin: 8px 0 0;
+  color: #dfe5f3;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  text-wrap: balance;
+}
+
+.lobby [hidden] {
+  display: none;
+}
+
+.lobby .text-button {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: #aeb6c8;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.lobby .text-button:hover {
+  color: #fff;
+}
+
+.lobby-entering {
+  margin: 26px 0;
+  font-size: 20px;
+  font-weight: 700;
+  animation: lobby-entering 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes lobby-entering {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-entering {
+    animation: none;
+  }
 }
 
 .lobby-room .lobby-rules {

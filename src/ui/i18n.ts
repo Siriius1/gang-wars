@@ -2,6 +2,7 @@
 // ?lang=en no endereço força um idioma. Na primeira visita, vale o idioma
 // do navegador.
 
+import type { Refusal } from "../net/door";
 import type { Difficulty, UpgradeId } from "../sim/config";
 import type { GangId } from "../sim/types";
 
@@ -167,6 +168,13 @@ export type Strings = {
   onlineCopyFailed: string;
   onlinePasteHere: string;
   onlineBack: string;
+  onlineAgain: string;
+  onlineOneLink: string;
+  onlineUseCode: string;
+  onlineUseLink: string;
+  onlineNoPost: string;
+  onlineEntering: string;
+  onlineRefused: Record<Refusal, string>;
   onlineConnecting: string;
   onlineReplyWait: string;
   onlineBadCode: string;
@@ -454,7 +462,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     onlineTitle: "Jogar com amigos",
     onlineIntro:
-      "De 2 a 4 pessoas, todas contra todas. O computador joga com as gangues que sobrarem. A conexão é direta: você manda um convite para cada amigo e cola a resposta de cada um.",
+      "De 2 a 4 pessoas, todas contra todas. O computador joga com as gangues que sobrarem. Você cria a sala, copia o convite e manda. Quem abrir o link já entra.",
     onlineHost: "Criar sala",
     onlineJoin: "Recebi um convite",
     onlineCreating: "Preparando...",
@@ -470,6 +478,22 @@ export const STRINGS: Record<Lang, Strings> = {
       "O navegador não deixou copiar. O texto está marcado: aperte Ctrl+C.",
     onlinePasteHere: "Clique aqui e aperte Ctrl+V",
     onlineBack: "Voltar",
+    onlineAgain: "Tentar de novo",
+    onlineOneLink: "O mesmo link serve para todos. Quem abrir entra na sala.",
+    onlineUseCode: "Não funcionou? Convidar por código",
+    onlineUseLink: "Voltar ao convite por link",
+    onlineNoPost:
+      "O serviço que abre a sala pelo link não respondeu. Por código funciona:",
+    onlineEntering: "Entrando na sala...",
+    onlineRefused: {
+      service:
+        "O serviço que abre a sala pelo link não respondeu. Tente de novo, ou peça um convite por código.",
+      nobody:
+        "Ninguém respondeu nessa sala. Ela pode ter fechado: confira com quem convidou você.",
+      full: "Essa sala está cheia.",
+      network:
+        "A sala respondeu, mas a rede não deixou conectar. Algumas redes (de empresa ou de celular) bloqueiam.",
+    },
     onlineConnecting: "Conectando...",
     onlineReplyWait:
       "Esperando quem convidou colar a resposta. Não feche esta página.",
@@ -757,7 +781,7 @@ export const STRINGS: Record<Lang, Strings> = {
     },
     onlineTitle: "Play with friends",
     onlineIntro:
-      "2 to 4 people, everyone against everyone. The computer plays the gangs that are left. The connection is direct: you send one invite to each friend and paste the reply each one sends.",
+      "2 to 4 people, everyone against everyone. The computer plays the gangs that are left. Create the room, copy the invite and send it. Whoever opens the link is in.",
     onlineHost: "Create room",
     onlineJoin: "I got an invite",
     onlineCreating: "Preparing...",
@@ -773,6 +797,22 @@ export const STRINGS: Record<Lang, Strings> = {
       "The browser blocked copying. The text is selected: press Ctrl+C.",
     onlinePasteHere: "Click here and press Ctrl+V",
     onlineBack: "Back",
+    onlineAgain: "Try again",
+    onlineOneLink: "One link for everyone. Whoever opens it joins the room.",
+    onlineUseCode: "Not working? Invite with a code",
+    onlineUseLink: "Back to the invite link",
+    onlineNoPost:
+      "The service that opens the room by link did not answer. A code works:",
+    onlineEntering: "Joining the room...",
+    onlineRefused: {
+      service:
+        "The service that opens the room by link did not answer. Try again, or ask for an invite code.",
+      nobody:
+        "Nobody answered in that room. It may have closed: check with whoever invited you.",
+      full: "That room is full.",
+      network:
+        "The room answered, but the network blocked the connection. Some networks (work or mobile) do.",
+    },
     onlineConnecting: "Connecting...",
     onlineReplyWait: "Waiting for the reply to be pasted. Keep this page open.",
     onlineBadCode:
