@@ -101,11 +101,34 @@ describe("sala", () => {
       "c1: green turno 3",
       "c2: green turno 3",
     ]);
-    // Fora de sequência ou repetido, não passa.
+    // Repetido ou antigo não passa, e a pessoa continua na partida.
     guests[0]!.sendTurn(turn(3));
-    guests[0]!.sendTurn(turn(9));
+    guests[0]!.sendTurn(turn(1));
     expect(log).toHaveLength(4);
+    guests[0]!.sendTurn(turn(4));
+    expect(log.slice(4)).toEqual(["c2: gray turno 4", "dono: gray turno 4"]);
   });
+
+  it.each([1_000_000, 5])(
+    "quem pula direto para o turno %i sai da partida",
+    (far) => {
+      const { host, guests, log } = party(["wolf", "dragon"]);
+      host.start(settings, SEED);
+      guests[0]!.sendTurn(turn(3));
+      log.length = 0;
+      guests[0]!.sendTurn(turn(far));
+      // O computador assume no turno que faltou, e o pulado não é repassado.
+      expect(log.sort()).toEqual([
+        "c1: sozinho (desync)",
+        "c2: gray sai no 4 (desync)",
+        "dono: gray sai no 4 (desync)",
+      ]);
+      // Ele não manda nem recebe mais nada, e quem ficou segue jogando.
+      guests[0]!.sendTurn(turn(4));
+      guests[1]!.sendTurn(turn(3));
+      expect(log.slice(3)).toEqual(["dono: red turno 3"]);
+    },
+  );
 
   it("quem dispara turnos na frente dos outros sai da partida", () => {
     const { host, guests, log } = party(["wolf", "dragon"]);

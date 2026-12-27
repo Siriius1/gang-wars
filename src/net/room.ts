@@ -138,8 +138,10 @@ export function createHostRoom(
   };
   const turn = (gang: GangId, { turn, orders, sum }: TurnPacket): void => {
     const player = playing.get(gang);
-    // O canal entrega em ordem e sem falhas: fora de sequência é defeito.
-    if (!player || turn !== player.last + 1) return;
+    if (!player || turn <= player.last) return;
+    // O canal entrega em ordem e sem falhas: o turno pulado não chega mais, e
+    // os outros esperariam por ele para sempre.
+    if (turn > player.last + 1) return expel(gang);
     // Na frente demais de quem ele deveria esperar: não está jogando direito.
     const others = [...playing].filter(([g]) => g !== gang);
     if (turn > Math.min(...others.map(([, p]) => p.last)) + MAX_AHEAD)
