@@ -96,6 +96,16 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez), mais as correções do Sirius (#26) e o aviso de ataque com o gráfico do fim (#27).
 
+Convite por um link só, branch `feat/one-link-invite` (o Leo estranhou o passo 2, colar a resposta de cada amigo):
+
+- **Um link curto para a sala inteira** (`…/#sala=` e 12 letras): quem abrir entra sozinho, e quem caiu volta por ele. Antes era um convite por pessoa, e cada uma mandava uma resposta de volta. A parte depois do `#` não sai do navegador, então nem o GitHub Pages a vê.
+- **O correio** (`src/net/postbox.ts`, `mqtt.ts`): para dois navegadores se ligarem, cada um precisa de um texto do outro. Agora quem leva são dois serviços públicos e gratuitos de mensagens (MQTT: EMQX e Mosquitto), ao mesmo tempo; basta um funcionar. São dois recados por pessoa. Depois disso a partida é direta, como antes.
+- **Tudo trancado** (`src/net/seal.ts`): nesses serviços qualquer um pode espiar, e os recados levam o endereço de internet dos jogadores. Do segredo do link saem o nome da sala (SHA-256) e a chave (AES-GCM). Sem o link, não dá para ler nem se passar pela sala.
+- **Reserva:** esses serviços existem para estudo e testes, sem garantia. Se nenhum responder em 8 s, a tela troca sozinha para o convite por código, que não depende de ninguém. Se o jogo crescer, o certo é ter um correio próprio: só `postbox.ts` muda.
+- **Descartados:** o servidor público do PeerJS (encerra a conexão de quem não usa a biblioteca dele) e a biblioteca `mqtt` (o que usamos são cinco pacotes, em um arquivo pequeno e testado).
+- **Corrigido junto:** se a primeira mensagem do dono chegasse antes de a tela do convidado ficar pronta, ela travava. Já existia na versão anterior.
+- **Prova:** testes de cada peça, com serviços e rede de mentira, e quatro Chromes com os serviços de verdade abrindo o mesmo link. **Falta testar** entre casas diferentes e no Firefox. O limite das redes que bloqueiam (empresa, 4G) continua o mesmo.
+
 Online para até 4 pessoas, branch `feat/online-four` (o computador joga com as gangues que sobrarem). O que mudou em cima da versão para dois, descrita logo abaixo:
 
 - **Sala em estrela** (`src/net/room.ts`): cada convidado só se liga a quem criou a sala, que repassa as ordens de um para os outros. Descartado ligar todos com todos: seriam até 6 conexões, cada uma com convite e resposta.
@@ -104,7 +114,7 @@ Online para até 4 pessoas, branch `feat/online-four` (o computador joga com as 
 - **Ordem em 0,3 s com 3 ou 4 pessoas** (`delayFor`), e em 0,2 s com duas: de um convidado para outro o caminho é o dobro.
 - **Mundo diferente:** a medida é o mundo do dono. Quem difere dele segue sozinho, e os outros continuam.
 - **Queda da conexão** (`src/net/heartbeat.ts`): cada lado manda um sinal por segundo; 12 sem ouvir nada, desliga. Conta sinais, e não o relógio, para um computador que travou não culpar os outros ao voltar.
-- **Convites:** cada um serve para uma pessoa e leva um número, que volta na resposta. Assim dá para mandar os três de uma vez e colar as respostas em qualquer ordem.
+- **Convites (hoje, a reserva por código):** cada um serve para uma pessoa e leva um número, que volta na resposta. Assim dá para mandar os três de uma vez e colar as respostas em qualquer ordem.
 - **Gangues:** clicar no cartão de uma livre troca. Com a sala cheia, clicar na de alguém troca as duas; sem isso, ninguém mais conseguiria mudar.
 - **Prova** (`src/net/party.test.ts`): quatro computadores completos, com rede ruim, um convidado caindo e o dono saindo no meio. Na tela, quatro Chromes no mesmo computador. **Falta testar** entre casas diferentes e no Firefox.
 
