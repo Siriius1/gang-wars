@@ -17,17 +17,22 @@ describe("sorteio de cores e classes", () => {
     expect(Object.values(all.classes)).toEqual(Array(4).fill("bull"));
   });
 
-  it("o computador fica só com as que sobraram, sem repetir", () => {
-    for (const seed of seeds.slice(0, 200)) {
-      const { gangs, classes } = draft(seed, ["snake", "snake"]);
-      const rest = GANG_IDS.filter((g) => !gangs.includes(g));
-      const theirs = rest.map((g) => classes[g]);
-      expect(theirs).not.toContain("snake");
-      expect(new Set(theirs).size).toBe(2);
-      // Sozinho: as quatro classes em campo.
-      const solo = Object.values(draft(seed, ["wolf"]).classes);
-      expect([...solo].sort()).toEqual([...CLASS_IDS].sort());
+  it("o computador sorteia entre as quatro, com a mesma chance", () => {
+    const count = { snake: 0, wolf: 0, bull: 0, dragon: 0 };
+    let same = 0;
+    for (const seed of seeds) {
+      const { gangs, classes } = draft(seed, ["wolf"]);
+      const theirs = GANG_IDS.filter((g) => !gangs.includes(g)).map(
+        (g) => classes[g],
+      );
+      for (const cls of theirs) count[cls]++;
+      if (new Set(theirs).size === 1) same++;
     }
+    // São 12000 lugares: 3000 para cada classe, a do jogador inclusive.
+    for (const cls of CLASS_IDS)
+      expect(Math.abs(count[cls] - 3000)).toBeLessThan(200);
+    // Um não influencia o outro: três iguais em 1 de cada 16 partidas.
+    expect(Math.abs(same - 250)).toBeLessThan(70);
   });
 
   it("qualquer classe cai em qualquer cor, com a mesma chance", () => {

@@ -5,8 +5,8 @@
 //   --difficulty=normal    easy, normal ou hard
 //   --max=3600             tempo máximo de cada partida, em segundos de jogo
 //   --workers=4            quantos núcleos usar (sem isto, todos)
-//   --mix                  todas as combinações de classes, como com amigos
-//                          (sem isto, uma de cada, como jogando sozinho)
+//   --mix                  cada lugar com qualquer classe, como no jogo; use
+//                          múltiplos de 256 (sem isto, uma de cada)
 //   --blackout             o modo às escuras
 //   --set classes.dragon.hp=140
 //                          troca um número da configuração (pode repetir)

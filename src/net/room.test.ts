@@ -48,7 +48,7 @@ const seats = (room: Room) => room.seats().map((s) => `${s.id} ${s.cls}`);
 const turn = (n: number) => ({ turn: n, orders: [] });
 
 describe("sala", () => {
-  it("junta atÃ© quatro, cada um com a classe que quiser", () => {
+  it("junta até quatro, cada um com a classe que quiser", () => {
     const { host, guests, log } = party(["wolf", "dragon", "dragon", "wolf"]);
     const all = ["0 snake", "1 wolf", "2 dragon", "3 dragon"];
     for (const room of [host, ...guests.slice(0, 3)])
@@ -64,7 +64,7 @@ describe("sala", () => {
     expect(log).toEqual(["c4: sala fechou"]);
   });
 
-  it("troca de classe Ã  vontade, atÃ© para a de outra pessoa", () => {
+  it("troca de classe à vontade, até para a de outra pessoa", () => {
     const { host, guests } = party(["wolf", "dragon"]);
     guests[0]!.pick("dragon");
     expect(seats(host)).toEqual(["0 snake", "1 dragon", "2 dragon"]);
@@ -73,13 +73,13 @@ describe("sala", () => {
     expect(guests[1]!.seats()[0]!.look).toBe("mask");
   });
 
-  it("sÃ³ o dono comeÃ§a, e todos recebem a mesma partida", () => {
+  it("só o dono começa, e todos recebem a mesma partida", () => {
     const { host, guests, starts } = party(["wolf", "dragon"]);
     guests[0]!.start(settings, 5);
     expect(starts).toEqual([]);
     host.start(settings, 77);
     expect(starts).toHaveLength(3);
-    // A mesma, a nÃ£o ser por qual jogador Ã© cada um.
+    // A mesma, a não ser por qual jogador é cada um.
     expect(starts.map((s) => s.you).sort()).toEqual([0, 1, 2]);
     for (const start of starts)
       expect({ ...start, you: 0 }).toEqual({ ...starts[0], you: 0 });
@@ -100,13 +100,13 @@ describe("sala", () => {
       "c1: green turno 3",
       "c2: green turno 3",
     ]);
-    // Fora de sequÃªncia ou repetido, nÃ£o passa.
+    // Fora de sequência ou repetido, não passa.
     guests[0]!.sendTurn(turn(3));
     guests[0]!.sendTurn(turn(9));
     expect(log).toHaveLength(4);
   });
 
-  it("quem sai Ã© entregue ao computador no mesmo turno para todos", () => {
+  it("quem sai é entregue ao computador no mesmo turno para todos", () => {
     const { host, guests, links, log } = party(["wolf", "dragon", "bull"]);
     host.start(settings, SEED);
     guests[0]!.sendTurn(turn(3));
@@ -141,10 +141,10 @@ describe("sala", () => {
     expect(host.canStart()).toBe(true);
   });
 
-  it("mundo diferente: o dono tira sÃ³ quem se separou", () => {
+  it("mundo diferente: o dono tira só quem se separou", () => {
     const { host, guests, log } = party(["wolf", "dragon"]);
     host.start(settings, SEED);
-    // Entre convidados, quem decide Ã© o dono.
+    // Entre convidados, quem decide é o dono.
     guests[1]!.expel("gray");
     expect(log).toEqual([]);
     host.expel("gray");
@@ -167,7 +167,7 @@ describe("sala", () => {
     ]);
   });
 
-  it("versÃµes diferentes do jogo nÃ£o comeÃ§am", () => {
+  it("versões diferentes do jogo não começam", () => {
     const { host, guests } = party(["wolf", "dragon"], ["a", "b"]);
     expect(host.sameVersion()).toBe(false);
     expect(guests.some((g) => g.sameVersion())).toBe(false);
@@ -175,11 +175,11 @@ describe("sala", () => {
   });
 });
 
-describe("batimento da conexÃ£o", () => {
+describe("batimento da conexão", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => void vi.useRealTimers());
 
-  it("desliga de quem sumiu, e sÃ³ dele", () => {
+  it("desliga de quem sumiu, e só dele", () => {
     const [a, b] = wire();
     const log: string[] = [];
     const left = withHeartbeat(a);
@@ -187,7 +187,7 @@ describe("batimento da conexÃ£o", () => {
       (text) => void log.push(text),
       () => void log.push("caiu"),
     );
-    // Do outro lado, alguÃ©m que ouve e responde por um tempo.
+    // Do outro lado, alguém que ouve e responde por um tempo.
     let alive = true;
     const beat = setInterval(() => alive && b.send("."), 1000);
     b.listen(

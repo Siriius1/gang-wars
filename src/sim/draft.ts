@@ -1,7 +1,7 @@
 // O sorteio do começo da partida: quem fica com qual cor e com qual classe.
 // A cor é só o uniforme (e o canto do mapa); quem define os números é a
-// classe. As pessoas escolhem a classe, e pode repetir. O computador joga com
-// as que ninguém escolheu.
+// classe. As pessoas escolhem a delas; a de cada computador é sorteada entre
+// as quatro. Qualquer uma pode repetir.
 
 import { CLASS_IDS, GANG_IDS } from "./config";
 import { createRandom, type Random } from "./random";
@@ -21,14 +21,10 @@ export type Draft = {
 export function draft(seed: number, picks: readonly ClassId[]): Draft {
   const random = createRandom(seed ^ 0x5eed);
   const gangs = shuffled(GANG_IDS, random);
-  const left = shuffled(
-    CLASS_IDS.filter((id) => !picks.includes(id)),
-    random,
-  );
-  // Sobra sempre o bastante: cada pessoa gasta no máximo uma classe.
-  const order = [...picks, ...left];
   const classes = {} as Record<GangId, ClassId>;
-  gangs.forEach((gang, i) => (classes[gang] = order[i]!));
+  gangs.forEach((gang, i) => {
+    classes[gang] = picks[i] ?? CLASS_IDS[random.int(0, CLASS_IDS.length - 1)]!;
+  });
   return { gangs: gangs.slice(0, picks.length), classes };
 }
 

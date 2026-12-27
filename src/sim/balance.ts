@@ -16,7 +16,7 @@ import type { ClassId, GangId } from "./types";
 
 export type MatchSummary = {
   seed: number;
-  /** As quatro classes em campo, em ordem (CLASS_IDS). */
+  /** As quatro classes em campo. */
   field: readonly ClassId[];
   winner: ClassId | null;
   /** A cor que ganhou: tem que dar no mesmo para todas. */
@@ -31,20 +31,20 @@ export type BalanceOptions = {
   /** Tempo máximo de cada partida, em segundos de jogo. */
   maxSeconds?: number;
   /**
-   * one: as quatro classes, uma de cada, como jogando sozinho.
-   * mix: todas as combinações, em rodízio pela semente, como com amigos.
+   * one: uma de cada, para comparar as classes entre si.
+   * mix: cada lugar com qualquer classe, como no sorteio do jogo.
    */
   field?: "one" | "mix";
 };
 
-/** As 35 combinações de quatro classes, podendo repetir. */
-export const FIELDS: readonly (readonly ClassId[])[] = CLASS_IDS.flatMap(
-  (a, i) =>
-    CLASS_IDS.slice(i).flatMap((b, j) =>
-      CLASS_IDS.slice(i + j).flatMap((c, k) =>
-        CLASS_IDS.slice(i + j + k).map((d) => [a, b, c, d]),
-      ),
-    ),
+/**
+ * As 256 maneiras de preencher os quatro lugares, em rodízio pela semente: em
+ * 256 partidas seguidas, cada combinação aparece tanto quanto no sorteio.
+ */
+export const FIELDS: readonly (readonly ClassId[])[] = CLASS_IDS.flatMap((a) =>
+  CLASS_IDS.flatMap((b) =>
+    CLASS_IDS.flatMap((c) => CLASS_IDS.map((d) => [a, b, c, d])),
+  ),
 );
 
 export function runSeeds(
