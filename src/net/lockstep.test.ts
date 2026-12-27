@@ -3,6 +3,7 @@ import {
   CHECK_EVERY,
   createLockstep,
   delayFor,
+  MAX_AHEAD,
   TURN_STEPS,
   type TurnPacket,
 } from "./lockstep";
@@ -60,6 +61,23 @@ describe("lockstep", () => {
       lock.advance(turn * TURN_STEPS, () => 123);
     }
     expect([...lock.odd()]).toEqual(["green"]);
+  });
+
+  it("ignora quem manda turnos muito à frente", () => {
+    const lock = createLockstep("gray", ["red"], () => undefined);
+    const wall = { kind: "buy", id: "wall" } as const;
+    const limit = DELAY - 1 + MAX_AHEAD;
+    for (const turn of [limit + 1, 1e6, Number.MAX_SAFE_INTEGER])
+      lock.receive("red", { turn, orders: [wall], sum: 9 });
+    // Até o limite, tudo chega; o que veio adiantado demais não foi guardado.
+    for (let turn = DELAY; turn <= limit; turn++)
+      lock.receive("red", { turn, orders: [] });
+    for (let turn = 0; turn <= limit; turn++)
+      expect(gangs(lock.advance(turn * TURN_STEPS, () => 1))).toEqual([]);
+    const next = (limit + 1) * TURN_STEPS;
+    expect(lock.advance(next, () => 1)).toBeNull();
+    lock.receive("red", { turn: limit + 1, orders: [] });
+    expect(gangs(lock.advance(next, () => 1))).toEqual([]);
   });
 
   it("quem saiu joga até o turno combinado, e aí vira computador", () => {

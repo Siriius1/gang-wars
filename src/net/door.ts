@@ -19,8 +19,6 @@ export const LINK_MS = 20_000;
 const ANSWER_MS = 12_000;
 /** De quanto em quanto tempo bater de novo: a sala pode estar voltando. */
 const KNOCK_MS = 3000;
-/** Gente entrando ao mesmo tempo; mais que isso não é convidado. */
-const MAX_VISITORS = 6;
 const FULL = "cheia";
 
 /** Por que não deu para entrar. */
@@ -60,7 +58,8 @@ function within<T>(promise: Promise<T>, ms: number, why: Refusal): Promise<T> {
 }
 
 export type DoorEvents = {
-  full(): boolean;
+  /** Vagas livres, sem contar quem está entrando agora. */
+  free(): number;
   onLink(link: Link): void;
   /** Se dá para entrar pelo link agora. */
   onState(open: boolean): void;
@@ -74,26 +73,35 @@ export function openDoor(
 ): () => void {
   let close: (() => void) | null = null;
   let closed = false;
+  /** Vagas de quem ainda está entrando, guardadas desde o primeiro recado. */
+  let entering = 0;
   const visitors = new Set<Reply>();
 
   void sealOf(secret).then((seal) => {
     if (closed) return;
     const welcome = async (from: string, text: string): Promise<void> => {
       const code = await seal.open(text);
-      if (events.full()) return post.send(from, await seal.close(FULL));
-      if (visitors.size >= MAX_VISITORS) return;
-      const reply = await tools.accept(code);
-      visitors.add(reply);
+      if (closed) return;
+      if (entering >= events.free())
+        return post.send(from, await seal.close(FULL));
+      // Guarda a vaga antes de esperar qualquer coisa: quem bater no meio do
+      // caminho já encontra a conta certa.
+      entering++;
+      let reply: Reply | null = null;
       try {
+        reply = await tools.accept(code);
+        visitors.add(reply);
+        if (closed) return reply.cancel();
         post.send(from, await seal.close(reply.code));
         const link = await within(reply.link, LINK_MS, "network");
         if (closed) link.close();
         else events.onLink(link);
       } catch (error) {
-        reply.cancel();
+        reply?.cancel();
         throw error;
       } finally {
-        visitors.delete(reply);
+        entering--;
+        if (reply) visitors.delete(reply);
       }
     };
     const post = tools.post(seal.id, {

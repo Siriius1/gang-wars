@@ -8,7 +8,7 @@ import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
 import { draft } from "../sim/draft";
 import { applyOrder } from "../sim/orders";
 import { createRandom } from "../sim/random";
-import type { GangId, World } from "../sim/types";
+import type { ClassId, GangId, World } from "../sim/types";
 import { createWorld, step } from "../sim/world";
 import type { Link } from "./link";
 import { createLockstep, type Lockstep } from "./lockstep";
@@ -97,6 +97,15 @@ describe("partida de quatro pessoas", () => {
     for (; !host.canStart() || host.seats().length < 4; now++) deliver();
     host.start({ difficulty: "hard", blackout: false }, 11);
 
+    // Duas pessoas com a mesma classe. Cores diferentes, e todos os
+    // computadores com o mesmo mapa de quem é o quê.
+    const picks = ["dragon", "wolf", "dragon", "snake"];
+    for (const until = now + 60; now < until; now++) deliver();
+    expect(new Set(sides.map((s) => s.gang)).size).toBe(4);
+    const roles: Record<GangId, ClassId> = { ...sides[0]!.world.classes };
+    expect(sides.map((s) => roles[s.gang])).toEqual(picks);
+    for (const { world } of sides) expect(world.classes).toEqual(roles);
+
     const clicks = createRandom(9);
     const click = ({ world, lock, gang }: Side): void => {
       const size = world.map.size;
@@ -158,6 +167,8 @@ describe("partida de quatro pessoas", () => {
     expect(left()).toEqual([one, two]);
     expect([one.world.tick, two.world.tick]).toEqual([goal, goal]);
     expect(checksum(one.world)).toBe(checksum(two.world));
+    // Quem saiu muda de comando, e não de classe.
+    for (const { world } of [one, two]) expect(world.classes).toEqual(roles);
     // Os dois entregaram as gangues ao computador nos mesmos passos.
     expect(one.taken).toEqual(two.taken);
     expect(one.taken.map((t) => t.split(" ")[0])).toEqual([

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ClassId } from "../sim/types";
 import { SILENCE, withHeartbeat } from "./heartbeat";
 import type { Link } from "./link";
+import { MAX_AHEAD } from "./lockstep";
 import {
   createGuestRoom,
   createHostRoom,
@@ -104,6 +105,25 @@ describe("sala", () => {
     guests[0]!.sendTurn(turn(3));
     guests[0]!.sendTurn(turn(9));
     expect(log).toHaveLength(4);
+  });
+
+  it("quem dispara turnos na frente dos outros sai da partida", () => {
+    const { host, guests, log } = party(["wolf", "dragon"]);
+    host.start(settings, SEED);
+    for (let n = 3; n < 500; n++) guests[0]!.sendTurn(turn(n));
+    // O último turno de todos era o 2: passou a folga, o computador assume.
+    const next = 2 + MAX_AHEAD + 1;
+    expect(log.filter((l) => l.includes("sai no"))).toEqual([
+      `c2: gray sai no ${next} (desync)`,
+      `dono: gray sai no ${next} (desync)`,
+    ]);
+    expect(log).toContain("c1: sozinho (desync)");
+    expect(log.filter((l) => l.startsWith("c2: gray turno"))).toHaveLength(
+      MAX_AHEAD,
+    );
+    // Quem ficou segue jogando.
+    guests[1]!.sendTurn(turn(3));
+    expect(log).toContain("dono: red turno 3");
   });
 
   it("quem sai é entregue ao computador no mesmo turno para todos", () => {

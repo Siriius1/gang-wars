@@ -84,7 +84,7 @@ describe("porta da sala", () => {
     const shut = openDoor(
       secret,
       {
-        full: () => false,
+        free: () => 3,
         onLink: (link) => joined.push(link),
         onState: (open) => states.push(open),
       },
@@ -110,7 +110,7 @@ describe("porta da sala", () => {
     const onLink = vi.fn();
     openDoor(
       secret,
-      { full: () => true, onLink, onState: () => undefined },
+      { free: () => 0, onLink, onState: () => undefined },
       tools,
     );
     await settle();
@@ -118,6 +118,64 @@ describe("porta da sala", () => {
     await settle();
     expect(await why).toBe("full");
     expect(onLink).not.toHaveBeenCalled();
+  });
+
+  it("cinco ao mesmo tempo: entram três, e os outros sabem que encheu", async () => {
+    const { tools, cancelled } = world();
+    // Responder a um convite leva um tempo, e é aí que os outros batem.
+    const slow: DoorTools = {
+      ...tools,
+      async accept(code) {
+        await new Promise((done) => setTimeout(done, 10));
+        return tools.accept(code);
+      },
+    };
+    const secret = newSecret();
+    const joined: Link[] = [];
+    openDoor(
+      secret,
+      {
+        free: () => 3 - joined.length,
+        onLink: (link) => joined.push(link),
+        onState: () => undefined,
+      },
+      slow,
+    );
+    await settle();
+    const visits = [1, 2, 3, 4, 5].map(() =>
+      refusal(knock(secret, tools).link),
+    );
+    await settle();
+    const results = await Promise.all(visits);
+    expect(results.filter((r) => r === "entrou")).toHaveLength(3);
+    expect(results.filter((r) => r === "full")).toHaveLength(2);
+    expect(joined).toHaveLength(3);
+    // Quem não coube nem chegou a abrir conexão com a sala.
+    expect(cancelled.filter((c) => c.startsWith("resposta"))).toEqual([]);
+  });
+
+  it("quem não conseguiu entrar devolve a vaga", async () => {
+    const { tools } = world();
+    let broken = true;
+    const flaky: DoorTools = {
+      ...tools,
+      accept: (code) =>
+        broken ? Promise.reject(new Error("falhou")) : tools.accept(code),
+    };
+    const secret = newSecret();
+    openDoor(
+      secret,
+      { free: () => 1, onLink: () => undefined, onState: () => undefined },
+      flaky,
+    );
+    await settle();
+    const first = refusal(knock(secret, tools).link);
+    await settle(20_000);
+    expect(await first).toBe("nobody");
+    broken = false;
+    const second = refusal(knock(secret, tools).link);
+    await settle();
+    expect(await second).toBe("entrou");
   });
 
   it("desiste quando ninguém responde, ou o correio não atende", async () => {
@@ -135,7 +193,7 @@ describe("porta da sala", () => {
     const secret = newSecret();
     openDoor(
       secret,
-      { full: () => false, onLink: () => undefined, onState: () => undefined },
+      { free: () => 3, onLink: () => undefined, onState: () => undefined },
       tools,
     );
     await settle();
@@ -152,7 +210,7 @@ describe("porta da sala", () => {
     await settle();
     openDoor(
       secret,
-      { full: () => false, onLink: () => undefined, onState: () => undefined },
+      { free: () => 3, onLink: () => undefined, onState: () => undefined },
       tools,
     );
     await settle(8000);
@@ -164,7 +222,7 @@ describe("porta da sala", () => {
     const onLink = vi.fn();
     openDoor(
       newSecret(),
-      { full: () => false, onLink, onState: () => undefined },
+      { free: () => 3, onLink, onState: () => undefined },
       tools,
     );
     await settle();

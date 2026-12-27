@@ -13,7 +13,7 @@ import { GANG_IDS, type Difficulty } from "../sim/config";
 import { draft } from "../sim/draft";
 import type { ClassId, GangId } from "../sim/types";
 import type { Link } from "./link";
-import { delayFor, type TurnPacket } from "./lockstep";
+import { delayFor, MAX_AHEAD, type TurnPacket } from "./lockstep";
 import {
   parseMessage,
   type Farewell,
@@ -77,6 +77,8 @@ export type Room = {
 export type HostRoom = Room & {
   /** Mais alguém se conectou. */
   join(link: Link): void;
+  /** Quantos convidados ainda cabem. */
+  free(): number;
 };
 
 // ------------------------------------------------------------------- dono
@@ -138,6 +140,10 @@ export function createHostRoom(
     const player = playing.get(gang);
     // O canal entrega em ordem e sem falhas: fora de sequência é defeito.
     if (!player || turn !== player.last + 1) return;
+    // Na frente demais de quem ele deveria esperar: não está jogando direito.
+    const others = [...playing].filter(([g]) => g !== gang);
+    if (turn > Math.min(...others.map(([, p]) => p.last)) + MAX_AHEAD)
+      return expel(gang);
     player.last = turn;
     const packet = { turn, orders, ...(sum !== undefined && { sum }) };
     relay(gang, { t: "turn", gang, ...packet });
@@ -152,6 +158,13 @@ export function createHostRoom(
     relay(gang, { t: "drop", gang, turn, why });
     if (player.seat !== me && gangOf(me)) events.onDrop(gang, turn, why);
   };
+  const expel = (gang: GangId): void => {
+    const seat = playing.get(gang)?.seat;
+    drop(gang, "desync");
+    // Ele também percebe sozinho; isto só garante.
+    if (seat) send(seat.link, { t: "drop", gang, turn: 0, why: "desync" });
+  };
+  const free = (): number => (open ? MAX_SEATS - 1 - links.size : 0);
   const canStart = (): boolean =>
     open && seats.length > 1 && seats.every((s) => s.same && !s.away);
 
@@ -161,10 +174,11 @@ export function createHostRoom(
     seats: () => seats.map(view),
     sameVersion: () => seats.every((s) => s.same),
     canStart,
+    free,
     pick: (cls) => change(me, cls),
 
     join(link) {
-      if (!open || links.size >= MAX_SEATS - 1) return link.close();
+      if (free() === 0) return link.close();
       links.add(link);
       let seat: Guest | null = null;
       send(link, { t: "hello", version });
@@ -233,12 +247,7 @@ export function createHostRoom(
       const gang = gangOf(me);
       if (gang) turn(gang, packet);
     },
-    expel(gang) {
-      const seat = playing.get(gang)?.seat;
-      drop(gang, "desync");
-      // Ele também percebe sozinho; isto só garante.
-      if (seat) send(seat.link, { t: "drop", gang, turn: 0, why: "desync" });
-    },
+    expel,
     leaveMatch() {
       // A partida dos outros continua: esta aba segue repassando as ordens.
       drop(gangOf(me), "left");
