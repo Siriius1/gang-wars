@@ -4,7 +4,7 @@
 
 import { CLASS_IDS, DIFFICULTIES, type Difficulty } from "../sim/config";
 import type { ClassId } from "../sim/types";
-import { savedFor } from "./classes";
+import { hasTrophy, savedFor } from "./classes";
 
 /** O que o jogador fez numa partida (até agora ou até o fim). */
 export type Feats = {
@@ -153,15 +153,6 @@ export function newTrophies(records: Records, feats: Feats): TrophyId[] {
 const KEY = "gang-wars:records";
 type Storage = Pick<globalThis.Storage, "getItem" | "setItem">;
 
-/** Os nomes de quando se escolhia a cor (ver classes.ts). */
-const OLD_TROPHY: Partial<Record<TrophyId, string>> = {
-  snakeWin: "greenWin",
-  wolfWin: "grayWin",
-  bullWin: "purpleWin",
-  dragonWin: "redWin",
-  allClasses: "allGangs",
-};
-
 const count = (value: unknown): number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0
     ? Math.floor(value)
@@ -192,9 +183,7 @@ export function loadRecords(storage: Storage | null): Records {
   totals.bestStreak = count(t.bestStreak);
   if (Array.isArray(saved.trophies)) {
     const owned = saved.trophies as unknown[];
-    records.trophies = TROPHY_IDS.filter(
-      (id) => owned.includes(id) || owned.includes(OLD_TROPHY[id]),
-    );
+    records.trophies = TROPHY_IDS.filter((id) => hasTrophy(owned, id));
   }
   return records;
 }

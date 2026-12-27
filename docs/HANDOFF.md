@@ -96,6 +96,17 @@ Na prática outros fatores pesam: espaço para cercar, dano desperdiçado em que
 
 Entregas 1 a 22 mescladas na `main` (as últimas: #24, cidade maior, fliperama, às escuras, cenas, som, conquistas e tutorial, e #25, ruínas e fluidez), mais as correções do Sirius (#26) e o aviso de ataque com o gráfico do fim (#27).
 
+Revisão do Sirius e onda de cores no menu, branch `fix/sirius-review-and-rgb-crests` (os cinco pontos dele nos PRs #35, #36 e #37):
+
+- **Porta da sala** (`door.ts`): a vaga é reservada antes de esperar a conexão, e a conta é de ligados mais quem está entrando. Antes, várias pessoas ao mesmo tempo passavam todas; quem sobrava conectava e era desligado. Agora recebe "sala cheia".
+- **Turnos adiantados** (`lockstep.ts`, `room.ts`): ninguém que joga direito passa de 3 turnos na frente dos outros, porque espera por todos. Além de 20 (`MAX_AHEAD`), o pacote é ignorado, e o dono tira a pessoa da partida. Só ignorar não bastava: os outros esperariam para sempre pelo turno jogado fora.
+- **Sorteio** (`draft.ts`): mais de quatro pessoas é erro na hora, e não uma partida estranha.
+- **Migração das cores** toda em `classes.ts`, com testes de dados pela metade.
+- **Partida de quatro** (`party.test.ts`): confere também cores distintas e o mesmo mapa de cor e classe em todos, antes e depois das saídas.
+- **Onda de cores** (ideia do Leo, como teclado RGB): as quatro cores passam de um brasão para o outro. É uma máscara de CSS que corre por cima do brasão de ouro, sem JavaScript por quadro. O atraso sai do relógio da página, para a onda não recomeçar quando um clique redesenha o menu. Quem pede menos movimento no sistema vê só o ouro.
+- **Equilíbrio acertado pelo sorteio livre** (`npm run balance -- --mix --matches=256`), que é como se joga. Normal: Serpente 26%, Lobo 24%, Touro 24% e Dragão 26% (era 28%, 20%, 21% e 30%). Erro de uns 3 pontos.
+- **Às escuras, um método melhor.** Rodadas de 256 partidas têm 3 pontos de erro, e acertar por elas é correr atrás do acaso. Em 526 partidas, cada classe usou vida e soco até 1,5% para mais ou para menos; com outras 1024 de números fixos, uma conta (logit) mostra quanto cada classe reage: 1% nos dois números vale uns 5 pontos de vitória. O ponto de equilíbrio sai com cerca de 1 ponto de erro. Medido em 512 partidas, duas etapas antes dos números finais: 25%, 23%, 29% e 21%; uma etapa antes: 26%, 28%, 23% e 21% (era 25%, 29%, 16% e 25% no PR #38). O último passo subiu o Dragão em 0,3%. Perto de 3% das partidas só de computadores chegam a 1 hora sem vencedor.
+
 Classes no lugar das cores, branch `feat/classes` (ideia do Leo: escolher os números, e não a cor; várias pessoas podem querer a mesma):
 
 - **Classe e cor são coisas separadas.** `ClassId` (`snake`, `wolf`, `bull`, `dragon`: Serpente, Lobo, Touro e Dragão) são os números; `GangId` (a cor) é o uniforme, a base e o canto do mapa. Cada mundo diz quem é o quê em `World.classes`, e o motor lê os números com `statsOf(world, gang)`.

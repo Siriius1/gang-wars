@@ -5,7 +5,7 @@
 
 import { CLASS_IDS, DIFFICULTIES, type Difficulty } from "../sim/config";
 import type { ClassId } from "../sim/types";
-import { OLD_COLOR, savedFor } from "./classes";
+import { savedClass, savedFor } from "./classes";
 import type { Lang } from "./i18n";
 import { LOOK_IDS, type LookChoices, type LookId } from "./looks";
 
@@ -48,9 +48,7 @@ export function loadPrefs(storage: Storage | null, defaultLang: Lang): Prefs {
   if (typeof saved !== "object" || saved === null) return prefs;
   const s = saved as Record<string, unknown>;
   if (s.lang === "pt" || s.lang === "en") prefs.lang = s.lang;
-  const cls = CLASS_IDS.find(
-    (id) => id === s.cls || (!s.cls && OLD_COLOR[id] === s.gang),
-  );
+  const cls = savedClass(s);
   if (cls) prefs.cls = cls;
   if (DIFFICULTIES.includes(s.difficulty as Difficulty))
     prefs.difficulty = s.difficulty as Difficulty;

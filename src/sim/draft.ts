@@ -17,8 +17,11 @@ export type Draft = {
  * Sai da semente, então no online todos chegam ao mesmo resultado sozinhos.
  * Outro sorteio, e não o da partida: a semente vai trocada para as cores não
  * andarem juntas com o que as IAs sorteiam em seguida.
+ * De 0 pessoas (assistindo) a uma por gangue.
  */
 export function draft(seed: number, picks: readonly ClassId[]): Draft {
+  if (picks.length > GANG_IDS.length)
+    throw new RangeError(`São ${GANG_IDS.length} gangues, não ${picks.length}`);
   const random = createRandom(seed ^ 0x5eed);
   const gangs = shuffled(GANG_IDS, random);
   const classes = {} as Record<GangId, ClassId>;

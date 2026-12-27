@@ -28,6 +28,14 @@ export const delayFor = (players: number): number => (players > 2 ? 3 : 2);
 /** De quantos em quantos turnos os dois lados comparam os mundos. */
 export const CHECK_EVERY = 10;
 
+/**
+ * Quantos turnos alguém pode estar na frente dos outros. Quem joga direito não
+ * passa de `delayFor`, porque espera pelos pacotes de todos; a folga é larga
+ * só para não haver dúvida. Além disso é defeito ou má-fé, e guardar tudo
+ * encheria a memória.
+ */
+export const MAX_AHEAD = 20;
+
 /** Ordens por pacote, no máximo: ninguém clica tanto em 0,1 s. */
 export const MAX_ORDERS = 60;
 
@@ -99,6 +107,8 @@ export function createLockstep(
   const gone = (gang: GangId, turn: number): boolean =>
     turn >= (leaving.get(gang) ?? Infinity);
   const compare = (gang: GangId, turn: number, sum: number): void => {
+    // Fora dos turnos combinados não há o que comparar, nem por que guardar.
+    if (turn % CHECK_EVERY !== 0) return;
     const known = mySums.get(turn);
     if (known === undefined) {
       const sums = early.get(turn) ?? new Map<GangId, number>();
@@ -122,6 +132,7 @@ export function createLockstep(
 
     receive(from, packet) {
       if (from === me || !playing.has(from) || packet.turn <= opened) return;
+      if (packet.turn > opened + delay + MAX_AHEAD) return;
       if (gone(from, packet.turn)) return;
       store(from, packet);
       if (packet.sum !== undefined)
