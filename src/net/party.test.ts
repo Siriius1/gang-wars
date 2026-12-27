@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createAi, updateAi, type Ai } from "../sim/ai";
 import { checksum } from "../sim/checksum";
 import { DEFAULT_CONFIG, GANG_IDS } from "../sim/config";
+import { draft } from "../sim/draft";
 import { applyOrder } from "../sim/orders";
 import { createRandom } from "../sim/random";
 import type { GangId, World } from "../sim/types";
@@ -62,9 +63,12 @@ describe("partida de quatro pessoas", () => {
       side.room = make({
         onChange: () => undefined,
         onStart(start: Start) {
-          side.gang = start.players[start.you]!.gang;
-          const humans = start.players.map((p) => p.gang);
-          side.world = createWorld(start.seed, DEFAULT_CONFIG);
+          const { gangs: humans, classes } = draft(
+            start.seed,
+            start.players.map((p) => p.cls),
+          );
+          side.gang = humans[start.you]!;
+          side.world = createWorld(start.seed, DEFAULT_CONFIG, classes);
           side.ais = GANG_IDS.filter((g) => !humans.includes(g)).map((g) =>
             createAi(side.world, g, start.difficulty),
           );
@@ -83,12 +87,12 @@ describe("partida de quatro pessoas", () => {
       sides.push(side);
     };
     const looks = {};
-    seat((e) => createHostRoom("a", { gang: "green", looks }, e), null);
+    seat((e) => createHostRoom("a", { cls: "dragon", looks }, e), null);
     const host = sides[0]!.room as ReturnType<typeof createHostRoom>;
-    for (const gang of ["gray", "purple", "red"] as const) {
+    for (const cls of ["wolf", "dragon", "snake"] as const) {
       const [left, right] = slowWire();
       host.join(left);
-      seat((e) => createGuestRoom(right, "a", { gang, looks }, e), right);
+      seat((e) => createGuestRoom(right, "a", { cls, looks }, e), right);
     }
     for (; !host.canStart() || host.seats().length < 4; now++) deliver();
     host.start({ difficulty: "hard", blackout: false }, 11);
@@ -150,13 +154,16 @@ describe("partida de quatro pessoas", () => {
       }
     }
 
-    const [gray, red] = [sides[1]!, sides[3]!];
-    expect(left()).toEqual([gray, red]);
-    expect([gray.world.tick, red.world.tick]).toEqual([goal, goal]);
-    expect(checksum(gray.world)).toBe(checksum(red.world));
+    const [one, two] = [sides[1]!, sides[3]!];
+    expect(left()).toEqual([one, two]);
+    expect([one.world.tick, two.world.tick]).toEqual([goal, goal]);
+    expect(checksum(one.world)).toBe(checksum(two.world));
     // Os dois entregaram as gangues ao computador nos mesmos passos.
-    expect(gray.taken).toEqual(red.taken);
-    expect(gray.taken.map((t) => t.split(" ")[0])).toEqual(["purple", "green"]);
+    expect(one.taken).toEqual(two.taken);
+    expect(one.taken.map((t) => t.split(" ")[0])).toEqual([
+      sides[2]!.gang,
+      sides[0]!.gang,
+    ]);
     expect(sides.flatMap((s) => [...s.lock.odd()])).toEqual([]);
     expect(waits).toBeGreaterThan(0);
     expect(compared).toBeGreaterThan(30);

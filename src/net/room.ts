@@ -1,4 +1,4 @@
-// A sala: de 2 a 4 pessoas escolhem as gangues, e o dono começa a partida.
+// A sala: de 2 a 4 pessoas escolhem as classes, e o dono começa a partida.
 // Continua de pé entre uma partida e outra, para a revanche não precisar de
 // convite novo. Não sabe de tela nem de WebRTC: conversa por qualquer Link, e
 // nos testes ele é de mentira.
@@ -10,7 +10,8 @@
 // entregam a gangue ao computador no mesmo instante.
 
 import { GANG_IDS, type Difficulty } from "../sim/config";
-import type { GangId } from "../sim/types";
+import { draft } from "../sim/draft";
+import type { ClassId, GangId } from "../sim/types";
 import type { Link } from "./link";
 import { delayFor, type TurnPacket } from "./lockstep";
 import {
@@ -18,13 +19,24 @@ import {
   type Farewell,
   type Looks,
   type Message,
+  type Pick,
   type Seat,
 } from "./protocol";
 
 export type Settings = { difficulty: Difficulty; blackout: boolean };
 export type Start = Extract<Message, { t: "start" }>;
-/** A gangue que a pessoa quer e o visual que ela usa em cada uma. */
-export type Wish = { gang: GangId; looks: Looks };
+/** A classe que a pessoa quer e o visual que ela usa em cada uma. */
+export type Wish = { cls: ClassId; looks: Looks };
+
+/**
+ * A cor de cada pessoa. Ninguém manda isso pela rede: sai da semente, igual
+ * para todos.
+ */
+const colors = (seed: number, players: readonly Pick[]): GangId[] =>
+  draft(
+    seed,
+    players.map((p) => p.cls),
+  ).gangs;
 
 /** Uma pessoa por gangue. */
 export const MAX_SEATS = GANG_IDS.length;
@@ -51,11 +63,8 @@ export type Room = {
   sameVersion(): boolean;
   /** Só o dono começa, com duas pessoas ou mais, todas na sala. */
   canStart(): boolean;
-  /**
-   * Trocar de gangue. Uma que já tem dono só dá para pegar com a sala cheia,
-   * e aí os dois trocam: sem isso, ninguém mais conseguiria mudar.
-   */
-  pick(gang: GangId): void;
+  /** Trocar de classe. Pode ser a mesma de outra pessoa. */
+  pick(cls: ClassId): void;
   start(settings: Settings, seed: number): void;
   sendTurn(packet: TurnPacket): void;
   /** O mundo dessa gangue ficou diferente do meu. */
@@ -81,8 +90,8 @@ export function createHostRoom(
 ): HostRoom {
   const me: Guest = {
     id: 0,
-    gang: wish.gang,
-    look: wish.looks[wish.gang] ?? "none",
+    cls: wish.cls,
+    look: wish.looks[wish.cls] ?? "none",
     looks: wish.looks,
     away: false,
     same: true,
@@ -98,9 +107,9 @@ export function createHostRoom(
 
   const send = (link: Link | null, message: Message): void =>
     link?.send(JSON.stringify(message));
-  const view = ({ id, gang, look, away, same }: Guest): Seat => ({
+  const view = ({ id, cls, look, away, same }: Guest): Seat => ({
     id,
-    gang,
+    cls,
     look,
     away,
     same,
@@ -111,18 +120,10 @@ export function createHostRoom(
       send(seat.link, { t: "room", you: seat.id, seats: all });
     events.onChange();
   };
-  const dress = (seat: Guest, gang: GangId): void => {
-    seat.gang = gang;
-    seat.look = seat.looks[gang] ?? "none";
-  };
-  const change = (seat: Guest, gang: GangId): void => {
-    if (seat.away || seat.gang === gang) return;
-    const holder = seats.find((s) => s.gang === gang);
-    if (holder) {
-      if (seats.length < MAX_SEATS || holder.away) return;
-      dress(holder, seat.gang);
-    }
-    dress(seat, gang);
+  const change = (seat: Guest, cls: ClassId): void => {
+    if (seat.away || seat.cls === cls) return;
+    seat.cls = cls;
+    seat.look = seat.looks[cls] ?? "none";
     announce();
   };
   /** A gangue que essa pessoa joga na partida de agora. */
@@ -160,7 +161,7 @@ export function createHostRoom(
     seats: () => seats.map(view),
     sameVersion: () => seats.every((s) => s.same),
     canStart,
-    pick: (gang) => change(me, gang),
+    pick: (cls) => change(me, cls),
 
     join(link) {
       if (!open || links.size >= MAX_SEATS - 1) return link.close();
@@ -173,16 +174,12 @@ export function createHostRoom(
           if (!message) return;
           if (!seat) {
             if (message.t !== "hello") return;
-            const taken = new Set(seats.map((s) => s.gang));
-            const gang =
-              message.gang && !taken.has(message.gang)
-                ? message.gang
-                : GANG_IDS.find((g) => !taken.has(g))!;
+            const cls = message.cls ?? "snake";
             const looks = message.looks ?? {};
             seat = {
               id: nextId++,
-              gang,
-              look: looks[gang] ?? "none",
+              cls,
+              look: looks[cls] ?? "none",
               looks,
               away: false,
               same: message.version === version,
@@ -190,7 +187,7 @@ export function createHostRoom(
             };
             seats = [...seats, seat];
             announce();
-          } else if (message.t === "pick") change(seat, message.gang);
+          } else if (message.t === "pick") change(seat, message.cls);
           else if (message.t === "turn") {
             const gang = gangOf(seat);
             if (gang) turn(gang, message);
@@ -212,7 +209,7 @@ export function createHostRoom(
 
     start({ difficulty, blackout }, seed) {
       if (!canStart()) return;
-      const players = seats.map(({ gang, look }) => ({ gang, look }));
+      const players = seats.map(({ cls, look }) => ({ cls, look }));
       const common = {
         t: "start",
         seed,
@@ -222,10 +219,11 @@ export function createHostRoom(
       } as const;
       const last = delayFor(players.length) - 1;
       playing.clear();
-      for (const seat of seats) {
-        playing.set(seat.gang, { seat, last });
+      const gangs = colors(seed, players);
+      seats.forEach((seat, i) => {
+        playing.set(gangs[i]!, { seat, last });
         seat.away = true;
-      }
+      });
       seats.forEach((seat, you) => send(seat.link, { ...common, you }));
       announce();
       events.onStart({ ...common, you: seats.indexOf(me) });
@@ -278,6 +276,7 @@ export function createGuestRoom(
     (text) => {
       const message = parseMessage(text);
       if (!message) return;
+      let gangs: GangId[];
       switch (message.t) {
         case "hello":
           sameVersion = message.version === version;
@@ -287,8 +286,9 @@ export function createGuestRoom(
           break;
         case "start":
           if (!sameVersion) return;
-          playing = message.players[message.you]!.gang;
-          hostGang = message.players[0]!.gang;
+          gangs = colors(message.seed, message.players);
+          playing = gangs[message.you]!;
+          hostGang = gangs[0]!;
           events.onStart(message);
           return;
         case "turn":
@@ -320,7 +320,7 @@ export function createGuestRoom(
     seats: () => seats,
     sameVersion: () => sameVersion && seats.every((s) => s.same),
     canStart: () => false,
-    pick: (gang) => send({ t: "pick", gang }),
+    pick: (cls) => send({ t: "pick", cls }),
     start: () => undefined,
     sendTurn: ({ turn, orders, sum }) =>
       send({ t: "turn", turn, orders, ...(sum !== undefined && { sum }) }),

@@ -118,7 +118,7 @@ describe("mensagens da rede", () => {
       expect(turn(bad)).toBeNull();
     expect(parseMessage("{quebrado")).toBeNull();
     expect(parseMessage("[]")).toBeNull();
-    const pick = { gang: "red", look: "none" };
+    const pick = { cls: "dragon", look: "none" };
     const start = {
       t: "start",
       seed: 1,
@@ -126,11 +126,14 @@ describe("mensagens da rede", () => {
       blackout: false,
       you: 0,
     };
-    const other = { gang: "gray", look: "none" };
+    const other = { cls: "wolf", look: "none" };
     const parse = (v: object) => parseMessage(JSON.stringify(v));
     expect(parse({ ...start, players: [pick, other] })).not.toBeNull();
-    // Gangue repetida, gente de menos e um lugar que não existe.
-    expect(parse({ ...start, players: [pick, pick] })).toBeNull();
+    // A classe pode repetir. Uma que não existe, gente de menos e um lugar
+    // que não existe, não.
+    expect(parse({ ...start, players: [pick, pick] })).not.toBeNull();
+    const odd = { cls: "red", look: "none" };
+    expect(parse({ ...start, players: [pick, odd] })).toBeNull();
     expect(parse({ ...start, players: [pick] })).toBeNull();
     expect(parse({ ...start, players: [pick, other], you: 2 })).toBeNull();
     const seat = { ...pick, id: 1, away: false, same: true };
