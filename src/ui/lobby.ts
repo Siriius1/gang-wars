@@ -3,6 +3,7 @@
 // jogador.
 
 import { unpack } from "../net/code";
+import { knock, LINK_MS, openDoor, Refused, type Refusal } from "../net/door";
 import {
   acceptInvite,
   createInvite,
@@ -18,6 +19,7 @@ import {
   type RoomEvents,
   type Wish,
 } from "../net/room";
+import { newSecret, secretIn } from "../net/seal";
 import { DIFFICULTIES, GANG_IDS } from "../sim/config";
 import type { GangId } from "../sim/types";
 import { LOGO_URL } from "./emblems";
@@ -28,8 +30,8 @@ import { GANG_STYLE } from "./palette";
 import { portrait } from "./portrait";
 import type { Prefs } from "./settings";
 
-/** Tempo para a rede deixar os dois se ligarem, depois da resposta. */
-const LINK_MS = 20_000;
+/** Sem o correio por este tempo, a tela passa para o convite por código. */
+const POST_MS = 8000;
 /** Convites copiados e ainda sem resposta; passou disso, o mais velho sai. */
 const MAX_PENDING = 6;
 
@@ -54,9 +56,17 @@ export type Lobby = {
   hide(): void;
 };
 
-/** O endereço que já abre o jogo com o convite dentro. */
+/** O endereço da sala, o mesmo para todos: quem abrir entra direto. */
+const roomUrl = (secret: string): string =>
+  `${location.origin}${location.pathname}#sala=${secret}`;
+
+/** O endereço que já abre o jogo com um convite por código dentro. */
 const inviteUrl = (code: string): string =>
   `${location.origin}${location.pathname}#convite=${code}`;
+
+/** O convite no fim do endereço da página, de um tipo ou do outro. */
+export const invitedBy = (hash: string): string | undefined =>
+  /^#(sala|convite)=.+$/.exec(hash)?.[0];
 
 /** Um visual que veio da rede: desconhecido vira a cabeça de sempre. */
 export const safeLook = (look: string): LookId =>
@@ -99,13 +109,21 @@ export function createLobby(
     ),
   });
 
-  function welcome(problem = ""): void {
-    const create = button(text().onlineHost, "primary", host);
+  /** `again`: tentar de novo o que deu errado. */
+  function welcome(problem = "", again?: () => void): void {
+    const create = button(
+      text().onlineHost,
+      again ? "secondary" : "primary",
+      host,
+    );
+    const retry = again && button(text().onlineAgain, "primary", again);
     show(
       panel(
-        ...(problem ? [el("p", "lobby-problem", problem)] : []),
-        el("p", "detail", text().onlineIntro),
+        problem
+          ? el("p", "lobby-problem", problem)
+          : el("p", "detail", text().onlineIntro),
         el("div", "actions", "", [
+          ...(retry ? [retry] : []),
           create,
           button(text().onlineJoin, "secondary", () => paste()),
           button(text().menu, "secondary", () => {
@@ -114,7 +132,7 @@ export function createLobby(
           }),
         ]),
       ),
-      create,
+      retry ?? create,
     );
   }
 
@@ -140,12 +158,82 @@ export function createLobby(
   }
 
   /**
-   * Os dois passos para chamar alguém: copiar um convite e colar a resposta.
+   * Chamar os amigos. O normal é um link só para todos, e quem abre entra
+   * sozinho. Isso depende do correio (postbox.ts), que é de fora: se ele não
+   * responder, aparece no lugar o convite por código, que não depende de nada.
+   */
+  function inviteBox(to: HostRoom): { root: HTMLElement; dispose(): void } {
+    const secret = newSecret();
+    const copy = copier(() => roomUrl(secret));
+    copy.ready(text().onlineCreating, false);
+    const byLink = el("div", "lobby-steps", "", [
+      copy.root,
+      el("p", "lobby-hint", text().onlineOneLink),
+    ]);
+    const note = el("p", "lobby-problem", text().onlineNoPost);
+    const swap = el("button", "text-button");
+    swap.type = "button";
+    swap.addEventListener("click", () => {
+      chosen = true;
+      note.hidden = true;
+      choose(!byCode.hidden);
+    });
+    const byCode = el("div", "", "", [note]);
+    let codes: ReturnType<typeof codeBox> | null = null;
+    /** O jogador já escolheu um dos dois: não trocar por conta própria. */
+    let chosen = false;
+    let open = false;
+    const choose = (link: boolean): void => {
+      if (!link && !codes) {
+        // Só agora, porque preparar um convite ocupa a rede.
+        codes = codeBox(to);
+        byCode.append(codes.root);
+      }
+      byLink.hidden = !link;
+      byCode.hidden = link;
+      // Sem correio, não há link para onde voltar.
+      swap.hidden = !link && !open;
+      swap.textContent = link ? text().onlineUseCode : text().onlineUseLink;
+    };
+    choose(true);
+
+    let slow = 0;
+    const wait = (): void => {
+      clearTimeout(slow);
+      slow = window.setTimeout(() => {
+        if (!chosen) choose(false);
+      }, POST_MS);
+    };
+    wait();
+    byCode.addEventListener("click", () => (chosen = true));
+    const shut = openDoor(secret, {
+      full: () => to.seats().length >= MAX_SEATS,
+      onLink: (link) => to.join(link),
+      onState(now) {
+        open = now;
+        if (!open) return wait();
+        clearTimeout(slow);
+        copy.ready(text().onlineCopyInvite, true);
+        choose(chosen ? !byLink.hidden : true);
+      },
+    });
+    return {
+      root: el("div", "lobby-invite", "", [byLink, byCode, swap]),
+      dispose() {
+        clearTimeout(slow);
+        shut();
+        codes?.dispose();
+      },
+    };
+  }
+
+  /**
+   * Os dois passos do convite por código: copiar um e colar a resposta.
    * Cada convite serve para uma pessoa só. O próximo fica pronto antes do
    * clique, porque o navegador só deixa copiar logo depois dele, e preparar
    * um leva até 3 segundos.
    */
-  function inviteBox(to: HostRoom): { root: HTMLElement; dispose(): void } {
+  function codeBox(to: HostRoom): { root: HTMLElement; dispose(): void } {
     const pending = new Map<number, Invite>();
     let next: { tag: number; invite: Invite } | null = null;
     // Começa num número qualquer: a resposta de uma sala antiga não serve.
@@ -218,7 +306,7 @@ export function createLobby(
     });
     void prepare(text().onlineCopyInvite);
     return {
-      root: el("div", "lobby-invite", "", [
+      root: el("div", "lobby-codes", "", [
         el("div", "lobby-steps", "", [
           el("div", "", "", [
             el("p", "lobby-step", text().onlineSendInvite),
@@ -244,7 +332,7 @@ export function createLobby(
     const code = pasteBox(() => {
       problem.textContent = "";
       if (!code.value.trim()) return;
-      join(code.value).catch(
+      arrive(code.value).catch(
         () => (problem.textContent = text().onlineBadCode),
       );
     });
@@ -258,7 +346,41 @@ export function createLobby(
     );
   }
 
-  /** Rejeita se o texto não for um convite. */
+  /** Com um convite na mão. Rejeita se o texto não for um. */
+  async function arrive(invite: string): Promise<void> {
+    const secret = secretIn(invite);
+    if (secret) visit(secret);
+    else await join(invite);
+  }
+
+  /** Pelo link da sala: entra sozinho. */
+  function visit(secret: string): void {
+    drop();
+    const mine = attempt;
+    const visiting = knock(secret);
+    cancel = visiting.cancel;
+    show(
+      panel(
+        el("p", "lobby-entering", text().onlineEntering),
+        el("div", "actions", "", [back()]),
+      ),
+    );
+    visiting.link.then(
+      (link) => {
+        if (mine !== attempt) return link.close();
+        cancel = null;
+        enter(link);
+      },
+      (error: unknown) => {
+        if (mine !== attempt) return;
+        cancel = null;
+        const why: Refusal = error instanceof Refused ? error.why : "network";
+        welcome(text().onlineRefused[why], () => visit(secret));
+      },
+    );
+  }
+
+  /** Pelo código. Rejeita se o texto não for um convite. */
   async function join(code: string): Promise<void> {
     drop();
     const mine = attempt;
@@ -284,21 +406,27 @@ export function createLobby(
   }
 
   function enter(link: Link): void {
-    const made = createGuestRoom(link, handlers.version, wish(), {
+    // O que o dono mandou antes chega já durante a criação, com `made` ainda
+    // vazio: por isso nada aqui pode contar com ele pronto.
+    let made: Room | null = null;
+    let closed = false;
+    const created = createGuestRoom(link, handlers.version, wish(), {
       ...events,
       onStart(start) {
         showing = false;
         events.onStart(start);
       },
       onChange: () => {
-        if (showing) draw(made);
+        if (made && showing) draw(made);
       },
       onClosed() {
+        closed = true;
         room = null;
         if (showing) welcome(text().onlineLost);
       },
     });
-    room = made;
+    if (closed) return;
+    room = made = created;
     draw(made);
   }
 
@@ -483,7 +611,8 @@ export function createLobby(
   const lobby: Lobby = {
     open(invite) {
       if (room) draw(room);
-      else if (invite) join(invite).catch(() => welcome(text().onlineBadCode));
+      else if (invite)
+        arrive(invite).catch(() => welcome(text().onlineBadCode));
       else welcome();
     },
     room: () => room,
